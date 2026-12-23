@@ -60,6 +60,7 @@ CREATE TABLE ensdf_reference (           -- the reference lists: what a key such
 CREATE TABLE ensdf_parent (              -- P records of a decay dataset
     dataset_id INTEGER NOT NULL REFERENCES ensdf_dataset,
     idx INTEGER NOT NULL,
+    designator TEXT,                     -- column 9: blank, or 1, 2 ... where a dataset has several parents
     nucid TEXT NOT NULL,
     energy REAL, energy_offset TEXT, energy_text TEXT, energy_unc TEXT,     -- level energy, keV
     spin_parity TEXT,
@@ -73,6 +74,7 @@ CREATE TABLE ensdf_parent (              -- P records of a decay dataset
 CREATE TABLE ensdf_normalization (       -- N records
     dataset_id INTEGER NOT NULL REFERENCES ensdf_dataset,
     idx INTEGER NOT NULL,
+    designator TEXT,                     -- column 9, as for the parents
     nr REAL, nr_text TEXT, nr_unc TEXT,
     nt REAL, nt_text TEXT, nt_unc TEXT,
     br REAL, br_text TEXT, br_unc TEXT,
@@ -308,16 +310,16 @@ def load(con: sqlite3.Connection, raw: Path) -> None:
             elif typ[0] == "P" and (typ[1] == " " or typ[1].isdigit()):
                 energy, offset = level_energy(line[9:19])
                 con.execute(
-                    "INSERT INTO ensdf_parent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (ds, n_parent, line[0:5].strip(), energy, offset, text(line[9:19]), text(line[19:21]),
+                    "INSERT INTO ensdf_parent VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (ds, n_parent, text(typ[1]), line[0:5].strip(), energy, offset, text(line[9:19]), text(line[19:21]),
                      text(line[21:39]), text(line[39:49]), text(line[49:55]), half_life_s(line[39:49]),
                      *measured(line, (64, 74, 76))),
                 )
                 n_parent += 1
             elif typ[0] == "N" and (typ[1] == " " or typ[1].isdigit()):
                 con.execute(
-                    "INSERT INTO ensdf_normalization VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
-                    (ds, n_norm, *measured(line, (9, 19, 21), (21, 29, 31), (31, 39, 41), (41, 49, 55), (55, 62, 64))),
+                    "INSERT INTO ensdf_normalization VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                    (ds, n_norm, text(typ[1]), *measured(line, (9, 19, 21), (21, 29, 31), (31, 39, 41), (41, 49, 55), (55, 62, 64))),
                 )
                 n_norm += 1
         if history:

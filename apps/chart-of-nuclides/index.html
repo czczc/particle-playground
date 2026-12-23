@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chart of Nuclides: a figure whose caption you can rewrite</title>
+<meta name="description" content="An interactive chart of nuclides (Segrè chart) drawn from NNDC's NuDat 3 data. Colour it by any formula: half-life, decay mode, Q values, separation energies, the Q value or threshold of any reaction, neutrino capture thresholds, your own numbers. Zoom until each square shows its half-life, decay branches, isomers and γ lines; cut through any nuclide along its isotopes, isotones and isobars; export the figure as SVG or PNG.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Roboto+Condensed:wght@400;500;700&family=STIX+Two+Text:ital,wght@0,400;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/home-link.css">
+</head>
+<body>
+<header class="top">
+  <h1><a href="index.html">Chart of Nuclides</a></h1>
+  <p class="tag">One figure. The underlined words in its caption are the controls.</p>
+  <form id="find" class="find" autocomplete="off">
+    <label for="q">Find</label>
+    <input id="q" type="text" placeholder="137Cs, Ar-40, uranium" spellcheck="false" autocapitalize="off">
+    <span id="find-msg" role="status"></span>
+  </form>
+  <div class="tools">
+    <button type="button" id="b-svg" title="The figure and its caption as a vector file">SVG</button>
+    <button type="button" id="b-png" title="The figure and its caption as a picture, three times this size">PNG</button>
+    <button type="button" id="b-csv" title="The nuclides shown, with the value of the formula">CSV</button>
+    <span class="copy"><button type="button" id="b-link" title="A link that opens this figure as it is now">Copy link</button><span class="tip" id="link-tip" role="status"></span></span>
+    <button type="button" id="b-about">About</button>
+  </div>
+  <a class="playground-home inline" href="../">Particle Playground</a>
+</header>
+
+<main class="sheet">
+  <section class="figure" aria-label="Figure 1">
+    <div class="fig" id="fig">
+      <canvas id="c" tabindex="0" aria-label="Chart of nuclides. Arrow keys move from nuclide to nuclide, plus and minus zoom, 0 shows the whole chart."></canvas>
+      <div id="tag" class="hover" hidden></div>
+      <div class="zoom" id="zoom">
+        <button type="button" id="z-in" aria-label="Zoom in">+</button>
+        <button type="button" id="z-out" aria-label="Zoom out">−</button>
+        <button type="button" id="z-home" title="The whole chart">Whole chart</button>
+      </div>
+    </div>
+    <p class="caption" id="caption"></p>
+  </section>
+
+  <aside class="side" id="side">
+    <div id="table"></div>
+    <div id="isobar"></div>
+  </aside>
+</main>
+<a class="playground-home foot" href="../">Particle Playground</a>
+
+<div id="pop-colour" popover="auto" class="pop">
+  <form class="formula" id="f-colour">
+    <label for="i-colour">Coloured by</label>
+    <input id="i-colour" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="m-colour">
+    <p class="msg" id="m-colour" role="status"></p>
+  </form>
+  <div class="presets" id="presets"></div>
+  <p class="names">Any formula works: <code>s2n - at(0,2,s2n)</code>, <code>Q(p,n)</code>, <code>log10(fy235)</code>, <code>qb - sn</code>. <button type="button" class="linkish" data-open="about">All names</button></p>
+</div>
+
+<div id="pop-where" popover="auto" class="pop">
+  <form class="formula" id="f-where">
+    <label for="i-where">Show only where</label>
+    <input id="i-where" type="text" spellcheck="false" autocomplete="off" autocapitalize="off" placeholder="leave empty for every nuclide" aria-describedby="m-where">
+    <p class="msg" id="m-where" role="status"></p>
+  </form>
+  <div class="presets one" id="where-examples"></div>
+  <p class="names">Join conditions with <code>and</code>, <code>or</code>, <code>not</code>. Units: <code>ns ms s min h d y My Gy</code>, <code>keV MeV</code>, <code>b</code>, <code>%</code>. <button type="button" class="linkish" data-open="about">All names</button></p>
+</div>
+
+<dialog id="mine-d" closedby="any" aria-labelledby="mine-h">
+  <h2 id="mine-h">Your own nuclides</h2>
+  <p>One nuclide per line, with a number after it if you have one. They are ringed on the chart, and a formula can use them: <code>my</code> is your number and <code>mine</code> is true for the nuclides in the list. Nothing leaves this page; the list is kept in this browser.</p>
+  <textarea id="mine-t" rows="9" spellcheck="false" placeholder="137Cs 0.31&#10;Co-60, 1.2e-3&#10;K-40"></textarea>
+  <p class="msg" id="mine-m" role="status"></p>
+  <div class="row">
+    <button type="button" id="mine-ok" class="primary">Use this list</button>
+    <button type="button" id="mine-colour">Use it and colour by my numbers</button>
+    <button type="button" id="mine-clear">Clear the list</button>
+    <button type="button" data-close>Close</button>
+  </div>
+</dialog>
+
+<dialog id="about-d" closedby="any" aria-labelledby="about-h">
+  <h2 id="about-h">About this figure</h2>
+  <div id="about"></div>
+  <div class="row"><button type="button" data-close>Close</button></div>
+</dialog>
+
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

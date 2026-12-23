@@ -1,0 +1,128 @@
+/* Chart of Nuclides: a journal figure. Serif for the text a paper would set, a condensed sans inside the figure. */
+:root {
+  --ink: #141414;
+  --soft: #5d5d5d;
+  --rule: #1a1a1a;
+  --hair: #c9c9c4;
+  --page: #ffffff;
+  --wash: #f5f4f0;
+  --link: #1648a8;
+  --link-wash: #e9f0fc;
+  --mark: #c8102e;
+  --serif: "STIX Two Text", "Times New Roman", Times, serif;
+  --sans: "Roboto Condensed", "Arial Narrow", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--page); color: var(--ink); font: 16px/1.4 var(--serif); display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; overflow: hidden; }
+button, input, textarea { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+code { font: 0.86em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--wash); padding: 0 0.25em; border-radius: 2px; white-space: nowrap; }
+
+/* ---- running head ---- */
+.top { display: flex; align-items: baseline; gap: 18px; padding: 9px 18px 8px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
+.top h1 { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: 0.01em; white-space: nowrap; }
+.top h1 a { color: inherit; text-decoration: none; }
+.tag { margin: 0; font-style: italic; color: var(--soft); font-size: 15px; flex: 1 1 260px; min-width: 0; }
+.find { display: flex; align-items: baseline; gap: 7px; font: 15px var(--sans); position: relative; }
+.find input { width: 190px; border: 0; border-bottom: 1px solid var(--rule); padding: 2px 2px 1px; background: none; font: 15px var(--sans); }
+.find input::placeholder { color: #9a9a96; }
+#find-msg { position: absolute; top: 100%; left: 36px; font-size: 13px; color: var(--mark); white-space: nowrap; background: var(--page); padding: 1px 4px; z-index: 3; }
+.tools { display: flex; gap: 6px; align-items: baseline; }
+.tools button, .zoom button, dialog .row button, .side .links a, .side button {
+  font: 500 13.5px var(--sans); background: var(--page); border: 1px solid #8d8d88; border-radius: 2px; padding: 3px 9px; cursor: pointer; color: var(--ink); text-decoration: none; min-height: 26px;
+}
+.tools button:hover, .zoom button:hover, dialog .row button:hover, .side .links a:hover, .side button:hover { background: var(--wash); border-color: var(--rule); }
+.copy { position: relative; }
+.tip { position: absolute; top: calc(100% + 4px); right: 0; font: 13px var(--sans); background: var(--ink); color: #fff; padding: 2px 7px; border-radius: 2px; white-space: nowrap; opacity: 0; transition: opacity 0.15s; pointer-events: none; z-index: 4; }
+.tip:not(:empty) { opacity: 1; }
+
+/* ---- the sheet: the figure and the table beside it ---- */
+.sheet { display: grid; grid-template-columns: minmax(0, 1fr) 330px; min-height: 0; }
+.figure { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 8px 6px 10px 12px; }
+.fig { position: relative; flex: 1 1 auto; min-height: 0; }
+#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+#c:focus-visible { outline-offset: -2px; }
+#c.drag { cursor: grabbing; }
+.hover { position: absolute; pointer-events: none; font: 13.5px/1.25 var(--sans); background: rgba(255, 255, 255, 0.96); border: 1px solid var(--rule); padding: 3px 7px; white-space: nowrap; z-index: 2; }
+.hover b { font-weight: 700; }
+.zoom { position: absolute; display: flex; gap: 4px; }
+.zoom button { padding: 2px 8px; }
+#z-in, #z-out { width: 28px; padding: 2px 0; font-size: 16px; line-height: 1; }
+
+.caption { margin: 8px 6px 0 42px; font-size: 15.5px; line-height: 1.42; text-wrap: pretty; max-width: 1180px; }
+.caption b { font-weight: 700; }
+.slot { font: inherit; color: var(--link); background: none; border: 0; border-bottom: 1px solid var(--link); padding: 0 1px; margin: 0; cursor: pointer; border-radius: 0; }
+.slot:hover, .slot[aria-expanded="true"] { background: var(--link-wash); }
+.slot.formula-text { font: 0.9em ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+.caption .src { color: var(--soft); }
+
+/* ---- the table and panel (d) ---- */
+.side { border-left: 1px solid var(--hair); padding: 12px 16px 16px; overflow-y: auto; min-height: 0; }
+.side h2 { font-size: 15.5px; font-weight: 400; margin: 0 0 6px; line-height: 1.35; }
+.side h2 b { font-weight: 700; }
+.side table { width: 100%; border-collapse: collapse; font: 14px/1.3 var(--sans); border-top: 3px double var(--rule); border-bottom: 3px double var(--rule); }
+.side th, .side td { text-align: left; vertical-align: top; padding: 3px 4px 3px 0; font-weight: 400; }
+.side th { color: var(--soft); width: 39%; padding-right: 8px; }
+.side tr.sep > * { border-top: 1px solid var(--hair); }
+.side tr.lens > * { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-weight: 700; color: var(--ink); }
+.side td small { color: var(--soft); font-size: 12.5px; }
+.side .links { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 16px; }
+.side .how { font-size: 15px; margin: 0 0 10px; }
+.side .how li { margin: 0 0 6px; }
+.side ol.how { padding-left: 20px; }
+#isobar svg { width: 100%; height: auto; display: block; }
+#isobar .pt { cursor: pointer; }
+.side .note { font: 13px/1.35 var(--sans); color: var(--soft); margin: 6px 0 0; }
+
+/* ---- the caption's editors ---- */
+.pop { border: 1px solid var(--rule); background: var(--page); color: var(--ink); padding: 12px 14px 10px; width: min(600px, 94vw); max-height: min(560px, 80vh); overflow: auto; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.14); font: 14.5px/1.35 var(--sans); }
+@supports (position-area: block-start) {
+  .pop { inset: auto; margin: 6px 0; position-area: block-start span-inline-end; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; }
+}
+.formula label { display: block; font: 15px var(--serif); margin-bottom: 4px; }
+.formula input { width: 100%; font: 15px ui-monospace, "SF Mono", Menlo, Consolas, monospace; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 0; background: var(--page); }
+.formula input[aria-invalid="true"] { border-color: var(--mark); }
+.msg { margin: 4px 0 8px; min-height: 1.35em; font: 13.5px var(--sans); color: var(--soft); }
+.msg.bad { color: var(--mark); }
+.presets { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; align-items: baseline; }
+.presets .g { font: italic 14.5px var(--serif); color: var(--soft); white-space: nowrap; }
+.presets .items { display: flex; flex-wrap: wrap; gap: 4px 5px; }
+.presets button { font: 14px var(--sans); border: 1px solid var(--hair); background: var(--page); padding: 2px 8px; border-radius: 2px; cursor: pointer; text-align: left; }
+.presets button:hover { border-color: var(--rule); background: var(--wash); }
+.presets button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.presets.one { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.presets.one button code { background: none; padding: 0; color: var(--link); }
+.names { margin: 10px 0 0; font-size: 13.5px; color: var(--soft); }
+.linkish { font: inherit; color: var(--link); background: none; border: 0; border-bottom: 1px solid var(--link); padding: 0; cursor: pointer; }
+
+dialog { border: 1px solid var(--rule); padding: 20px 24px 16px; width: min(760px, 94vw); max-height: 88vh; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.16); font: 16px/1.45 var(--serif); color: var(--ink); }
+dialog::backdrop { background: rgba(20, 20, 20, 0.35); }
+dialog h2 { margin: 0 0 8px; font-size: 21px; }
+dialog h3 { margin: 16px 0 4px; font-size: 16.5px; }
+dialog p { margin: 0 0 9px; }
+dialog ul { margin: 0 0 9px; padding-left: 20px; }
+dialog li { margin-bottom: 4px; }
+dialog a { color: var(--link); }
+dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; position: sticky; bottom: -16px; background: var(--page); padding: 8px 0 4px; }
+dialog .row .primary { background: var(--ink); color: #fff; border-color: var(--ink); }
+dialog textarea { width: 100%; font: 14px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; padding: 8px; border: 1px solid var(--rule); border-radius: 0; resize: vertical; }
+dialog table.ref { border-collapse: collapse; font: 14px/1.3 var(--sans); width: 100%; border-top: 3px double var(--rule); border-bottom: 3px double var(--rule); margin: 4px 0 10px; }
+dialog table.ref td { padding: 2px 10px 2px 0; vertical-align: top; }
+dialog table.ref td:first-child { white-space: nowrap; }
+
+/* ---- small windows: the page scrolls, the table goes under the figure ---- */
+@media (max-width: 900px) {
+  body { display: block; height: auto; overflow: auto; }
+  .top { gap: 8px 14px; padding: 8px 12px; }
+  .tag { flex-basis: 100%; order: 5; font-size: 14px; }
+  .sheet { display: block; }
+  .figure { padding: 6px 6px 10px; }
+  .fig { height: 74vh; min-height: 420px; flex: none; }
+  .caption { margin-left: 6px; font-size: 15px; }
+  .side { border-left: 0; border-top: 1px solid var(--hair); overflow: visible; }
+  .tools button, .zoom button, .find input { min-height: 36px; }
+  #z-in, #z-out { width: 40px; }
+}
+@media (prefers-reduced-motion: reduce) { .tip { transition: none; } }

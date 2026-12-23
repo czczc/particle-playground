@@ -17,9 +17,9 @@
 <section aria-labelledby="apps">
   <h2 id="apps">The apps</h2>
   <ul class="apps">
-    {% for folder, title, line, data in apps %}
+    {% for url, title, line, data in apps %}
     <li>
-      <a href="{{ exhibition }}/{{ folder }}/">{{ title }}</a>
+      <a href="{{ url }}">{{ title }}</a>
       <p>{{ line }}</p>
       <p class="from">{{ data }}</p>
     </li>

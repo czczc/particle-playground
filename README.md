@@ -7,8 +7,37 @@ Center (nuclides, levels, gamma rays, decays, cross sections) and the Particle
 Data Group (particles, their properties and the measurements behind them).
 
 So far: the data layer for nuclides and particles, a page for every nuclide and every particle, one
-search across both, and the same data as JSON. The apps still live in the exhibition and are linked
-from the home page; they move here next.
+search across both, the same data as JSON, and seven of the ten apps. The other three (Reactor
+Antineutrinos, A Neutron in Matter, The s-process) still live in the exhibition and are linked there.
+
+## Apps
+
+Each app is a folder under `apps/`, served at `/<folder>/`: its page as it was made, with its own look.
+What changed on moving here:
+
+- its data bundle is built from the databases by its own script (`apps/<folder>/tools/`), and is not in git;
+- a small link in a free corner leads back to this site (`playground/static/home-link.css`);
+- its card for a nuclide or a particle links to that page here.
+
+```bash
+uv run python -m playground.build apps            # all bundles, about half a minute; needs node for two of them
+uv run python -m playground.build apps decay-chains
+```
+
+| App | Built from | Bundle |
+|---|---|---|
+| `particle-flora` | the PDG file, and the Particles app's table (`data/raw/particles/pdg_table.json`, copied by hand) | `data.js` |
+| `particle-pins` | the PDG file; reads `particle-flora`'s bundle for its links | `data.js` |
+| `pdg-history` | the PDG file | `data/` (462 files, 17 MB) |
+| `pdg-playbill` | `pdg-history`'s bundle | `data.js` |
+| `decay-chains` | `nuclear.sqlite`: NuDat and the ENSDF decay datasets | `data.js`, `lines.js` |
+| `capture-skyline` | `nuclear.sqlite`: CapGam, NIST and the ENSDF capture datasets | `data.js`, `levels.js` |
+| `chart-of-nuclides` | `nuclear.sqlite`: NuDat; reads the two bundles above for its γ lines and links | `data.js` |
+
+The nuclear apps' scripts keep their own rules. `playground/build/export.py` hands them the database in
+the shapes they were written for: NuDat's records, and ENSDF datasets as their readers returned them.
+An app that has not moved is sent on to the exhibition, so the apps' links to each other keep working.
+Each app's own check is `node tools/check.mjs` in its folder (and `tools/check.py` where there is one).
 
 ## Pages and API
 
@@ -32,11 +61,11 @@ Two SQLite files in `data/` (not in git), opened read-only by the app:
 - `nuclear.sqlite`: built here from NNDC's files.
 
 ```bash
-uv run python -m playground.build fetch    # downloads into data/raw/ (55 MB)
-uv run python -m playground.build          # writes data/nuclear.sqlite (92 MB, about 8 s)
+uv run python -m playground.build fetch    # downloads into data/raw/ (135 MB; CapGam is 288 requests, two minutes)
+uv run python -m playground.build          # writes data/nuclear.sqlite (113 MB, about 10 s)
 ```
 
-`nuclear.sqlite` so far has two sources. `source` records the address, date and checksum of each.
+`nuclear.sqlite` so far has four sources. `source` records the address, date and checksum of each.
 
 **NuDat 3**, the file its chart is drawn from (https://www.nndc.bnl.gov/nudat3/, `data/output.json`).
 The numbers are NuDat's, unchanged.
@@ -66,6 +95,15 @@ Not loaded: the other reaction datasets, comments, and particle and Q-value reco
 
 `ensdf_dataset.history` holds each dataset's history records (evaluators, publication, literature cutoff).
 
+**CapGam** (https://www.nndc.bnl.gov/capgam/), thermal-neutron capture gamma rays, from its REST API; and
+**NIST**'s isotope table (relative atomic masses and isotopic compositions), which Capture Skyline needs.
+
+| Table | Rows | What |
+|---|---|---|
+| `capgam_dataset` | 287 | one per target (27 targets have two): cross section, normalization, the ENSDF dataset it is made from |
+| `capgam_gamma` | 79,038 | energy, primary or not, intensity as in ENSDF and per 100 captures |
+| `nist_isotope` | 3,352 | symbol, relative atomic mass, isotopic composition |
+
 NuDat and ENSDF are occasionally an evaluation apart (¹³⁷Cs: 30.007 y in NuDat, 30.08 y in this ENSDF
 decay dataset), and 42 nuclides ENSDF has are not on NuDat's chart.
 
@@ -93,7 +131,8 @@ count its ENSDF records against the archive. Without it those tests are skipped.
 
 ```
 playground/   the FastAPI app: app.py (routes), nuclear.py and particles.py (queries), fmt.py (numbers
-              as text), templates/ and static/ (pages); build/ builds the database
+              as text), templates/ and static/ (pages); build/ builds the database and the apps' bundles
+apps/         the apps, one folder each
 tests/        pytest
 data/         databases, built or downloaded (not in git)
 deploy/       server units and runbook (not in git)

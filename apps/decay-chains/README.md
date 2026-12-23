@@ -1,0 +1,103 @@
+# Decay Chains
+
+> In Particle Playground this app's data is built from the site's databases:
+> `uv run python -m playground.build apps decay-chains`. Where the text below speaks of downloading
+> or of `tools/raw/`, it describes the copy in the exhibition, where the app was first made.
+
+A tool: a nuclide's whole decay network from NuDat 3, every branch down to what no longer decays, drawn
+like a transit diagram, with a ledger of numbers beside it. Isomers are followed, and each decay carries its
+measured γ and α lines from ENSDF. Open `index.html`; it works from a file.
+A link such as `index.html#222Rn` or `index.html#99mTc` opens on that nuclide or isomer.
+
+## Reading the diagram
+
+- One row per mass number, one column per value of N − Z. An α decay goes straight down, β⁻ goes right,
+  electron capture and β⁺ go left. Rows and columns nothing lands on are left out.
+- Line colour is the decay mode; a stripe down the middle is the particle that follows a β decay.
+  Line width is 14 × share^0.28 (minimum 1.8), where the share is the fraction of the starting atoms on that branch.
+- An isomer that is followed stands above its ground state in the same column; its drop to a lower state is a purple line.
+- Black tile: stable. Dashed tile: NuDat lists no decay. Green SF badge: fission (fragments not followed).
+  Grey ? badge: a branch whose product NuDat does not give.
+
+## The two sliders
+
+- **Atoms watched** (1 to 10²⁴, or "every route", which is how the page opens): a branch is drawn when the expected number of decays on it,
+  in the end, is 0.5 or more. A `+n` beside a tile counts its branches that are left out. With one atom this is
+  the single likeliest route; with every route it is the whole network, with shares in place of counts.
+- **Time waited**: the sample starts as the pure nuclide. Branches not yet expected are drawn faint,
+  each tile fills with the share of atoms sitting there, and the ledger lists where the atoms are, their
+  decay rates, and the decays so far on each branch.
+
+## A chosen nuclide, energies, and finding things
+
+- Click a tile: a card with the nuclide's own facts (half-life, spin and parity, abundance, isomers, mass excess,
+  specific activity), and under it only that nuclide's decays (product, mode, branch, Q, and for α the α's own
+  energy) and every decay in NuDat that produces it. A parent's row starts the network from that parent.
+- **Q** is the decay energy between the two states as they stand, computed from NuDat's mass excesses and level
+  energies (parent minus product minus what is emitted). For ground states it agrees with the Q(β⁻), Q(α) and
+  Q(EC) NuDat lists in all 9,261 cases to 1.1 keV. A mass from systematics is marked ≈. The α column beside it is
+  Q × (A − 4)/A; the measured α lines are listed separately. Q is a column of the ledger, is in each line's tooltip, and can be
+  lettered on the lines with a checkbox.
+- The ledger ends with what one starting atom gives off: the number of α, β⁻ and capture decays and the sum of Q
+  (²³⁸U: 8 α, 6 β⁻, 51.69 MeV).
+- **Find**: a nuclide by half-life (a value, a unit and a tolerance; ground states and isomers), a measured γ ray
+  or α line by energy, or a decay of a given kind by its Q.
+- NuDat's links: its chart file flags which nuclides have a levels page and a decay-radiation page (1,711 have the
+  latter). A link is offered only where NuDat has the page; for the others its server answers "No datasets were found".
+
+## Files
+
+- `index.html`, `style.css`, `app.js` (the page), `core.js` (states, branches, network, time evolution, lines,
+  searches, text; no drawing).
+- `data.js`: NuDat's chart data, packed, with the isomer feeding worked out from ENSDF (445 KB).
+- `lines.js`: γ and α lines from ENSDF, 101,035 lines for 2,987 decays (1.4 MB).
+- `tools/fetch.py` downloads NuDat's `data/output.json` (12 MB) and the ENSDF distribution (42 MB) into `tools/raw/`
+  (not in git); `tools/bake.py [date]` packs both, with `tools/ensdf_decay.py` reading ENSDF;
+  `node tools/check.mjs` checks `data.js` against the raw file and checks the logic.
+
+## What the data can and cannot say
+
+NuDat 3 (National Nuclear Data Center, Brookhaven), https://www.nndc.bnl.gov/nudat3/ , file dated 23 November 2026.
+
+- **Isomers.** NuDat's file lists isomers with their half-lives and decay modes. One stands in the network as a
+  state of its own when it has decay modes and either lasts a second or does more than drop to the ground state
+  (666 isomers; the others are only listed on the card). NuDat does not say which state of the product a decay
+  feeds; that comes from ENSDF (below). Where ENSDF has no dataset the decay is drawn to the ground state.
+- **Shares** (rules in `core.js`, `branches`):
+  NuDat's β⁻ (or capture) percentage includes the decays followed by a neutron, proton or α, which are also listed
+  on their own, so the plain branch is the difference. An upper limit is drawn faint and carries nothing (151 nuclides
+  have one). A mode with no percentage gets what the others leave, marked "rest" (17 nuclides). If the listed
+  percentages fall short of 100 and no mode is open, the remainder is a branch with no product (29 nuclides).
+  Percentages over 100 are scaled down (18 nuclides).
+- 187 nuclides have decay modes but no half-life; in the time view they decay at once.
+- The largest network is ¹⁷⁷Tl's: 110 states, 131 branches. Uranium-238's has 30 states and 46 branches.
+
+## ENSDF: isomer feeding and lines
+
+ENSDF distribution of 7 December 2026: 4,469 decay datasets, of which 3,847 are matched to a NuDat state and mode
+(385 have a parent NuDat's chart file does not list, mostly isomers of nanoseconds to microseconds; 237 are fission).
+
+- **Which state a decay ends in.** `ensdf_decay.cascade` follows a dataset's own intensities down the level scheme:
+  what reaches a followed isomer promptly (direct feeding plus γ transitions into it) is that isomer's share, the
+  rest is the ground state's. A level counts as the isomer only if ENSDF marks it as one or gives it the isomer's
+  half-life. Results: ⁹⁹Mo to ⁹⁹ᵐTc 87.78%, ¹³⁷Cs to ¹³⁷ᵐBa 94.7%, ²³⁴Th to ²³⁴ᵐPa 99.33%, ¹³¹I to ¹³¹ᵐXe 1.086%,
+  ¹³⁵I to ¹³⁵ᵐXe 16.57%, ⁹⁵Zr to ⁹⁵ᵐNb 1.08%. 235 decays feed an isomer.
+- **γ rays** are photons per 100 decays by that mode (RI × NR). A decay's list is its prompt γ rays: transitions that
+  leave a followed isomer, and the part of lower transitions fed through it, are taken out, because they are listed
+  under the isomer's own decay (the 662 keV line is under ¹³⁷ᵐBa, 89.9 per 100, not under ¹³⁷Cs).
+  341 decays have no normalisation in ENSDF; their lines are kept with intensities relative to the strongest,
+  marked "rel.", and are left out of a network's γ list. Upper limits are left out.
+- **α lines** are per 100 α decays.
+- Capture and β⁺ given as two datasets are merged, weighted by their branching.
+- A network's γ list is the sum over its decays, each mode's lines times the share of starting atoms that decay
+  that way (²³⁸U: 609.3 keV of ²¹⁴Bi at 45.44 per 100 atoms, then 351.9, 295.2, 1764.5 ...).
+- Find searches these lines: a γ ray or an α line by energy, window and minimum intensity.
+- The half-lives and branchings are NuDat's and the lines are ENSDF's; the two are occasionally an evaluation apart.
+
+## Time evolution
+
+`evolve` computes exp(At) for the decay equations from positive terms only (a positive series for a short step,
+then repeated squaring, with each nuclide's own survival written in exactly at every stage). The usual closed
+formula subtracts nearly equal numbers and cannot give a share of 10⁻³⁰; this can. Checked against the closed
+formula for ⁹⁰Sr, against the leading terms for one second of ²³⁸U, for conservation, and for secular equilibrium
+below ²²⁶Ra.

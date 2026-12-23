@@ -3,9 +3,8 @@ import json
 import re
 import sqlite3
 
-from . import fmt
+from . import apps, fmt
 
-EXHIBITION = "https://www.phy.bnl.gov/~chao/exhibition"
 NUDAT = "https://www.nndc.bnl.gov/nudat3"
 
 # (dZ, dN) of the product for NuDat's decay modes
@@ -84,7 +83,7 @@ def citation(history: str | None) -> dict:
     return {}
 
 
-def nuclide(con: sqlite3.Connection, row: sqlite3.Row, n_levels: int = 40, n_gammas: int = 12) -> dict:
+def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels: int = 40, n_gammas: int = 12) -> dict:
     nid, z, n, a, sym = row["id"], row["z"], row["n"], row["a"], row["symbol"]
     links = json.loads(row["web_links"])
     out = {
@@ -180,8 +179,10 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, n_levels: int = 40, n_gam
 
     plain = f"{a}{sym.upper()}"
     out["links"] = {
-        "Chart of Nuclides": f"{EXHIBITION}/chart-of-nuclides/#p={a}{sym}",
-        "Decay Chains": f"{EXHIBITION}/decay-chains/#{a}{sym}" if any(s["decay_modes"] for s in out["states"]) else None,
+        "Chart of Nuclides": f"{apps.address('chart-of-nuclides', root)}#p={a}{sym}",
+        "Decay Chains": f"{apps.address('decay-chains', root)}#{a}{sym}" if any(s["decay_modes"] for s in out["states"]) else None,
+        "Capture Skyline": f"{apps.address('capture-skyline', root)}#n={sym}{a}"
+        if con.execute("SELECT 1 FROM capgam_dataset WHERE target_id = ?", (nid,)).fetchone() else None,
         "NuDat: levels and gammas": f"{NUDAT}/getdataset.jsp?nucleus={plain}&unc=NDS" if "canGetLH" in links else None,
         "NuDat: decay radiation": f"{NUDAT}/decaysearchdirect.jsp?nuc={plain}&unc=NDS" if "canGetDI" in links else None,
     }

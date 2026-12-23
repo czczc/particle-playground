@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One capture at a time</title>
+<meta name="description" content="A neutron capture followed event by event: the level scheme as a ladder, a marble that falls from shelf to shelf, and a wall where each capture leaves a stack of blocks, one per gamma ray. The splits differ; every stack is as tall as the ladder.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=JetBrains+Mono:wght@400;600&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="cascade.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+<link rel="stylesheet" href="../static/home-link.css">
+</head>
+<body>
+<a class="playground-home" href="../">Particle Playground</a>
+<canvas id="gl" aria-hidden="true"></canvas>
+
+<aside class="card" id="pick" aria-label="One capture at a time">
+  <header>
+    <h1>One capture at a time</h1>
+    <button type="button" class="fold" aria-expanded="true" title="Fold this card">–</button>
+  </header>
+  <div class="body">
+    <p class="rule">The ladder is a nucleus that has just caught a slow neutron. Each <b>shelf</b> is a level it can rest on; it starts on the red one at the top. A marble falls from shelf to shelf, and <b>every fall is a gamma ray</b>. Each capture leaves a <b>stack of blocks</b>, one per fall. The splits differ; every stack is as tall as the ladder.</p>
+    <label for="q">Target nucleus</label>
+    <input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Ar40, chlorine, Fe…">
+    <ul class="hits" id="hits"></ul>
+    <div class="chips" id="chips"></div>
+    <div class="run">
+      <button type="button" id="b-one" class="main">Catch one neutron</button>
+      <button type="button" id="b-auto" aria-pressed="false">Keep catching</button>
+      <button type="button" id="b-fast" aria-pressed="false" title="Skip the marble and stack ten captures a second">Fast</button>
+      <button type="button" id="b-1000">1,000 at once</button>
+      <button type="button" id="b-clear">Clear</button>
+    </div>
+    <div id="facts"></div>
+  </div>
+</aside>
+
+<aside class="card" id="tally" aria-label="Tally">
+  <header>
+    <h2 id="t-name"></h2>
+    <button type="button" class="fold" aria-expanded="true" title="Fold this card">–</button>
+  </header>
+  <div class="body" id="t-body"></div>
+</aside>
+
+<div id="ledger" aria-live="polite"></div>
+
+<div id="bar">
+  <a id="b-sky" href="index.html">Skyline view</a>
+  <button type="button" id="b-scheme">Level scheme</button>
+  <button type="button" id="b-home">Re-center</button>
+  <button type="button" id="b-about">About</button>
+</div>
+<div id="tip" hidden></div>
+
+<dialog id="about" closedby="any" aria-labelledby="about-h">
+  <h2 id="about-h">About this view</h2>
+  <ul>
+    <li>CapGam lists gamma rays without saying which level each one leaves. The ladders here come from the same datasets in ENSDF (NNDC's archive of 7 December 2026), where every gamma ray sits under its level.</li>
+    <li>A capture is a random walk: from each shelf the marble takes one of the ways down, with odds in proportion to the listed intensities (photons plus conversion electrons). A dark block is a fall that gave a conversion electron in place of a gamma ray.</li>
+    <li>Every simulated capture starts with a listed primary. Where the dataset's primaries add up to fewer than 100 per 100 captures, the missing ones are not invented; the card says how many are listed.</li>
+    <li>A pale block is energy left over: the marble reached a level from which the dataset lists no way down.</li>
+    <li>Gamma rays leave in no particular direction here, and their angular correlations are not modelled.</li>
+    <li>A block's height is the distance between two levels: the gamma ray's energy plus the recoil of the nucleus, a fraction of a keV.</li>
+  </ul>
+  <form method="dialog"><button autofocus>Close</button></form>
+</dialog>
+
+<dialog id="sch" closedby="any" aria-labelledby="sch-h">
+  <header>
+    <h2 id="sch-h">Level scheme</h2>
+    <button type="button" id="sch-pdf" class="main">Export PDF</button>
+    <form method="dialog"><button autofocus>Close</button></form>
+    <span id="sch-what"></span>
+    <div class="cuts" id="sch-cuts" role="group" aria-labelledby="sch-what"></div>
+  </header>
+  <div id="sch-view" tabindex="0"></div>
+</dialog>
+
+<script src="data.js"></script>
+<script src="levels.js"></script>
+<script src="core.js"></script>
+<script src="cascade-core.js"></script>
+<script src="scheme2d.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+
+const { DS, findNucleus, fmtTok, fmtNum } = window.CORE, CAS = window.CASCADE;
+const $ = s => document.querySelector(s);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+const nuc = (a, sym) => { const s = el('span', 'nuc'); s.append(el('sup', '', a), sym); return s; };
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const keV1 = v => v.toLocaleString('en-US', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+/* ---------- the room ---------- */
+const K = 1 / 1000;                                   // scene units per keV: one unit is 1 MeV
+const LX0 = -3.4, LX1 = -0.6, DEPTH = 1.1;            // the ladder
+const WX0 = 0.5, PITCH = 0.21, BW = 0.17, ROWP = 0.25, ROWS = 12;   // the wall of stacks
+let COLS = 22, LSIZE = 0.2;
+
+const canvas = $('#gl');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene(); scene.background = new THREE.Color('#e8e2d5'); scene.fog = new THREE.Fog('#e8e2d5', 38, 90);
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.55;
+const cam = new THREE.PerspectiveCamera(32, 1, 0.1, 200);
+const ctl = new OrbitControls(cam, canvas); ctl.enableDamping = true; ctl.maxPolarAngle = Math.PI * 0.497; ctl.minDistance = 2; ctl.maxDistance = 70;
+scene.add(new THREE.HemisphereLight(0xffffff, 0xcfc4b2, 0.75));
+const sun = new THREE.DirectionalLight(0xfff1dc, 2.4); sun.position.set(7, 16, 11); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.02;
+Object.assign(sun.shadow.camera, { left: -9, right: 13, top: 14, bottom: -3, near: 1, far: 50 }); scene.add(sun);
+
+// a little grain painted on a canvas, so the wood and the table are not flat colour
+function grain(base, streak, w = 256, h = 256) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d');
+  g.fillStyle = base; g.fillRect(0, 0, w, h);
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let k = 0; k < 420; k++) { g.globalAlpha = 0.05 + rnd() * 0.09; g.fillStyle = streak; const x = rnd() * w; g.fillRect(x, 0, 0.6 + rnd() * 1.8, h); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const tableTex = grain('#efe8d9', '#cbbfa6'); tableTex.repeat.set(30, 30);
+const floor = new THREE.Mesh(new THREE.PlaneGeometry(160, 160), new THREE.MeshStandardMaterial({ map: tableTex, roughness: 0.95 }));
+floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; scene.add(floor);
+const woodTex = grain('#c2925c', '#7c5630');
+const WOOD = new THREE.MeshStandardMaterial({ map: woodTex, roughness: 0.6 });
+// shelves are panes of glass with a solid front edge, so that the strings behind and below them stay in view
+const SHELF = new THREE.MeshStandardMaterial({ color: '#c4ae84', roughness: 0.25, transparent: true, opacity: 0.24, depthWrite: false });
+const SHELF_DIM = new THREE.MeshStandardMaterial({ color: '#c4ae84', roughness: 0.25, transparent: true, opacity: 0.07, depthWrite: false });
+const EDGE = new THREE.MeshStandardMaterial({ color: '#9c8660', roughness: 0.6 });
+const EDGE_DIM = new THREE.MeshStandardMaterial({ color: '#9c8660', roughness: 0.6, transparent: true, opacity: 0.3 });
+const RED_GLASS = new THREE.MeshStandardMaterial({ color: '#cf3a2c', roughness: 0.3, transparent: true, opacity: 0.4, depthWrite: false });
+const RED = new THREE.MeshStandardMaterial({ color: '#cf3a2c', roughness: 0.45 });
+const STRING = new THREE.MeshStandardMaterial({ roughness: 0.5 });
+const BLOCK = new THREE.MeshStandardMaterial({ roughness: 0.42 });
+const GHOST = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.3, transparent: true, opacity: 0.38, depthWrite: false });
+const BALL = new THREE.MeshStandardMaterial({ color: '#d42c1e', metalness: 0.1, roughness: 0.18 });
+const BOX = new THREE.BoxGeometry(1, 1, 1), CYL = new THREE.CylinderGeometry(1, 1, 1, 10);
+
+// a gamma ray's paint: yellow for the small ones through red and violet to blue for the large
+const { STOPS } = window.SCHEME2D;
+function paint(E) {
+  for (let k = 1; k < STOPS.length; k++) if (E <= STOPS[k][0] || k === STOPS.length - 1) {
+    const u = Math.min(1, Math.max(0, (E - STOPS[k - 1][0]) / (STOPS[k][0] - STOPS[k - 1][0])));
+    return new THREE.Color(STOPS[k - 1][1]).lerp(new THREE.Color(STOPS[k][1]), u);
+  }
+}
+const ELECTRON = new THREE.Color('#3b3a3c');
+
+// lettering that lies in the scene: a plane with the text painted on it
+function label(text, { size = 0.15, color = '#3a3226', align = 'left', weight = 600, font = '"JetBrains Mono", monospace' } = {}) {
+  const px = 64, c = document.createElement('canvas'), g = c.getContext('2d'); g.font = `${weight} ${px}px ${font}`;
+  const w = Math.ceil(g.measureText(text).width) + 12; c.width = w; c.height = px * 1.3;
+  g.font = `${weight} ${px}px ${font}`; g.fillStyle = color; g.textBaseline = 'middle'; g.fillText(text, 6, c.height / 2);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  const h = size * 1.3, m = new THREE.Mesh(new THREE.PlaneGeometry(h * w / c.height, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  m.userData.w = h * w / c.height;
+  m.geometry.translate(align === 'right' ? -m.userData.w / 2 : align === 'center' ? 0 : m.userData.w / 2, 0, 0);
+  return m;
+}
+
+/* ---------- one nucleus ---------- */
+let S = null, D = null;                 // the scheme and the dataset
+const stage = new THREE.Group(); scene.add(stage);
+let strings = null, blocks = null, ghosts = null, ball = null, neutron = null, growing = null, guide = null;
+const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), V1 = new THREE.Vector3(), V2 = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+const put = (mesh, i, x, y, z, sx, sy, sz) => { M4.compose(V1.set(x, y, z), Q, V2.set(sx, sy, sz)); mesh.setMatrixAt(i, M4); };
+
+function build(d) {
+  D = d; S = CAS.scheme(d);
+  for (const o of [...stage.children]) { stage.remove(o); o.traverse(m => { if (m.isMesh) { if (m.material.map && m.material !== WOOD) m.material.map.dispose(); if (![BOX, CYL].includes(m.geometry)) m.geometry.dispose(); } }); }
+  events.length = 0; anim = null; count = { n: 0, photons: 0, mult: new Map(), route: new Map(), line: new Map(), ground: 0, sumE: 0 };
+  const g = CAS.grade(S), top = d.sn * K;
+  COLS = innerWidth < 900 ? 10 : innerWidth < 1500 ? 22 : 34;
+  fit();                                   // sets the camera, and LSIZE so that lettering comes out about 15 px tall
+  if (!g.ok) { renderFacts(g); renderTally(); ledger(null); return; }
+
+  // the ladder: two posts, a shelf for every level, the capture state in red
+  for (const x of [LX0 - 0.07, LX1 + 0.07]) { const p = new THREE.Mesh(BOX, WOOD); p.scale.set(0.12, top + 0.32, 0.12); p.position.set(x, (top + 0.32) / 2, -DEPTH / 2 - 0.02); p.castShadow = true; stage.add(p); }
+  const base = new THREE.Mesh(BOX, WOOD); base.scale.set(LX1 - LX0 + 0.5, 0.05, DEPTH + 0.3); base.position.set((LX0 + LX1) / 2, 0.025, 0); base.receiveShadow = true; base.castShadow = true; stage.add(base);
+  const lvs = S.lv.filter(l => l.e != null && l.k !== S.gs && l.k !== S.cap);
+  const lit = lvs.filter(l => l.pop > 1e-4), dim = lvs.filter(l => !(l.pop > 1e-4));
+  for (const [list, mat] of [[lit, SHELF], [dim, SHELF_DIM]]) {
+    if (!list.length) continue;
+    const m = new THREE.InstancedMesh(BOX, mat, list.length);
+    list.forEach((l, i) => put(m, i, (LX0 + LX1) / 2, l.e * K, 0, LX1 - LX0, 0.008, DEPTH));
+    m.renderOrder = 2; stage.add(m);
+    const e = new THREE.InstancedMesh(BOX, mat === SHELF ? EDGE : EDGE_DIM, list.length * 2);
+    list.forEach((l, i) => { put(e, 2 * i, (LX0 + LX1) / 2, l.e * K, DEPTH / 2, LX1 - LX0, 0.014, 0.014); put(e, 2 * i + 1, (LX0 + LX1) / 2, l.e * K, -DEPTH / 2, LX1 - LX0, 0.014, 0.014); });
+    stage.add(e);
+  }
+  const capShelf = new THREE.Mesh(BOX, RED_GLASS); capShelf.scale.set(LX1 - LX0 + 0.1, 0.02, DEPTH + 0.06); capShelf.position.set((LX0 + LX1) / 2, top, 0); capShelf.renderOrder = 2; stage.add(capShelf);
+  for (const z of [DEPTH / 2 + 0.03, -DEPTH / 2 - 0.03]) { const b = new THREE.Mesh(BOX, RED); b.scale.set(LX1 - LX0 + 0.1, 0.035, 0.035); b.position.set((LX0 + LX1) / 2, top, z); stage.add(b); }
+
+  // a string for every way down that a capture can take: thicker where more captures pass
+  const used = S.trans.filter(t => t.flow > 0).sort((a, b) => b.flow - a.flow);
+  const NX = Math.max(3, Math.ceil(Math.sqrt(used.length * 2.6))), NZ = Math.max(1, Math.ceil(used.length / NX));
+  used.forEach((t, k) => {
+    const col = (k * 7 + 3) % NX, row = Math.floor(k / NX);
+    t.x = LX0 + 0.14 + (col + 0.5) / NX * (LX1 - LX0 - 0.28); t.z = NZ === 1 ? 0.3 : DEPTH / 2 - 0.1 - row / (NZ - 1) * (DEPTH - 0.2);
+    t.color = paint(t.E);
+  });
+  strings = new THREE.InstancedMesh(CYL, STRING, Math.max(1, used.length)); strings.count = used.length; strings.userData.list = used;
+  used.forEach((t, i) => {
+    const y1 = S.lv[t.from].e * K, y0 = (t.to >= 0 ? S.lv[t.to].e : S.lv[t.from].e - t.E) * K, r = 0.004 + 0.045 * Math.sqrt(t.flow);
+    put(strings, i, t.x, (y0 + y1) / 2, t.z, r, Math.max(0.001, y1 - y0), r); strings.setColorAt(i, t.color);
+  });
+  strings.castShadow = true; stage.add(strings);
+
+  // level energies, lettered beside the shelves that captures visit most
+  const taken = [];
+  const say = (text, y, opt) => { const m = label(text, { align: 'right', ...opt }); m.position.set(LX0 - 0.22, y, DEPTH / 2); stage.add(m); taken.push(y); };
+  say(keV1(S.lv[S.cap].e) + ' keV', top, { color: '#b22b1f', size: LSIZE }); say('0', 0.06, { size: LSIZE });
+  for (const l of lit.slice().sort((a, b) => b.pop - a.pop)) { const y = l.e * K; if (taken.length >= 16 || taken.some(t => Math.abs(t - y) < LSIZE * 1.5)) continue; say(keV1(l.e), y, { color: '#5b4f3c', size: LSIZE * 0.9 }); }
+  const cap = label('just after capture', { size: LSIZE * 0.9, color: '#b22b1f', weight: 500, font: 'Figtree, sans-serif' }); cap.position.set(LX0, top + LSIZE * 1.4, DEPTH / 2); stage.add(cap);
+  const gl0 = label('ground state', { size: LSIZE * 0.9, color: '#5b4f3c', weight: 500, font: 'Figtree, sans-serif' }); gl0.position.set(LX0, -LSIZE * 0.2, DEPTH / 2 + 0.22); gl0.rotation.x = -Math.PI / 2; stage.add(gl0);
+
+  // the wall: a red thread at the height of the ladder, which every stack reaches
+  const x1 = WX0 + COLS * PITCH + 0.1, rail = new THREE.Mesh(CYL, RED); rail.rotation.z = Math.PI / 2; rail.scale.set(0.012, x1 - LX0, 0.012); rail.position.set((LX0 + x1) / 2, top, DEPTH / 2 + 0.08); stage.add(rail);
+  const tl = label('every stack is ' + keV1(d.sn) + ' keV tall', { color: '#b22b1f', size: LSIZE, weight: 500, font: 'Figtree, sans-serif' }); tl.position.set(WX0, 0.035, DEPTH / 2 + 0.25 + LSIZE * 0.7); tl.rotation.x = -Math.PI / 2; stage.add(tl);
+  const MAXB = COLS * ROWS * 14;
+  blocks = new THREE.InstancedMesh(BOX, BLOCK, MAXB); blocks.count = 0; blocks.castShadow = true; blocks.receiveShadow = true; blocks.frustumCulled = false; blocks.userData.steps = [];
+  ghosts = new THREE.InstancedMesh(BOX, GHOST, COLS * ROWS + 2); ghosts.count = 0; ghosts.frustumCulled = false;
+  growing = new THREE.Mesh(BOX, new THREE.MeshStandardMaterial({ roughness: 0.42 })); growing.visible = false; growing.castShadow = true;
+  ball = new THREE.Mesh(new THREE.SphereGeometry(0.1, 28, 18), BALL); ball.castShadow = true; ball.visible = false;
+  guide = new THREE.Mesh(CYL, RED); guide.visible = false;
+  neutron = new THREE.Mesh(new THREE.SphereGeometry(0.045, 18, 12), new THREE.MeshStandardMaterial({ color: '#5c6670', roughness: 0.5 })); neutron.visible = false;
+  stage.add(blocks, ghosts, growing, ball, neutron, guide);
+  const strip = new THREE.Mesh(BOX, WOOD); strip.scale.set(COLS * PITCH + 0.2, 0.03, ROWS * ROWP + 0.2); strip.position.set(WX0 + COLS * PITCH / 2 - 0.02, 0.015, DEPTH / 2 - (ROWS - 1) * ROWP / 2 - 0.02); strip.receiveShadow = true; stage.add(strip);
+
+  renderFacts(g); renderTally(); ledger(null); layoutWall();
+  $('#b-sky').href = 'index.html#n=' + d.sym + d.a + (d.sib > 1 ? '.' + (d.sibIndex + 1) : '');
+  try { history.replaceState(null, '', '#n=' + d.sym + d.a + (d.sib > 1 ? '.' + (d.sibIndex + 1) : '')); } catch { /* a file opened from disk may refuse */ }
+}
+
+/* ---------- the wall of stacks ---------- */
+const events = [];          // the captures still standing on the wall, oldest first
+let count = null;
+const slotOf = k => { const fromEnd = events.length - 1 - k, row = Math.floor((events.length - 1) / COLS) - Math.floor(k / COLS); return { col: k % COLS, row, fromEnd }; };
+function spanOf(st) { const y1 = S.lv[st.t.from].e, y0 = st.t.to >= 0 ? S.lv[st.t.to].e : y1 - st.t.E; return [y0 * K, y1 * K]; }
+function layoutWall(skipLast) {
+  if (!blocks) return;
+  let n = 0, ng = 0; blocks.userData.steps.length = 0;
+  events.forEach((ev, k) => {
+    if (skipLast && k === events.length - 1) return;
+    const { col, row } = slotOf(k), x = WX0 + col * PITCH + BW / 2, z = DEPTH / 2 - BW / 2 - row * ROWP;
+    for (const st of ev.steps) {
+      const [y0, y1] = spanOf(st), h = Math.max(0.004, y1 - y0 - 0.008);
+      put(blocks, n, x, (y0 + y1) / 2, z, BW, h, BW); blocks.setColorAt(n, st.kind === 'gamma' ? st.t.color : ELECTRON); blocks.userData.steps[n] = st; n++;
+    }
+    const left = ev.end === 'ground' ? 0 : ev.end === 'stuck' ? ev.at.e : S.lv[ev.steps[ev.steps.length - 1].t.from].e - ev.steps[ev.steps.length - 1].t.E;
+    if (left > 4) { put(ghosts, ng, x, left * K / 2, z, BW * 0.92, left * K, BW * 0.92); ng++; }
+  });
+  blocks.count = n; ghosts.count = ng; blocks.boundingSphere = null; blocks.boundingBox = null; blocks.instanceMatrix.needsUpdate = true; ghosts.instanceMatrix.needsUpdate = true; if (blocks.instanceColor) blocks.instanceColor.needsUpdate = true;
+}
+function record(ev) {
+  count.n++; const ph = ev.steps.filter(s => s.kind === 'gamma');
+  count.photons += ph.length; count.mult.set(ph.length, (count.mult.get(ph.length) || 0) + 1);
+  const key = ev.steps.map(s => s.t.id).join('>'); count.route.set(key, (count.route.get(key) || 0) + 1);
+  for (const s of ph) count.line.set(s.t.id, (count.line.get(s.t.id) || 0) + 1);
+  if (ev.end === 'ground') count.ground++;
+}
+function stand(ev) { events.push(ev); while (events.length > COLS * ROWS) events.splice(0, COLS); }
+
+/* ---------- a capture, played with the marble ---------- */
+let anim = null, auto = false, fast = false, lastFast = 0;
+function catchOne(play) {
+  if (!S || !CAS.grade(S).ok) return;
+  if (anim) finish();
+  const ev = CAS.capture(S);
+  if (!play || reduce) { record(ev); stand(ev); layoutWall(); ledger(ev); renderTally(); return; }
+  stand(ev); layoutWall(true);
+  // the marble's journey: along the shelf to the string, down the string, and so on
+  const segs = []; let px = LX0 + 0.3, pz = 0.3, y = S.lv[S.cap].e * K;
+  segs.push({ kind: 'arrive', ms: 260 });
+  for (const st of ev.steps) {
+    const [y0, y1] = spanOf(st), t = st.t;
+    segs.push({ kind: 'slide', ms: 150, x0: px, z0: pz, x1: t.x, z1: t.z, y: y1 });
+    segs.push({ kind: 'fall', ms: 240 + 260 * Math.sqrt((y1 - y0) / (D.sn * K)), x: t.x, z: t.z, y0, y1, st });
+    px = t.x; pz = t.z; y = y0;
+  }
+  segs.push({ kind: 'leave', ms: 200, x: px, z: pz, y });
+  anim = { ev, segs, i: 0, t0: performance.now(), done: [] };
+  ball.visible = false; neutron.visible = true; ledger(ev, 0);
+}
+function finish() {
+  if (!anim) return;
+  const ev = anim.ev; anim = null; ball.visible = false; neutron.visible = false; growing.visible = false; guide.visible = false;
+  record(ev); layoutWall(); ledger(ev); renderTally();
+}
+function stepAnim(now) {
+  if (!anim) return;
+  let sg = anim.segs[anim.i], u = (now - anim.t0) / sg.ms;
+  while (u >= 1) {
+    if (sg.kind === 'fall') { anim.done.push(sg.st); growing.visible = false; guide.visible = false; drawPartial(); ledger(anim.ev, anim.done.length); }
+    anim.i++; anim.t0 += sg.ms;
+    if (anim.i >= anim.segs.length) { finish(); return; }
+    sg = anim.segs[anim.i]; u = (now - anim.t0) / sg.ms;
+  }
+  const top = S.lv[S.cap].e * K, first = anim.ev.steps[0];
+  if (sg.kind === 'arrive') { neutron.position.set(LX0 - 1.6 + 1.9 * u, top + 0.12 + 0.5 * (1 - u), 0.3); ball.visible = false; }
+  else {
+    neutron.visible = false; ball.visible = true;
+    if (sg.kind === 'slide') ball.position.set(sg.x0 + (sg.x1 - sg.x0) * u, sg.y + 0.11, sg.z0 + (sg.z1 - sg.z0) * u);
+    else if (sg.kind === 'fall') {
+      const yy = sg.y1 - (sg.y1 - sg.y0) * u * u; ball.position.set(sg.x + 0.08, yy + 0.11, sg.z);
+      // the block of this fall grows in step with the marble
+      const { col, row } = slotOf(events.length - 1), x = WX0 + col * PITCH + BW / 2, z = DEPTH / 2 - BW / 2 - row * ROWP, h = Math.max(0.002, sg.y1 - yy - 0.008);
+      growing.visible = true; growing.material.color.copy(sg.st.kind === 'gamma' ? sg.st.t.color : ELECTRON); growing.scale.set(BW, h, BW); growing.position.set(x, sg.y1 - 0.004 - h / 2, z);
+      // a thread from the marble to the block it is making, level with both
+      V1.set(sg.x + 0.08, yy, sg.z); V2.set(x, yy, z); const len = V1.distanceTo(V2);
+      guide.visible = true; guide.position.copy(V1).add(V2).multiplyScalar(0.5); guide.scale.set(0.006, len, 0.006); guide.quaternion.setFromUnitVectors(UP, V2.clone().sub(V1).normalize());
+    } else { ball.position.set(sg.x + 0.08 + 0.5 * u, sg.y + 0.11, sg.z + 0.4 * u); ball.scale.setScalar(1 - u * 0.9); }
+    if (sg.kind !== 'leave') ball.scale.setScalar(1);
+  }
+}
+// the finished blocks of the capture that is still playing
+function drawPartial() {
+  const k = events.length - 1, { col, row } = slotOf(k), x = WX0 + col * PITCH + BW / 2, z = DEPTH / 2 - BW / 2 - row * ROWP;
+  layoutWall(true); let n = blocks.count;
+  for (const st of anim.done) { const [y0, y1] = spanOf(st), h = Math.max(0.004, y1 - y0 - 0.008); put(blocks, n, x, (y0 + y1) / 2, z, BW, h, BW); blocks.setColorAt(n, st.kind === 'gamma' ? st.t.color : ELECTRON); blocks.userData.steps[n] = st; n++; }
+  blocks.count = n; blocks.boundingSphere = null; blocks.boundingBox = null; blocks.instanceMatrix.needsUpdate = true; if (blocks.instanceColor) blocks.instanceColor.needsUpdate = true;
+}
+
+/* ---------- words and numbers ---------- */
+const css = c => '#' + c.getHexString();
+function chip(st) { const c = el('span', 'chip' + (st.kind === 'electron' ? ' e' : ''), st.t.tok.split(' ')[0]); c.style.setProperty('--c', st.kind === 'gamma' ? css(st.t.color) : '#3b3a3c'); if (st.kind === 'electron') c.title = 'a conversion electron in place of a gamma ray'; return c; }
+function ledger(ev, shown) {
+  const box = $('#ledger'); box.replaceChildren(); if (!ev) { box.hidden = true; return; } box.hidden = false;
+  const steps = shown == null ? ev.steps : ev.steps.slice(0, shown);
+  steps.forEach((st, k) => { if (k) box.append(el('span', 'op', '+')); box.append(chip(st)); });
+  if (shown != null && shown < ev.steps.length) { box.append(el('span', 'op', steps.length ? '+ …' : 'falling…')); return; }
+  const sum = ev.steps.reduce((a, s) => a + s.t.E, 0);
+  box.append(el('span', 'op', '='), el('b', '', keV1(sum) + ' keV'));
+  const recoil = ev.steps.reduce((a, s) => a + s.t.E * s.t.E / (2 * S.A * 931494.10242), 0);
+  if (ev.end === 'ground') box.append(el('span', 'of', '+ ' + (recoil >= 0.05 ? recoil.toFixed(1) : recoil.toPrecision(1)) + ' keV recoil, of ' + keV1(D.sn) + ' keV released'));
+  else if (ev.end === 'stuck') box.append(el('span', 'of', '· stopped on the ' + keV1(ev.at.e) + ' keV level: no way down is listed'));
+  else box.append(el('span', 'of', '· the last gamma ray fits no listed level'));
+}
+function renderFacts(g) {
+  const box = $('#facts'); box.replaceChildren();
+  if (!g.ok) { box.append(el('p', 'warn', g.why)); return; }
+  const st = S.stats, dl = el('dl'), row = (k, v) => dl.append(el('dt', '', k), el('dd', '', v));
+  row('Levels', String(S.lv.length)); row('Gamma rays placed', S.trans.length + (S.unplaced ? ' (+' + S.unplaced + ' unplaced)' : ''));
+  row('Primaries listed', st.coverage == null ? 'not normalized' : fmtNum(st.coverage, 3) + ' per 100 captures');
+  row('Reaches the ground', (st.reach * 100).toFixed(1) + '% of walks');
+  row('Gamma rays per capture', st.photons.toFixed(2));
+  box.append(dl);
+  if (st.coverage != null && (st.coverage < 90 || st.coverage > 110)) box.append(el('p', 'warn', st.coverage < 90 ? 'Most captures in this nucleus pass through levels too close together to resolve, and their gamma rays are not listed one by one. What plays here is the resolved part only.' : 'The listed primaries add up to more than 100 per 100 captures, so this dataset\'s scale is not per capture.'));
+  if (st.stuck.length && st.stuckP > 0.005) { const s0 = st.stuck[0]; box.append(el('p', 'note', (st.stuckP * 100).toFixed(1) + '% of walks stop early, most often on the ' + keV1(s0.level.e) + ' keV level, from which no gamma ray is listed.')); }
+}
+function renderTally() {
+  const body = $('#t-body'); body.replaceChildren();
+  $('#t-name').replaceChildren(nuc(D.a, D.sym), ' + n → ', nuc(D.a + 1, D.sym));
+  if (!CAS.grade(S).ok) return;
+  const n = count.n;
+  body.append(el('p', 'big', n.toLocaleString('en-US') + (n === 1 ? ' capture' : ' captures')));
+  // how many gamma rays a capture gives
+  const maxK = Math.max(4, ...count.mult.keys()), bars = el('div', 'mult'); let peak = 1; for (const v of count.mult.values()) peak = Math.max(peak, v);
+  for (let k = 0; k <= maxK; k++) { if (k === 0 && !count.mult.get(0)) continue; const v = count.mult.get(k) || 0, col = el('div', 'col'), bar = el('i'); bar.style.height = (v / peak * 100) + '%'; col.append(bar, el('span', '', String(k))); col.title = v + ' captures gave ' + k + ' gamma rays'; bars.append(col); }
+  body.append(el('h3', '', 'Gamma rays per capture' + (n ? ': ' + (count.photons / n).toFixed(2) + ' so far, ' + S.stats.photons.toFixed(2) + ' expected' : '')), bars);
+  // the commonest routes
+  body.append(el('h3', '', 'Commonest routes: expected, and seen so far'));
+  for (const r of CAS.routes(S, 6)) {
+    const p = el('div', 'route'), chips = el('span', 'chips'); r.path.forEach(t => chips.append(chip({ t, kind: 'gamma' })));
+    const seen = count.route.get(r.path.map(t => t.id).join('>')) || 0;
+    p.append(chips, el('span', 'pc', (r.p * 100).toFixed(1) + '%'), el('span', 'pc seen', n ? (seen / n * 100).toFixed(1) + '%' : '–')); body.append(p);
+  }
+  // do the walks give back the listed intensities?
+  const lines = S.trans.filter(t => t.ri != null && t.flow > 0).sort((a, b) => b.flow * b.photon - a.flow * a.photon).slice(0, 8);
+  const tb = el('table'), hr = el('tr'); ['Gamma ray, keV', 'CapGam', 'expected', 'so far'].forEach(h => hr.append(el('th', '', h))); tb.append(hr);
+  for (const t of lines) { const tr = el('tr'), c0 = el('td'); c0.append(chip({ t, kind: 'gamma' })); tr.append(c0, el('td', '', S.nr == null ? '–' : fmtNum(t.ri * t.share * S.nr, 3)), el('td', '', fmtNum(t.flow * t.photon * 100, 3)), el('td', '', n ? fmtNum((count.line.get(t.id) || 0) / n * 100, 3) : '–')); tb.append(tr); }
+  body.append(el('h3', '', 'Per 100 captures'), tb);
+  if (S.stats.coverage != null) body.append(el('p', 'note', 'CapGam counts per 100 real captures. The walk shares every capture among the ' + fmtNum(S.stats.coverage, 3) + ' per 100 whose primary is listed, and follows each level\'s own branching.'));
+}
+
+/* ---------- the level scheme, flat, and as a PDF ---------- */
+const sch = $('#sch'), CUTS = [[0.05, '5% or more'], [0.01, '1% or more'], [0.001, '0.1% or more'], [0, 'all']];
+let schCut = 0.01, schLayout = null;
+function drawScheme() {
+  schLayout = window.SCHEME2D.layout(S, schCut);
+  $('#sch-view').innerHTML = window.SCHEME2D.svg(schLayout, 1.6);
+  [...$('#sch-cuts').children].forEach(b => press(b, +b.dataset.cut === schCut));
+}
+function openScheme() {
+  if (!S || !S.trans.length) return;
+  const walk = window.SCHEME2D.measure(S).walk, box = $('#sch-cuts'); box.replaceChildren();
+  $('#sch-h').replaceChildren('Level scheme of ', nuc(D.a + 1, D.sym));
+  $('#sch-what').textContent = walk ? 'Gamma rays taken in this share of captures:' : 'Gamma rays this strong, against the strongest:';
+  for (const [cut, name] of CUTS) {
+    const n = window.SCHEME2D.count(S, cut), b = el('button', '', name + ' (' + n + ')');
+    b.type = 'button'; b.dataset.cut = cut; b.onclick = () => { schCut = cut; drawScheme(); }; box.append(b);
+  }
+  // open on the fullest drawing that still has room to be read
+  schCut = CUTS.map(c => c[0]).reverse().find(c => window.SCHEME2D.count(S, c) <= 60); if (schCut == null) schCut = 0.05;
+  drawScheme(); if (!sch.open) sch.showModal();
+}
+$('#b-scheme').onclick = openScheme;
+$('#sch-pdf').onclick = () => {
+  const blob = new Blob([window.SCHEME2D.pdf(schLayout)], { type: 'application/pdf' }), a = el('a');
+  a.href = URL.createObjectURL(blob); a.download = schLayout.name + '_level_scheme.pdf'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+/* ---------- camera ---------- */
+function fit() {
+  const top = (D ? D.sn : 8000) * K, W = innerWidth, H = innerHeight, wide = W > 900;
+  const box = [LX0 - (wide ? 1.9 : 1.8), -0.1, DEPTH / 2 - ROWS * ROWP, WX0 + COLS * PITCH + 0.3, top + 0.7, DEPTH / 2 + 0.3];
+  const l = wide && !$('#pick').classList.contains('folded') ? $('#pick').getBoundingClientRect().right + 8 : 8, r = wide && !$('#tally').classList.contains('folded') ? W - $('#tally').getBoundingClientRect().left + 8 : 8;
+  const t = wide ? 14 : $('#pick').getBoundingClientRect().bottom + 8, b = wide ? 78 : ($('#tally').classList.contains('folded') ? 206 : H - $('#tally').getBoundingClientRect().top + 8);
+  const fw = Math.max(160, W - l - r), fh = Math.max(140, H - t - b);
+  const target = new THREE.Vector3((box[0] + box[3]) / 2, (box[1] + box[4]) / 2, (box[2] + box[5]) / 2), dir = new THREE.Vector3(wide ? 0.42 : 0.3, 0.36, 1).normalize();
+  cam.aspect = W / H; cam.clearViewOffset(); cam.updateProjectionMatrix();
+  const span = d => {
+    cam.position.copy(target).addScaledVector(dir, d); cam.lookAt(target); cam.updateMatrixWorld();
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const x of [box[0], box[3]]) for (const y of [box[1], box[4]]) for (const z of [box[2], box[5]]) { V1.set(x, y, z).project(cam); const px = (V1.x + 1) / 2 * W, py = (1 - V1.y) / 2 * H; x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py); }
+    return [x0, x1, y0, y1];
+  };
+  let lo = 3, hi = 120;
+  for (let k = 0; k < 26; k++) { const d = (lo + hi) / 2, [x0, x1, y0, y1] = span(d); if (x1 - x0 > fw || y1 - y0 > fh) lo = d; else hi = d; }
+  const [x0, x1, y0, y1] = span(hi);
+  // slide the picture so that the model sits in the middle of the free space
+  cam.setViewOffset(W, H, (x0 + x1) / 2 - (l + fw / 2), (y0 + y1) / 2 - (t + fh / 2), W, H); cam.updateProjectionMatrix();
+  ctl.target.copy(target); ctl.update();
+  LSIZE = Math.min(0.34, Math.max(0.11, 15 / (H / (2 * hi * Math.tan(cam.fov * Math.PI / 360))) / 1.3));
+}
+function resize() { renderer.setSize(innerWidth, innerHeight, false); fit(); }
+addEventListener('resize', resize);
+
+/* ---------- pointing at a block or a string ---------- */
+const ray = new THREE.Raycaster(), mouse = new THREE.Vector2(), tip = $('#tip');
+canvas.addEventListener('pointermove', e => {
+  if (e.buttons || !blocks) { tip.hidden = true; return; }
+  mouse.set(e.clientX / innerWidth * 2 - 1, -(e.clientY / innerHeight) * 2 + 1); ray.setFromCamera(mouse, cam);
+  const hit = ray.intersectObjects([blocks, strings], false)[0]; let st = null;
+  if (hit && hit.instanceId != null) st = hit.object === blocks ? blocks.userData.steps[hit.instanceId] : { t: strings.userData.list[hit.instanceId], kind: 'gamma', string: true };
+  if (!st) { tip.hidden = true; return; }
+  const t = st.t; tip.replaceChildren();
+  const head = el('div'); head.append(el('b', '', fmtTok(t.tok) + ' keV'), st.kind === 'electron' ? ' as a conversion electron' : ' gamma ray'); tip.append(head);
+  tip.append(el('div', 's', 'from the ' + keV1(S.lv[t.from].e) + ' keV level to ' + (t.to < 0 ? 'no listed level' : t.to === S.gs ? 'the ground state' : 'the ' + keV1(S.lv[t.to].e) + ' keV level')));
+  tip.append(el('div', 's', 'taken in ' + (t.flow * 100 >= 0.1 ? (t.flow * 100).toFixed(1) : (t.flow * 100).toPrecision(1)) + '% of captures'));
+  tip.hidden = false; const r = tip.getBoundingClientRect();
+  tip.style.left = Math.max(6, Math.min(innerWidth - r.width - 6, e.clientX + 16)) + 'px'; tip.style.top = Math.max(6, Math.min(innerHeight - r.height - 6, e.clientY + 18)) + 'px';
+});
+canvas.addEventListener('pointerleave', () => { tip.hidden = true; });
+
+/* ---------- controls ---------- */
+const press = (b, on) => b.setAttribute('aria-pressed', String(on));
+$('#b-one').onclick = () => catchOne(true);
+$('#b-auto').onclick = () => { auto = !auto; press($('#b-auto'), auto); };
+$('#b-fast').onclick = () => { fast = !fast; press($('#b-fast'), fast); if (fast && !auto) { auto = true; press($('#b-auto'), true); } };
+$('#b-1000').onclick = () => { if (!S || !CAS.grade(S).ok) return; if (anim) finish(); for (let k = 0; k < 1000; k++) { const ev = CAS.capture(S); record(ev); stand(ev); } layoutWall(); ledger(events[events.length - 1]); renderTally(); };
+$('#b-clear').onclick = () => { if (D) { auto = false; press($('#b-auto'), false); build(D); } };
+$('#b-home').onclick = () => fit();
+const about = $('#about'); $('#b-about').onclick = () => about.showModal();
+if (!('closedBy' in HTMLDialogElement.prototype)) {   // click outside to close, where closedby="any" is not supported: test the pointer position, press and release
+  for (const dlg of [about, sch]) {
+    const outside = e => { const r = dlg.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+    let pressedOutside = false;
+    dlg.addEventListener('pointerdown', e => { pressedOutside = outside(e); });
+    dlg.addEventListener('pointerup', e => { if (pressedOutside && outside(e)) dlg.close(); });
+  }
+}
+function fold(card, y) { card.classList.toggle('folded', y); const b = card.querySelector('.fold'); b.textContent = y ? '+' : '–'; b.setAttribute('aria-expanded', String(!y)); b.title = y ? 'Open this card' : 'Fold this card'; }
+for (const card of [$('#pick'), $('#tally')]) card.querySelector('.fold').onclick = () => {
+  const y = !card.classList.contains('folded'); fold(card, y);
+  if (!y && innerWidth <= 900) fold(card === $('#pick') ? $('#tally') : $('#pick'), true);   // in a narrow window, one card open at a time
+  fit();
+};
+
+function hitButton(d) {
+  const li = el('li'), b = el('button'); b.type = 'button'; const n = el('span', 'n'); n.append(nuc(d.a, d.sym));
+  const ok = CAS.grade(CAS.scheme(d)).ok; b.append(n, el('span', 'w', d.element + (d.tag ? ' · ' + d.tag.toLowerCase() : '')), el('span', 'v', ok ? CAS.scheme(d).lv.length + ' levels' : 'no ladder'));
+  b.onclick = () => { $('#q').value = ''; runQ(); choose(d); }; li.append(b); return li;
+}
+function runQ() { const q = $('#q').value, list = $('#hits'); list.replaceChildren(); if (!q.trim()) return []; const f = findNucleus(q).slice(0, 12); f.forEach(d => list.append(hitButton(d))); if (!f.length) list.append(el('li', 'none', 'CapGam has no target like that.')); return f; }
+$('#q').addEventListener('input', runQ);
+$('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const f = runQ(); if (f.length) { $('#q').value = ''; runQ(); choose(f[0]); } } });
+const STARTERS = ['H1', 'C12', 'Cl35', 'Ar40', 'Fe56', 'Ni58', 'Gd157'];
+function choose(d) { auto = false; press($('#b-auto'), false); build(d); $('#b-scheme').disabled = !S.trans.length; [...$('#chips').children].forEach(b => press(b, b.dataset.k === String(d.k))); }
+for (const s of STARTERS) { const d = findNucleus(s)[0], b = el('button'); b.type = 'button'; b.dataset.k = d.k; b.append(nuc(d.a, d.sym)); b.onclick = () => choose(d); $('#chips').append(b); }
+
+/* ---------- go ---------- */
+let hidden = false; document.addEventListener('visibilitychange', () => { hidden = document.hidden; });
+function frame(now) {
+  requestAnimationFrame(frame); if (hidden) return;
+  if (auto && !anim && S && CAS.grade(S).ok) { if (fast || reduce) { if (now - lastFast > 100) { lastFast = now; catchOne(false); } } else catchOne(true); }
+  stepAnim(now); ctl.update(); renderer.render(scene, cam);
+}
+function start() {
+  const p = new URLSearchParams(location.hash.slice(1)); let d = null;
+  if (p.get('n')) { const [name, k] = p.get('n').split('.'); const f = findNucleus(name).filter(x => (x.sym + x.a).toLowerCase() === name.toLowerCase()); d = f[(+k || 1) - 1] || f[0]; }
+  if (innerWidth <= 900) fold($('#tally'), true);
+  renderer.setSize(innerWidth, innerHeight, false); choose(d || findNucleus('Ar40')[0]);
+  renderer.render(scene, cam); requestAnimationFrame(frame);
+  if (p.get('scheme')) openScheme();
+}
+(document.fonts && document.fonts.load ? Promise.all([document.fonts.load('600 64px "JetBrains Mono"'), document.fonts.load('500 64px Figtree')]).catch(() => {}) : Promise.resolve()).then(start);
+window.FALL = { get S() { return S; }, get count() { return count; }, events, catchOne, build, cam, ctl };
+</script>
+</body>
+</html>

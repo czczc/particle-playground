@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Flora of the Particle Table</title>
+<meta name="description" content="The table behind the Particles app, grown as a herbarium: each particle that decays is a plant whose forks are its decay channels, as thick as their branching ratios, on one long sheet in order of mass. A speed lever folds every plant forward the way a boost folds its decay products.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Pinyon+Script&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="flora.css">
+<link rel="stylesheet" href="../static/home-link.css">
+</head>
+<body>
+
+<main id="scroll" tabindex="0" aria-label="The flora: one long sheet, in order of mass. Scroll sideways.">
+
+  <section class="plate title" id="top">
+    <p class="over">Tab. I</p>
+    <h1><span class="script">A Flora</span> <span class="of">of the</span> <span class="sc">Particle Table</span></h1>
+    <p class="lede" id="lede"></p>
+    <p class="hand">Scroll sideways. Move the speed lever below and every plant folds. Choose a plant to take it out on its own sheet.</p>
+    <p class="src">Grown from the table of the <a href="https://www.phy.bnl.gov/twister/bee/particles/">Particles app</a>, unaltered.</p>
+  </section>
+
+  <div id="front"></div>
+
+  <section class="plate key" aria-labelledby="key-h">
+    <h2 id="key-h">How to read a plant</h2>
+    <ol class="grammar">
+      <li><b>A stem</b> is a particle in flight.</li>
+      <li><b>Where a stem forks</b>, each fork is one decay channel, as thick as its branching ratio: the cross-sections of the forks add up to the stem&rsquo;s, as Leonardo noted of trees.</li>
+      <li><b>At a dark knot</b> the daughters of that channel leave together. A daughter that decays grows on as a stem; one that does not ends as one of these.</li>
+    </ol>
+    <ul class="organs" id="organ-key"></ul>
+    <p class="fine">Drawn open, in outline: the antiparticle. A bare hair: a path rarer than 1 in <span id="key-pmin">250</span>, not followed further.</p>
+    <ul class="washes">
+      <li><i style="--c:#5f7d3c"></i>lepton</li><li><i style="--c:#94803c"></i>meson</li><li><i style="--c:#8a5234"></i>baryon</li>
+      <li><i style="--c:#4f6f7d"></i>W, Z, Higgs</li><li><i style="--c:#7d5f80"></i>hypothetical</li><li><i style="--c:#77765f"></i>quark, generator code</li>
+    </ul>
+    <p class="fine"><b>Speed.</b> Every specimen is drawn flying up the sheet at the one speed set on the rule below. At rest its channels open all round. In flight every direction folds forward as light&rsquo;s would,
+      tan&thinsp;&frac12;&theta; = e<sup>&minus;y</sup>&thinsp;tan&thinsp;&frac12;&theta;*, with y the rapidity, and the first stem, the particle&rsquo;s own flight, lengthens with &beta;&gamma;.
+      Angles and lengths are a drawing of the table, not a simulation of events.</p>
+  </section>
+
+  <div id="bed"></div>
+
+  <section class="plate drawer" aria-labelledby="drawer-h">
+    <h2 id="drawer-h">The seed drawer</h2>
+    <p class="fine" id="drawer-lede"></p>
+    <div id="drawer"></div>
+  </section>
+
+  <section class="plate colophon" id="about" aria-labelledby="about-h">
+    <h2 id="about-h">About this flora</h2>
+    <p>Every plant is drawn from one row of the table behind the Particles app and the rows it points to; the rows are the app&rsquo;s, the numbers the Particle Data Group&rsquo;s of 2026 wherever it has them. A plant&rsquo;s sheet carries the app&rsquo;s own columns and its kinematics boxes, and links back to the row.</p>
+    <p>The table has the form of ROOT&rsquo;s <span class="tt">pdg_table.txt</span> (it carries ROOT&rsquo;s &ldquo;Rootino&rdquo; at code 0, which the app leaves out, and its decay types are headed PY6). It is an event generator&rsquo;s table, so some things in it will look odd in a flora:</p>
+    <ul id="oddities"></ul>
+    <p class="fine">Numbers: F. Takahashi <i>et al.</i> (Particle Data Group), Int. J. Mod. Phys. A 41, 2630011 (2026), licence CC BY 4.0. Masses, widths and mean lives are the Review&rsquo;s. A branching ratio is replaced only where the Review lists the same channel, or one that covers it; channels it does not list keep their old proportions and are scaled so that each row adds to 1. Each sheet says which is which. This is not a PDG product.</p>
+    <p class="fine">Worked out here, not in the table: mean life as &#8463;/&Gamma; where a width is given, the average yield of each end product, and the kind of each particle (from its code; the table&rsquo;s own Class column is shown on the sheet as it stands).
+      The fold with speed treats every direction as light&rsquo;s; a real decay&rsquo;s angles depend on the daughters&rsquo; masses and are different in every event.</p>
+  </section>
+</main>
+
+<a class="playground-home top end" href="../">Particle Playground</a>
+
+<form id="desk" autocomplete="off" aria-label="Controls">
+  <a class="home" href="#top">A Flora of the Particle Table</a>
+  <div class="lever">
+    <label for="speed">Speed of every specimen</label>
+    <input id="speed" type="range" min="0" max="3" step="0.005" value="1.0986">
+    <output id="speed-out" for="speed"></output>
+    <span class="presets">
+      <button type="button" data-v="0">at rest</button>
+      <button type="button" data-v="0.8">0.8&thinsp;c</button>
+      <button type="button" data-v="0.99">0.99&thinsp;c</button>
+    </span>
+  </div>
+  <div class="find">
+    <label for="find">Find</label>
+    <input id="find" type="text" role="combobox" aria-expanded="false" aria-controls="find-list" aria-autocomplete="list" placeholder="pi+, K_L0, 3122 …" spellcheck="false">
+    <ul id="find-list" role="listbox" aria-label="Particles" hidden></ul>
+  </div>
+  <a class="about" href="#about">About</a>
+</form>
+
+<dialog id="sheet" aria-labelledby="sheet-name" closedby="any">
+  <div class="mount">
+    <canvas id="sheet-canvas" aria-hidden="true"></canvas>
+    <div id="tip" role="status" hidden></div>
+    <p class="mount-note" id="mount-note"></p>
+  </div>
+  <aside>
+    <form method="dialog" class="close"><button aria-label="Put the sheet back" autofocus>Put back</button></form>
+    <h1 id="sheet-name"></h1>
+    <p class="raw" id="sheet-raw"></p>
+    <dl id="sheet-row"></dl>
+    <p class="derived" id="sheet-life"></p>
+
+    <h2>Kinematics</h2>
+    <div class="kin" id="kin">
+      <input id="kin-y" type="range" min="0" max="3" step="0.005" aria-label="Speed, as rapidity">
+      <label>velocity (c) <input data-f="v" inputmode="decimal"></label>
+      <label>gamma <input data-f="gamma" inputmode="decimal"></label>
+      <label>momentum (GeV) <input data-f="mom" inputmode="decimal"></label>
+      <label>energy (GeV) <input data-f="E" inputmode="decimal"></label>
+      <label>KE (MeV) <input data-f="KE" inputmode="decimal"></label>
+    </div>
+    <p class="derived" id="sheet-flight"></p>
+
+    <div id="sheet-harvest-box">
+      <h2>What one decay leaves, on average</h2>
+      <ul class="harvest" id="sheet-harvest"></ul>
+    </div>
+
+    <div id="sheet-ch-box">
+      <h2 id="sheet-ch-h">Decay channels</h2>
+      <table class="channels">
+        <thead><tr><th>Branching ratio</th><th>Decay</th></tr></thead>
+        <tbody id="sheet-ch"></tbody>
+      </table>
+      <p class="fine" id="sheet-ch-note"></p>
+    </div>
+    <p class="links" id="sheet-links"></p>
+  </aside>
+</dialog>
+
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="plant.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

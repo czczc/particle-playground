@@ -71,3 +71,25 @@ def test_links_carry_the_prefix_the_site_is_served_under():
     prefixed = TestClient(app, root_path="/twister/particle-playground", follow_redirects=False)
     assert 'href="/twister/particle-playground/static/site.css"' in prefixed.get("/").text
     assert prefixed.get("/nuclide/cs137").headers["location"] == "/twister/particle-playground/nuclide/Cs-137"
+
+
+def test_apps_are_served_here_or_sent_to_the_exhibition():
+    from playground.apps import APPS, EXHIBITION, is_here
+    for folder, *_ in APPS:
+        r = client.get(f"/{folder}/")
+        if is_here(folder):
+            assert r.status_code == 200 and 'class="playground-home' in r.text, folder
+        else:
+            assert r.headers["location"] == f"{EXHIBITION}/{folder}/", folder
+    assert client.get("/no-such-app/").status_code == 404
+
+
+@built
+def test_page_links_follow_an_app_that_has_moved():
+    from playground.apps import is_here
+    links = client.get("/api/particle/S010").json()["links"]
+    if is_here("particle-pins"):
+        assert links["Particle Pins"] == "/particle-pins/#p=S010"
+    prefixed = TestClient(app, root_path="/twister/particle-playground")
+    if is_here("particle-pins"):
+        assert prefixed.get("/api/particle/S010").json()["links"]["Particle Pins"] == "/twister/particle-playground/particle-pins/#p=S010"

@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decay Chains: every way down from any nuclide</title>
+<meta name="description" content="The full radioactive decay chain of any nuclide or isomer, drawn as a diagram: every branch with its branching ratio and decay energy, down to the stable end, with gamma-ray and alpha lines, activities over time, and search by half-life or gamma energy. Data from NuDat 3 and ENSDF.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/home-link.css">
+</head>
+<body>
+<aside id="left">
+  <h1>Decay<br> Chains</h1>
+  <p class="lede">Every way down from any nuclide: its whole decay network, from NuDat and ENSDF. A line's width is the share of atoms that go that way.</p>
+
+  <form id="finder">
+    <label for="q">Start from</label>
+    <div><input id="q" autocomplete="off" spellcheck="false" aria-describedby="q-note"><button>Go</button></div>
+    <p id="q-note" role="status"></p>
+  </form>
+  <div id="presets" aria-label="Examples"></div>
+  <p class="row"><button type="button" id="findbtn">Find by half-life or energy</button></p>
+
+  <div class="ctl">
+    <label for="atoms">Atoms watched</label>
+    <input type="range" id="atoms" min="0" max="25" step="1" value="25">
+    <output id="atoms-out" for="atoms"></output>
+  </div>
+  <div class="ctl">
+    <label for="time">Time waited</label>
+    <input type="range" id="time">
+    <output id="time-out" for="time"></output>
+  </div>
+  <p class="how">With fewer atoms, only branches expected at least once are drawn; a + on a tile counts the rest.</p>
+  <label class="check"><input type="checkbox" id="showq"> Q (keV) on the lines</label>
+
+  <ul id="legend" aria-label="Line colours"></ul>
+  <p class="row"><button type="button" id="svgbtn">Download SVG</button><button type="button" id="copy">Copy table</button><button type="button" id="aboutbtn">About</button></p>
+  <a class="playground-home flow" href="../">Particle Playground</a>
+</aside>
+
+<main id="map">
+  <svg id="net" role="group" aria-label="Decay network. Mass number falls down the page; beta-minus decays go right, alpha decays go down."></svg>
+  <button type="button" id="fit">Fit</button>
+</main>
+
+<aside id="right" tabindex="0" role="region" aria-label="Numbers for this network">
+  <section id="card" hidden aria-label="The chosen nuclide"></section>
+  <section id="ledger" aria-label="Numbers"></section>
+</aside>
+
+<dialog id="about" aria-labelledby="about-h">
+  <h2 id="about-h">About</h2>
+  <p id="about-data"></p>
+  <ul>
+    <li><b>Reading it.</b> Each row is one mass number, so an α decay drops four rows. Each column is one value of N − Z, so a β⁻ decay moves right and electron capture or β⁺ moves left. Rows and columns that nothing lands on are left out.</li>
+    <li><b>Isomers.</b> An isomer is a tile of its own, standing above its ground state, when NuDat gives it decay modes and it either lasts a second or does more than drop to the ground state; the rest are only listed on the card. How much of a decay ends in an isomer is worked out from the intensities in the ENSDF decay dataset. Where ENSDF has no dataset, the decay is drawn to the ground state.</li>
+    <li><b>γ rays and α lines</b> are from the ENSDF decay datasets (distribution of 7 December 2026): photons per 100 decays by that mode. A decay's list is its prompt γ rays; what an isomer of the product emits later is under the isomer. A dataset without a normalisation gives relative intensities only, and is left out of a network's γ list.</li>
+    <li><b>Shares.</b> NuDat's percentage for β⁻ (or for capture) includes the decays followed by a neutron, proton or α, which it also lists separately; the plain branch shown here is the difference. An upper limit is drawn faint and carries nothing. Where a mode has no percentage it gets what the others leave ("rest"). Percentages that add up to more than 100 are scaled down.</li>
+    <li><b>Ends.</b> A black tile is stable. A dashed tile is a nuclide for which NuDat lists no decay. A green SF badge is fission; its fragments are not followed. A grey ? is a branch whose product NuDat does not give.</li>
+    <li><b>Atoms and time.</b> The numbers are expected values for a sample that starts as the pure nuclide. A nuclide with decay modes but no half-life in NuDat is treated as decaying at once.</li>
+    <li><b>Widths.</b> A line's width is 14 units times the share to the power 0.28: a tenth of the atoms draws a line about half as wide, a hundredth about a quarter, and anything under 0.1% is a hairline with its percentage beside it.</li>
+    <li><b>Energies.</b> Q is the decay energy between the two states as they stand, worked out from NuDat's mass excesses and level energies (for ground states it agrees with the Q values NuDat lists to about 1 keV). A ≈ marks a mass taken from systematics.</li>
+    <li><b>Mass.</b> The mass beside the atom count uses the mass number in place of the atomic mass.</li>
+  </ul>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+
+<dialog id="find" aria-labelledby="find-h">
+  <h2 id="find-h">Find</h2>
+  <form id="f-hl">
+    <h3>A nuclide by its half-life</h3>
+    <p class="line"><label for="hl-v">Half-life</label><input id="hl-v" type="number" step="any" min="0" value="6" required>
+      <select id="hl-u" aria-label="Unit"><option value="1e-15">fs</option><option value="1e-12">ps</option><option value="1e-9">ns</option><option value="1e-6">µs</option><option value="1e-3">ms</option><option value="1">s</option><option value="60">min</option><option value="3600" selected>h</option><option value="86400">d</option><option value="31557600">y</option><option value="31557600e3">10³ y</option><option value="31557600e6">10⁶ y</option><option value="31557600e9">10⁹ y</option></select>
+      <label for="hl-t">within</label><select id="hl-t"><option value="0.01">1%</option><option value="0.1" selected>10%</option><option value="0.5">50%</option><option value="2">a factor of 3</option><option value="9">a factor of 10</option></select>
+      <button>Find</button></p>
+    <p class="note">Ground states and isomers.</p>
+  </form>
+  <form id="f-dk">
+    <h3>A decay by its kind and energy</h3>
+    <p class="line"><label for="dk-m">Decay</label><select id="dk-m"><option value="gamma" selected>γ ray (measured)</option><option value="alpha">α line (measured)</option><option value="alphaQ">α, by Q</option><option value="beta">β⁻, by Q</option><option value="ec">ε, β⁺, by Q</option><option value="it">isomer to a lower state, by Q</option><option value="p">proton, by Q</option><option value="2p">two protons, by Q</option><option value="n">neutron, by Q</option><option value="betan">β⁻ then a neutron, by Q</option><option value="ecp">ε then a proton, by Q</option><option value="2beta">2β⁻, by Q</option><option value="cluster">cluster, by Q</option></select>
+      <label for="dk-e">Energy</label><input id="dk-e" type="number" step="any" min="0" value="1460.8" required> keV
+      <label for="dk-w">±</label><input id="dk-w" type="number" step="any" min="0" value="1" required> keV
+      <label for="dk-i">at least</label><select id="dk-i"><option value="0">any intensity</option><option value="0.1">0.1 per 100 decays</option><option value="1" selected>1 per 100 decays</option><option value="10">10 per 100 decays</option></select>
+      <button>Find</button></p>
+    <p class="note">γ rays and α lines are the measured ones in the ENSDF decay datasets, with their intensity per 100 decays by that mode ("rel." where ENSDF gives only relative intensities); the intensity limit applies to these. The "by Q" kinds search the decay energy between the two states, worked out from NuDat's masses.</p>
+  </form>
+  <div id="find-out" tabindex="0" role="region" aria-label="Results"></div>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+
+<script src="data.js"></script>
+<script src="lines.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

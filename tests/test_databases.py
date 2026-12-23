@@ -147,6 +147,43 @@ def test_nuclear_ensdf_known_decays():
     assert [tuple(r) for r in feeds] == [("0.0", 5.3, "12.079"), ("283.50", 0.00058, "16.61"), ("661.659", 94.7, "9.625")]
 
 
+@pytest.mark.skipif(not NUCLEAR.exists(), reason="data/ not built")
+def test_nuclear_capgam_counts_are_the_ones_capture_skyline_states():
+    """capture-skyline in the exhibition: 287 datasets, 79,038 gamma lines, 260 targets, 92 datasets without a
+    normalization, 6 without a cross section."""
+    con = connect(NUCLEAR)
+    one = lambda sql: con.execute(sql).fetchone()[0]
+    assert one("SELECT count(*) FROM capgam_dataset") == 287
+    assert one("SELECT count(*) FROM capgam_gamma") == 79038
+    assert one("SELECT count(DISTINCT target_id) FROM capgam_dataset") == 260
+    assert one("SELECT count(*) FROM capgam_dataset WHERE nr IS NULL") == 92
+    assert one("SELECT count(*) FROM capgam_dataset WHERE cross_section IS NULL") == 6
+    assert one("SELECT count(*) FROM capgam_dataset WHERE target_id NOT IN (SELECT id FROM nuclide)") == 0
+
+
+@pytest.mark.skipif(not (NUCLEAR.exists() and RAW.exists()), reason="data/ not built")
+def test_nudat_comes_back_out_as_it_went_in():
+    """The apps' build scripts are handed NuDat's records from the database: they must be the file's."""
+    from playground.build import export
+
+    def same(a, b):
+        if isinstance(a, dict):
+            a = {k: v for k, v in a.items() if k != "STD"}              # the second number format is not kept
+            return isinstance(b, dict) and set(a) == set(b) and all(same(a[k], b[k]) for k in a)
+        if isinstance(a, list):
+            return isinstance(b, list) and len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+        if isinstance(a, str) and isinstance(b, str) and a != b:        # a number written as text
+            return float(a) == float(b)
+        if isinstance(a, int) and isinstance(b, float):                 # five half-lives are integers too long for SQLite
+            return float(a) == b
+        return a == b
+
+    raw = sorted(json.loads(RAW.read_text())["nuclides"], key=lambda x: (x["z"], x["a"]))
+    mine = export.nudat_records(connect(NUCLEAR))
+    assert len(raw) == len(mine)
+    assert [r["name"] for r, m in zip(raw, mine) if not same(r, m)] == []
+
+
 @pytest.mark.skipif(not PDG.exists(), reason="PDG file not in data/")
 def test_pdg_is_the_2026_edition():
     con = connect(PDG)

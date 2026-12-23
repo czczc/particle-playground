@@ -1,10 +1,9 @@
 """What the pages and the API read from the PDG's file."""
 import sqlite3
 
-from . import fmt
+from . import apps, fmt
 
 EDITION = "2026"
-EXHIBITION = "https://www.phy.bnl.gov/~chao/exhibition"
 KIND = {"G": "gauge or Higgs boson", "L": "lepton", "Q": "quark", "M": "meson", "B": "baryon"}
 TREE = """WITH RECURSIVE tree(id) AS (SELECT id FROM pdgid WHERE pdgid = ?
           UNION ALL SELECT c.id FROM pdgid c JOIN tree ON c.parent_id = tree.id)"""
@@ -26,8 +25,8 @@ def shown(d: sqlite3.Row) -> str:
     return fmt.pdg(d["display_value_text"], d["display_power_of_ten"], d["display_in_percent"], d["unit_text"])
 
 
-def particle(con: sqlite3.Connection, pdgid: str) -> dict:
-    root = con.execute("SELECT * FROM pdgid WHERE pdgid = ?", (pdgid,)).fetchone()
+def particle(con: sqlite3.Connection, pdgid: str, root: str = "") -> dict:
+    entry = con.execute("SELECT * FROM pdgid WHERE pdgid = ?", (pdgid,)).fetchone()
     states = con.execute("SELECT * FROM pdgparticle WHERE pdgid = ? ORDER BY id", (pdgid,)).fetchall()
     first = states[0] if states else None
     # the 2026 value of each quantity under this entry: the Summary Table's where there is one
@@ -54,14 +53,14 @@ def particle(con: sqlite3.Connection, pdgid: str) -> dict:
         TREE + "SELECT count(*) FROM pdgmeasurement m JOIN tree ON m.pdgid_id = tree.id", (pdgid,)
     ).fetchone()[0]
     return {
-        "pdgid": pdgid, "name": fmt.pdg_name(root["description"]), "kind": KIND.get(root["flags"], ""),
+        "pdgid": pdgid, "name": fmt.pdg_name(entry["description"]), "kind": KIND.get(entry["flags"], ""),
         "states": [{"name": s["name"], "mcid": s["mcid"], "charge": s["charge"]} for s in states],
         "quantum_numbers": {k: first["quantum_" + k.lower()] for k in "IGJPC" if first and first["quantum_" + k.lower()]},
         "properties": properties, "decays": decays, "n_measurements": measurements,
         "links": {
-            "Particle Pins": f"{EXHIBITION}/particle-pins/#p={pdgid}" if mass else None,
-            "PDG History: the mass": f"{EXHIBITION}/pdg-history/#q={mass}" if mass else None,
-            "A Flora of the Particle Table": f"{EXHIBITION}/particle-flora/#{mcid}" if mcid else None,
+            "Particle Pins": f"{apps.address('particle-pins', root)}#p={pdgid}" if mass else None,
+            "PDG History: the mass": f"{apps.address('pdg-history', root)}#q={mass}" if mass else None,
+            "A Flora of the Particle Table": f"{apps.address('particle-flora', root)}#{mcid}" if mcid else None,
             "pdgLive": f"https://pdglive.lbl.gov/view/{pdgid}",
         },
     }

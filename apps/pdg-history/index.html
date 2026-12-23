@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PDG history: every value in the Review of Particle Physics, edition by edition</title>
+<meta name="description" content="How every number in the Particle Data Group's Review of Particle Physics changed from 1958 to 2026: the value and error of each edition, the measurements behind it, and how often the old error bars held. Masses, lifetimes, branching fractions, limits, neutrino mixing.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mynerve&family=Playpen+Sans:wght@300;400;500;600&family=Source+Sans+3:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script>try { if (localStorage.getItem('pdg-history-look') === 'plain') document.documentElement.dataset.theme = 'plain'; } catch (e) {}</script>
+<link rel="stylesheet" href="../static/home-link.css">
+</head>
+<body>
+<a class="playground-home top end" href="../">Particle Playground</a>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute">
+  <defs>
+    <filter id="chalk" x="-3%" y="-8%" width="106%" height="116%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="2" seed="7" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="2" xChannelSelector="R" yChannelSelector="G" result="d"/>
+      <feColorMatrix in="n" type="matrix" values="0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  5.2 0 0 0 -1.55" result="holes"/>
+      <feComposite in="d" in2="holes" operator="in"/>
+    </filter>
+    <filter id="smudge" x="-20%" y="-60%" width="140%" height="220%">
+      <feGaussianBlur stdDeviation="5 1.6"/>
+    </filter>
+  </defs>
+</svg>
+
+<main class="board" id="board">
+  <section class="col-index" aria-label="Find a quantity">
+    <header>
+      <h1 class="hand">What the book used to say</h1>
+      <p class="sub">Every value in the <i>Review of Particle Physics</i>, edition by edition, 1958 to 2026.</p>
+    </header>
+    <div class="find">
+      <label for="q" class="hand">Look up</label>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="neutron lifetime, W mass, mu e gamma…">
+    </div>
+    <p class="chips" id="chips"></p>
+    <h2 class="list-head" id="list-head"></h2>
+    <div class="list" id="list" tabindex="-1"></div>
+  </section>
+
+  <section class="col-main" aria-live="polite">
+    <p class="crumb" id="crumb"></p>
+    <h2 class="name hand chalk" id="name"></h2>
+    <div class="value-wrap">
+      <div class="ghosts hand" id="ghosts" aria-hidden="true"></div>
+      <p class="value hand chalk" id="value"></p>
+    </div>
+    <p class="tagline" id="tagline"></p>
+    <p class="hindsight" id="hindsight"></p>
+    <div class="plot" id="plot"></div>
+    <div class="tag" id="tag" hidden></div>
+    <div class="transport">
+      <button type="button" id="b-play" class="hand">▶ play the years</button>
+      <button type="button" id="b-prev" aria-label="Earlier edition">◂</button>
+      <input type="range" id="r-ed" min="0" max="1" step="1" value="1" aria-label="Edition">
+      <button type="button" id="b-next" aria-label="Later edition">▸</button>
+      <output id="o-ed" class="hand" for="r-ed"></output>
+      <span class="spacer"></span>
+      <span id="series"></span>
+      <button type="button" id="b-ideo" aria-pressed="false" hidden>ideogram</button>
+      <button type="button" id="b-log" aria-pressed="false">log scale</button>
+      <button type="button" id="b-whole" hidden>whole history</button>
+    </div>
+  </section>
+
+  <section class="col-side">
+    <div class="tabs" id="tabs" focusgroup="tablist nomemory" aria-label="What is listed for this quantity">
+      <button type="button" id="t-meas" aria-selected="true" focusgroupstart>Measurements</button>
+      <button type="button" id="t-eds">Editions</button>
+      <button type="button" id="t-note">Note</button>
+    </div>
+    <div class="panel" id="p-meas" role="tabpanel" aria-labelledby="t-meas"><div class="inner" id="meas"></div></div>
+    <div class="panel" id="p-eds" role="tabpanel" aria-labelledby="t-eds" hidden><div class="inner" id="eds"></div></div>
+    <div class="panel" id="p-note" role="tabpanel" aria-labelledby="t-note" hidden><div class="inner" id="note"></div></div>
+    <p class="out">
+      <a id="a-page">the particle's page, with every value</a>
+      <a id="a-live" target="_blank" rel="noopener">this entry in pdgLive ↗</a>
+      <button type="button" id="b-svg">figure (SVG)</button>
+      <button type="button" id="b-csv">table (CSV)</button>
+      <button type="button" id="b-link">copy link</button>
+    </p>
+  </section>
+
+  <section class="card" id="card" aria-label="Report card" inert>
+    <button type="button" class="card-close hand" id="b-card-close">push the board back up ▴</button>
+    <div class="card-left">
+      <h2 class="hand chalk">Report card: did the error bars hold?</h2>
+      <p class="card-lede" id="card-lede"></p>
+      <div class="card-year">
+        <label for="r-cal" class="hand">the edition of</label>
+        <input type="range" id="r-cal" min="0" max="1" step="1" value="0">
+        <output id="o-cal" class="hand" for="r-cal"></output>
+      </div>
+      <div class="tally" id="tally"></div>
+      <div class="hist" id="hist"></div>
+      <p class="card-note" id="card-note"></p>
+    </div>
+    <div class="card-right">
+      <div class="card-tabs" id="card-tabs"><button type="button" data-list="moves" aria-pressed="true">largest moves</button><button type="button" data-list="tense" aria-pressed="false">widest disagreement</button></div>
+      <h3 class="hand" id="moves-h"></h3>
+      <p class="card-note" id="moves-note"></p>
+      <div class="moves" id="moves"></div>
+    </div>
+  </section>
+
+  <footer class="tray">
+    <span class="stub s-book"></span><span class="lg">the book's value, with its error</span>
+    <span class="stub s-used"></span><span class="lg">a measurement used for the 2026 value</span>
+    <span class="stub s-not"></span><span class="lg">listed, not used</span>
+    <span class="spacer"></span>
+    <button type="button" id="b-look" class="hand"><span class="vh">switch to </span><span class="to-plain">plain type</span><span class="to-chalk">chalkboard</span></button>
+    <button type="button" id="b-card" class="hand">report card</button>
+    <button type="button" id="b-about" class="hand">about and sources</button>
+  </footer>
+</main>
+
+<dialog id="about" closedby="any" aria-labelledby="about-h">
+  <form method="dialog"><button class="x" aria-label="Close">×</button></form>
+  <h2 id="about-h">About this board</h2>
+  <div id="about-body"></div>
+</dialog>
+
+<script>globalThis.PDG_CHUNKS = {}; globalThis.PDG_CHUNK = function (root, c) { globalThis.PDG_CHUNKS[root] = c; };</script>
+<script src="data/index.js"></script>
+<script src="data/stats.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

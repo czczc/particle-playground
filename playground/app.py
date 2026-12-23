@@ -4,13 +4,13 @@ from functools import lru_cache
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
 from . import nuclear, particles
-from .apps import APPS, EXHIBITION
+from .apps import APPS, EXHIBITION, HERE as APPS_DIR, address, is_here
 from .data import NUCLEAR, PDG, connect
 
 HERE = Path(__file__).parent
@@ -64,8 +64,13 @@ def about() -> dict:
     return out
 
 
+def prefix(request: Request) -> str:
+    """The sub-path the site is served under, as the proxy in front tells it."""
+    return request.scope.get("root_path", "")
+
+
 def page(request: Request, name: str, status: int = 200, **context) -> HTMLResponse:
-    root = request.scope.get("root_path", "")
+    root = prefix(request)
     return templates.TemplateResponse(request, name, {"root": root, "about": about(), "q": "", **context}, status_code=status)
 
 
@@ -89,9 +94,9 @@ def health() -> dict[str, str]:
 
 
 @app.get("/api/nuclide/{name}")
-def api_nuclide(name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> dict:
+def api_nuclide(request: Request, name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> dict:
     """A nuclide by name: Cs-137, 137Cs, cs137."""
-    return nuclear.nuclide(con, the_nuclide(name, con))
+    return nuclear.nuclide(con, the_nuclide(name, con), prefix(request))
 
 
 @app.get("/api/gammas")
@@ -101,9 +106,9 @@ def api_gammas(energy: float, tolerance: float = 1.0, con: sqlite3.Connection = 
 
 
 @app.get("/api/particle/{name:path}")
-def api_particle(name: str, con: sqlite3.Connection = Depends(pdg_db)) -> dict:
+def api_particle(request: Request, name: str, con: sqlite3.Connection = Depends(pdg_db)) -> dict:
     """A particle by PDG identifier (S010), name (K+) or Monte Carlo number (321)."""
-    return particles.particle(con, the_particle(name, con))
+    return particles.particle(con, the_particle(name, con), prefix(request))
 
 
 @app.get("/api/search")
@@ -116,7 +121,8 @@ def api_search(q: str, n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.C
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def home(request: Request):
-    return page(request, "home.html", apps=APPS, exhibition=EXHIBITION)
+    listed = [(address(folder, prefix(request)), title, line, data) for folder, title, line, data in APPS]
+    return page(request, "home.html", apps=listed)
 
 
 @app.get("/search", response_class=HTMLResponse, include_in_schema=False)
@@ -132,8 +138,8 @@ def nuclide(request: Request, name: str, con: sqlite3.Connection = Depends(nucle
         return page(request, "missing.html", 404, what=f"a nuclide called “{name}”", q=name)
     canonical = nuclear.slug(row["symbol"], row["a"])
     if name != canonical:
-        return RedirectResponse(f"{request.scope.get('root_path', '')}/nuclide/{canonical}")
-    return page(request, "nuclide.html", x=nuclear.nuclide(con, row))
+        return RedirectResponse(f"{prefix(request)}/nuclide/{canonical}")
+    return page(request, "nuclide.html", x=nuclear.nuclide(con, row, prefix(request)))
 
 
 @app.get("/particle/{name:path}", response_class=HTMLResponse, include_in_schema=False)
@@ -142,5 +148,26 @@ def particle(request: Request, name: str, con: sqlite3.Connection = Depends(pdg_
     if pdgid is None:
         return page(request, "missing.html", 404, what=f"a particle called “{name}”", q=name)
     if name != pdgid:
-        return RedirectResponse(f"{request.scope.get('root_path', '')}/particle/{pdgid}")
-    return page(request, "particle.html", x=particles.particle(con, pdgid))
+        return RedirectResponse(f"{prefix(request)}/particle/{pdgid}")
+    return page(request, "particle.html", x=particles.particle(con, pdgid, prefix(request)))
+
+
+@app.get("/favicon.ico", include_in_schema=False)
+def favicon():
+    return FileResponse(HERE / "static" / "icon.svg", media_type="image/svg+xml")
+
+
+# ---- the apps ----
+# One that has moved here is served from apps/<folder>/. One that has not is sent on to the exhibition,
+# so that the apps' links to each other (../decay-chains/#137Cs) work whichever have moved.
+
+for folder, *_ in APPS:
+    if is_here(folder):
+        app.mount(f"/{folder}", StaticFiles(directory=APPS_DIR / folder, html=True), name=folder)
+
+
+@app.get("/{folder}/{path:path}", include_in_schema=False)
+def elsewhere(folder: str, path: str):
+    if folder not in {f for f, *_ in APPS}:
+        raise HTTPException(404)
+    return RedirectResponse(f"{EXHIBITION}/{folder}/{path}")

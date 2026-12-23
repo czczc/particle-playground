@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Particle Pins: a chart of the particles</title>
+<meta name="description" content="Every particle in the 2026 Review of Particle Physics with a measured mass, as an enamel pin coloured by its quarks: a chart of mass against lifetime, and the same pins by spin against mass squared, where they line up on Regge trajectories.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Commissioner:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<link rel="stylesheet" href="../static/home-link.css">
+</head>
+<body>
+<main>
+  <canvas id="gl" tabindex="0" role="img" aria-label="Felt board with one enamel pin per particle. Use Find to open a particle's card, or save the table."></canvas>
+  <canvas id="tape" aria-hidden="true"></canvas>
+  <div id="tag" aria-hidden="true" hidden></div>
+</main>
+<header>
+  <h1>Particle Pins</h1>
+  <div class="views" role="group" aria-label="Arrange the pins by">
+    <button data-view="life" aria-pressed="true">Mass and lifetime</button>
+    <button data-view="spin" aria-pressed="false">Spin and mass²</button>
+  </div>
+  <div class="find">
+    <label for="q">Find a particle</label>
+    <input id="q" type="text" role="combobox" aria-expanded="false" aria-controls="hits" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="rho, J/psi, 3872">
+    <ul id="hits" role="listbox" aria-label="Particles" hidden></ul>
+  </div>
+  <a class="playground-home inline" href="../">Particle Playground</a>
+</header>
+<nav id="go" aria-label="Move over the board"></nav>
+<aside id="side" aria-label="Card">
+  <div id="card"></div>
+  <section id="legend"><h2>Pick out</h2><div id="keys"></div></section>
+  <a class="playground-home foot" href="../">Particle Playground</a>
+</aside>
+<dialog id="about" aria-labelledby="abh">
+  <h2 id="abh">Source and rules</h2>
+  <div id="abt"></div>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+
+const { P, BY, T, life, reg } = CHART, $ = s => document.querySelector(s);
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+const FELT = '#6a74b4', CREAM = '#fbf3df', INK = '#23233f', GOLD = '#d9ac4e', PEWTER = '#9a9ca6';
+const HUE = { l: '#f4b52e', s: '#e5442f', c: '#17ad95', b: '#26306e', t: '#d6339a' };
+const KIND = { boson: '#191922', fermion: '#eef0f4' };
+const KINDS = [['meson', 'meson'], ['baryon', 'baryon'], ['four', 'four quarks'], ['five', 'five quarks'], ['fermion', 'lepton or top'], ['boson', 'W, Z, H']];
+const QN = [['l', 'u or d'], ['s', 's'], ['c', 'c'], ['b', 'b'], ['t', 't']];
+const THREAD = ['#f4b52e', '#ff8a5c', '#e5442f', '#ffe9a8', '#b9f06a', '#ffffff', '#c9d4ff', '#ffb3d1', '#7ff0dc', '#17c9ad', '#a6ffdd', '#29e0ff'];
+const S = { view: 'life', sel: null, hov: null, thread: null, own: [], stringing: false, keys: new Set(), part: 'light', cx: 0, cy: 0, vh: 30, tx: 0, ty: 0 };
+
+await Promise.all(['400 20px Commissioner', '600 20px Commissioner', '800 20px Commissioner', '20px "Bowlby One"'].map(f => document.fonts.load(f, 'ΛρϒJ2').catch(() => 0)));
+
+/* ---------- the pins' outlines ---------- */
+function poly(n, r, turn, round) {           // a rounded polygon as [cmd...]
+  const v = [...Array(n)].map((_, i) => { const a = turn + i * 2 * Math.PI / n; return [r * Math.cos(a), r * Math.sin(a)]; }), out = [];
+  v.forEach((p, i) => {
+    const a = v[(i + n - 1) % n], b = v[(i + 1) % n], k = (q) => [p[0] + (q[0] - p[0]) * round, p[1] + (q[1] - p[1]) * round];
+    out.push([k(a), p, k(b)]);
+  });
+  return c => { out.forEach((o, i) => { i ? c.lineTo(...o[0]) : c.moveTo(...o[0]); c.quadraticCurveTo(...o[1], ...o[2]); }); c.closePath && c.closePath(); };
+}
+const UP = Math.PI / 2;
+const OUT = { meson: c => c.absarc ? c.absarc(0, 0, 1, 0, 2 * Math.PI) : c.arc(0, 0, 1, 0, 2 * Math.PI), baryon: poly(3, 1.5, UP, 0.42), four: poly(4, 1.3, UP / 2, 0.3), five: poly(5, 1.17, UP, 0.3), boson: poly(6, 1.12, 0, 0.22), fermion: poly(4, 1.32, UP, 0.34) };
+const BOX = 1.6;                              // half side of an atlas cell
+
+/* one face: quark sectors around a cream medallion */
+function face(c, p, r) {
+  const g = OUT[p.kind];
+  c.save(); c.scale(r, -r);
+  c.beginPath(); g(c); c.save(); c.clip();
+  const q = p.q ? p.q.split('') : [p.raw === 't' ? 't' : p.kind];
+  const a0 = q.length === 2 ? UP * 0.55 : q.length === 3 ? -UP / 3 : q.length === 4 ? 0 : UP;
+  q.forEach((x, i) => {
+    const a = a0 + i * 2 * Math.PI / q.length, b = a + 2 * Math.PI / q.length;
+    c.beginPath(); c.moveTo(0, 0); c.arc(0, 0, 2.4, a, b); c.closePath(); c.fillStyle = HUE[x.toLowerCase()] || KIND[x]; c.fill();
+    if (p.q && x !== x.toLowerCase()) { const m = (a + b) / 2, R = p.kind === 'meson' ? 0.82 : 0.88; c.beginPath(); c.arc(R * Math.cos(m), R * Math.sin(m), 0.085, 0, 7); c.fillStyle = CREAM; c.fill(); }
+  });
+  c.strokeStyle = GOLD; c.lineWidth = 0.07;
+  if (q.length > 1) q.forEach((_, i) => { const a = a0 + i * 2 * Math.PI / q.length; c.beginPath(); c.moveTo(0, 0); c.lineTo(2.4 * Math.cos(a), 2.4 * Math.sin(a)); c.stroke(); });
+  c.restore();
+  const M = 0.6; c.beginPath(); c.arc(0, 0, M, 0, 7); c.fillStyle = CREAM; c.fill(); c.lineWidth = 0.055; c.strokeStyle = GOLD; c.stroke();
+  c.restore();
+  /* the lettering */
+  const n = p.nm, small = n.arg, F = 'Commissioner, sans-serif'; c.fillStyle = INK; c.textBaseline = 'alphabetic'; c.textAlign = 'left';
+  let h = 0.84 * r; const w = k => { c.font = `800 ${k}px ${F}`; const a = c.measureText(n.s).width; c.font = `800 ${k * 0.5}px ${F}`; return [a, c.measureText(n.sub).width, c.measureText(n.sup).width]; };
+  let z = w(h), full = z[0] + Math.max(z[1], z[2]); const max = 1.02 * r; if (full > max) { h *= max / full; z = w(h); full = max; }
+  h = Math.max(h, 0.3 * r); z = w(h); full = z[0] + Math.max(z[1], z[2]);
+  const x0 = -full / 2, y0 = (small ? 0.13 : 0.3) * r - (0.84 * r - h) * 0.25;
+  c.font = `800 ${h}px ${F}`; c.fillText(n.s, x0, y0);
+  c.font = `800 ${h * 0.5}px ${F}`; if (n.sub) c.fillText(n.sub, x0 + z[0], y0 + h * 0.16); if (n.sup) c.fillText(n.sup, x0 + z[0], y0 - h * 0.38);
+  if (small) { c.font = `600 ${0.25 * r}px ${F}`; c.textAlign = 'center'; c.fillText(small, 0, 0.42 * r); }
+}
+/* a pin drawn flat, for the card and the key */
+function flat(cv, p, r, blank) {
+  const d = Math.min(devicePixelRatio || 1, 2), s = Math.ceil(r * 3.1); cv.width = cv.height = s * d; cv.style.width = cv.style.height = s + 'px';
+  const c = cv.getContext('2d'); c.scale(d, d); c.translate(s / 2, s / 2 + (p.kind === 'baryon' ? r * 0.25 : 0));
+  const g = c.createLinearGradient(-r, -r, r, r); (p.rough ? ['#e4e5ea', '#80828d', '#c3c5cd', '#6c6e78'] : ['#fff0be', '#b98a2e', '#f0cd7a', '#8e6518']).forEach((x, i) => g.addColorStop(i / 3, x));
+  c.save(); c.scale(r * 1.1, -r * 1.1); c.beginPath(); OUT[p.kind](c); c.restore(); c.shadowColor = 'rgba(30,25,60,.4)'; c.shadowBlur = r * 0.18; c.shadowOffsetY = r * 0.09; c.fillStyle = g; c.fill(); c.shadowColor = 'transparent';
+  if (blank) { c.save(); c.scale(r * 0.97, -r * 0.97); c.beginPath(); OUT[p.kind](c); c.restore(); c.fillStyle = blank; c.fill(); }
+  else face(c, p, r * 0.97);
+  c.save(); c.scale(r * 0.97, -r * 0.97); c.beginPath(); OUT[p.kind](c); c.clip(); c.scale(1, -1); const w = c.createLinearGradient(-0.8, -1, 0.3, 0.4); w.addColorStop(0, 'rgba(255,255,255,.55)'); w.addColorStop(0.45, 'rgba(255,255,255,.08)'); w.addColorStop(0.5, 'rgba(255,255,255,0)'); c.fillStyle = w; c.fillRect(-2, -2, 4, 4); c.restore();
+}
+
+/* ---------- scene ---------- */
+const gl = $('#gl'), rend = new THREE.WebGLRenderer({ canvas: gl, antialias: true });
+rend.setPixelRatio(Math.min(devicePixelRatio, 2)); rend.toneMapping = THREE.NeutralToneMapping;
+const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(24, 1, 0.1, 4000), TAN = Math.tan(12 * Math.PI / 180);
+const pm = new THREE.PMREMGenerator(rend); scene.environment = pm.fromScene(new RoomEnvironment(), 0.03).texture; scene.environmentIntensity = 0.55;
+const sun = new THREE.DirectionalLight('#fff4e0', 1.5); scene.add(sun, sun.target);
+
+/* felt: short fibres in every direction, used as colour and as bump */
+function felt() {
+  const n = 1024, cv = new OffscreenCanvas(n, n), c = cv.getContext('2d'); c.fillStyle = '#e2e2e2'; c.fillRect(0, 0, n, n);
+  let s = 7; const R = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 42000; i++) {
+    const x = R() * n, y = R() * n, a = R() * 7, l = 5 + R() * 17, g = R() < 0.5 ? 255 : 170; c.strokeStyle = `rgba(${g},${g},${g},${0.08 + R() * 0.2})`; c.lineWidth = 0.6 + R();
+    for (const dx of [0, -n, n]) for (const dy of [0, -n, n]) { if (x + dx < -30 || x + dx > n + 30 || y + dy < -30 || y + dy > n + 30) continue; c.beginPath(); c.moveTo(x + dx, y + dy); c.quadraticCurveTo(x + dx + l * Math.cos(a), y + dy + l * Math.sin(a), x + dx + l * Math.cos(a + 0.8), y + dy + l * Math.sin(a + 0.8)); c.stroke(); }
+  }
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+const FT = felt();
+function cloth(w, h, x, y, z, col) {
+  const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, (uv.getX(i) * w) / 9, (uv.getY(i) * h) / 9);
+  const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: col, map: FT, bumpMap: FT, bumpScale: 1.4, roughness: 1, envMapIntensity: 0.5 })); m.position.set(x + w / 2, y + h / 2, z); return m;
+}
+scene.add(cloth(1100, 400, -200, -200, 0, FELT));
+
+/* embroidery: satin stitch lettering and running stitch lines */
+const labels = [];
+function word(group, txt, x, y, h, o = {}) {
+  const lines = txt.split('\n'), px = 64, cv = document.createElement('canvas'), c = cv.getContext('2d'), f = `800 ${px}px Commissioner, sans-serif`; c.font = f;
+  const w = Math.max(...lines.map(l => c.measureText(l).width)) + 24; cv.width = w; cv.height = lines.length * px * 1.22 + 24; c.font = f; c.textBaseline = 'top';
+  c.shadowColor = 'rgba(20,20,60,.55)'; c.shadowOffsetY = 3; c.shadowBlur = 2; c.fillStyle = o.col || CREAM; lines.forEach((l, i) => c.fillText(l, 12, 12 + i * px * 1.22)); c.shadowColor = 'transparent';
+  c.globalCompositeOperation = 'source-atop'; c.strokeStyle = 'rgba(60,50,90,.28)'; c.lineWidth = 1.3; for (let i = -cv.height; i < w; i += 4) { c.beginPath(); c.moveTo(i, cv.height); c.lineTo(i + cv.height * 0.6, 0); c.stroke(); }
+  const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const k = h / px;
+  const g = new THREE.PlaneGeometry(1, 1); g.translate(0.5, -0.5, 0);
+  const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: t, transparent: true, opacity: o.a || 1, depthWrite: false, toneMapped: false })); m.position.set(x, y, 0.02); m.scale.set(cv.width * k, cv.height * k, 1); m.renderOrder = 1; group.add(m); return m;
+}
+const lineMats = [];
+function line(group, pts, col, w, dash, z = 0.03, order = 2) {
+  const g = new LineGeometry(); g.setPositions(pts.flatMap(p => [p[0], p[1], z]));
+  const m = new LineMaterial({ color: col, linewidth: w, dashed: !!dash, dashSize: dash ? dash[0] : 1, gapSize: dash ? dash[1] : 0, transparent: true, depthWrite: false, toneMapped: false }); lineMats.push(m);
+  const l = new Line2(g, m); l.computeLineDistances(); l.renderOrder = order; group.add(l); return l;
+}
+const box = (g, x0, y0, x1, y1, col) => line(g, [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]], col, 2, [0.22, 0.16]);
+
+const GL = new THREE.Group(), GS = new THREE.Group(), GT = new THREE.Group(), GH = new THREE.Group(); scene.add(GL, GS, GT, GH);
+{
+  const X0 = -4.2, X1 = life.x(250000), g0 = life.y(BY.S009.tau), g1 = life.y(BY.S048.tau), dark = '#565fa0', pad = 0.55;
+  GL.add(cloth(X1 - X0, g1 - g0 - 2 * pad, X0, g0 + pad, 0.008, dark)); box(GL, X0 + 0.2, g0 + pad + 0.2, X1 - 0.2, g1 - pad - 0.2, '#aab2ea');
+  word(GL, 'Nothing lives here', 14.4, (g0 + g1) / 2 + 0.92, 0.92, { col: '#c9cffb' });
+  word(GL, `between π⁰ and Ξc⁰, a factor of ${Math.round(BY.S048.tau / BY.S009.tau / 100) * 100} in lifetime`.replace(/(\d)(\d{3}) /, '$1,$2 '), 14.4, (g0 + g1) / 2 - 0.18, 0.5, { col: '#c9cffb' });
+  word(GL, 'Weak decays', 23.2, life.y(6e-11), 1.05); word(GL, 'a quark or lepton has to change its kind', 23.2, life.y(6e-11) - 1.35, 0.46);
+  word(GL, 'Light, or the strong force held back', 13.6, life.y(5.5e-18), 0.62); word(GL, 'electromagnetic decays, and strong ones slowed by a rule or a lack of energy', 13.6, life.y(5.5e-18) - 0.85, 0.42);
+  word(GL, 'Strong decays', -3.6, life.y(4e-22), 0.86);
+  word(GL, 'W, Z and t: weak, but so heavy that they go at once', life.x(15500), life.y(5e-26), 0.42);
+  GL.add(cloth(X1 - X0, 1.5, X0, life.shelf - 0.75, 0.008, '#7d86c4')); box(GL, X0 + 0.2, life.shelf - 0.58, X1 - 0.2, life.shelf + 0.58, '#c8cefa');
+  word(GL, 'Never seen to decay', 13, life.shelf + 0.42, 0.62);
+  GL.add(cloth(X1 - X0, 1.3, X0, life.none - 0.65, 0.008, '#7d86c4')); box(GL, X0 + 0.2, life.none - 0.5, X1 - 0.2, life.none + 0.5, '#c8cefa');
+  word(GL, 'No width printed', -3.8, life.none + 0.38, 0.52);
+  const a = 100, b = 12000; line(GL, [[life.x(a), life.y(CHART.HB / a)], [life.x(b), life.y(CHART.HB / b)]], '#ffd2c4', 2.4, [0.3, 0.2]);
+  word(GL, 'Γ = M', life.x(150), life.y(CHART.HB / 150) - 0.25, 0.5, { col: '#ffd2c4' });
+  /* spin side */
+  for (let j = 0; j <= 6; j++) GS.add(cloth(900, 2.05, -400, reg.y(j) - 1.02, 0.008, '#737dbd'));
+  GS.add(cloth(900, 1.5, -400, reg.none - 0.75, 0.008, '#565fa0')); word(GS, 'above: spin not measured', -0.2, reg.none - 0.8, 0.46, { col: '#c9cffb' });
+  word(GS, 'not bound states, set aside', 12.4, reg.aside + 0.36, 0.5, { col: '#c9cffb' });
+}
+
+/* ---------- pins ---------- */
+const COLS = 20, CELL = innerWidth < 700 ? 100 : 200, atlas = document.createElement('canvas'); atlas.width = atlas.height = COLS * CELL;
+{ const c = atlas.getContext('2d'); P.forEach((p, i) => { c.save(); c.translate((i % COLS + 0.5) * CELL, (Math.floor(i / COLS) + 0.5) * CELL); face(c, p, CELL / 2 / BOX); c.restore(); }); }
+const AT = new THREE.CanvasTexture(atlas); AT.colorSpace = THREE.SRGBColorSpace; AT.anisotropy = 8;
+function patch(m, uv) {
+  m.onBeforeCompile = s => {
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float aDim;varying float vDim;' + (uv ? 'attribute vec2 aCell;' : '')).replace('#include <uv_vertex>', '#include <uv_vertex>\nvDim=aDim;' + (uv ? `vMapUv=(uv+aCell)/${COLS}.0;` : ''));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vDim;').replace('#include <dithering_fragment>', '#include <dithering_fragment>\n vec3 fc=vec3(.335,.37,.62); gl_FragColor.rgb=mix(gl_FragColor.rgb,fc,vDim*.86);');
+  };
+  return m;
+}
+const rimM = patch(new THREE.MeshStandardMaterial({ metalness: 1, roughness: 0.24, envMapIntensity: 1.7 })), faceM = patch(new THREE.MeshPhysicalMaterial({ map: AT, roughness: 0.62, clearcoat: 0.35, clearcoatRoughness: 0.3, envMapIntensity: 0.75 }), true);
+const shT = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d'), g = x.createRadialGradient(64, 64, 20, 64, 64, 64); g.addColorStop(0, 'rgba(18,16,50,.75)'); g.addColorStop(0.55, 'rgba(18,16,50,.45)'); g.addColorStop(1, 'rgba(18,16,50,0)'); x.fillStyle = g; x.fillRect(0, 0, 128, 128); return new THREE.CanvasTexture(c); })();
+const shadow = new THREE.InstancedMesh(new THREE.PlaneGeometry(3, 3), new THREE.MeshBasicMaterial({ map: shT, transparent: true, depthWrite: false, toneMapped: false }), P.length); shadow.renderOrder = 3; shadow.frustumCulled = false; scene.add(shadow);
+const groups = {};
+for (const k in OUT) {
+  const list = P.map((p, i) => i).filter(i => P[i].kind === k), sh = new THREE.Shape(); OUT[k](sh);
+  const rim = new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: true, bevelThickness: 0.09, bevelSize: 0.1, bevelSegments: 4, curveSegments: 40 }); rim.translate(0, 0, 0.09);
+  const f = new THREE.ShapeGeometry(sh, 40), po = f.attributes.position, uv = f.attributes.uv; for (let i = 0; i < po.count; i++) uv.setXY(i, 0.5 + po.getX(i) / 2 / BOX, 0.5 + po.getY(i) / 2 / BOX); f.translate(0, 0, 0.352);
+  const dim = new THREE.InstancedBufferAttribute(new Float32Array(list.length), 1), cell = new Float32Array(list.length * 2); list.forEach((i, n) => { cell[2 * n] = i % COLS; cell[2 * n + 1] = COLS - 1 - Math.floor(i / COLS); });
+  rim.setAttribute('aDim', dim); f.setAttribute('aDim', dim); f.setAttribute('aCell', new THREE.InstancedBufferAttribute(cell, 2));
+  const a = new THREE.InstancedMesh(rim, rimM, list.length), b = new THREE.InstancedMesh(f, faceM, list.length); a.frustumCulled = b.frustumCulled = false; a.renderOrder = b.renderOrder = 5;
+  list.forEach((i, n) => a.setColorAt(n, new THREE.Color(P[i].rough ? PEWTER : GOLD))); scene.add(a, b); groups[k] = { list, a, b, dim };
+}
+P.forEach((p, i) => { p.at = p.life.slice(); p.z = 0; p.turn = 0; p.dim = 0; p.big = 1; p.n = i; });
+
+/* ---------- view ---------- */
+let W = 1, H = 1, dirty = true, flight = null, move = null;
+const HOME = 30;
+const size = () => 0.36 * Math.pow(S.vh / HOME, 0.72);
+function inset() { const wide = W > 820; return wide ? { l: 74, r: 340, t: 80, b: 96 } : { l: 58, r: 8, t: 118, b: H * 0.4 + 84 }; }
+function frame(x0, y0, x1, y1) {
+  const n = inset(), w = W - n.l - n.r, h = H - n.t - n.b, u = Math.max((x1 - x0) / w, (y1 - y0) / h);
+  return { vh: u * H, cx: (x0 + x1) / 2 - ((n.l - n.r) / 2) * u, cy: (y0 + y1) / 2 + ((n.t - n.b) / 2) * u };
+}
+const PLACES = {
+  life: [['Everything', () => [-4.2, -2.3, life.x(230000), life.shelf + 0.9]], ['The strong crowd', () => [life.x(1120), life.y(7e-25), life.x(2680), life.y(5e-23)]], ['Charm', () => [life.x(1800), life.y(1e-24), life.x(5000), life.y(3e-20)]], ['Bottom', () => [life.x(5150), life.y(5e-24), life.x(11400), life.y(8e-20)]]],
+  spin: [['Light quarks', () => [-1.2, -4.9, reg.x(2700), reg.y(6) + 1.2], 'light'], ['Charm', () => [-0.6, -5, reg.x(4760), reg.y(3) + 1.4], 'charm'], ['Bottom', () => [-0.6, -5, reg.x(6420), reg.y(2.5) + 1.4], 'beauty'], ['Bottom pairs', () => [-0.6, -5, reg.x(11100), reg.y(2) + 1.5], 'upsilon']]
+};
+function go(f, ms = 900) { const t = frame(...f); if (still.matches || !ms) { Object.assign(S, t); dirty = true; move = null; return; } move = { t0: performance.now(), ms, a: { cx: S.cx, cy: S.cy, vh: S.vh }, b: t }; }
+const px = (x, y) => { const u = S.vh / H; return [W / 2 + (x - S.cx) / u, H / 2 - (y - S.cy) / u]; };
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+const mat = new THREE.Matrix4(), qu = new THREE.Quaternion(), eu = new THREE.Euler(), v3 = new THREE.Vector3(), sc = new THREE.Vector3();
+function place() {
+  const r = size();
+  for (const k in groups) { const g = groups[k]; g.list.forEach((i, n) => {
+    const p = P[i], s = r * p.big * (p.dim > 0.5 ? 0.8 : 1), up = p.id === S.sel || p.id === S.hov ? 1.3 * r : 0;
+    mat.compose(v3.set(p.at[0], p.at[1], p.z + 0.02 + up + n * 2e-5), qu.setFromEuler(eu.set(0, p.turn, 0)), sc.set(s, s, s)); g.a.setMatrixAt(n, mat); g.b.setMatrixAt(n, mat); g.dim.setX(n, p.dim);
+    const e = 1 + (p.z + up) * 0.25; mat.compose(v3.set(p.at[0] + r * 0.16 + (p.z + up) * 0.3, p.at[1] - r * 0.2 - (p.z + up) * 0.4, 0.04), qu.identity(), sc.set(s * e, s * e, 1)); shadow.setMatrixAt(i, mat);
+  }); g.a.instanceMatrix.needsUpdate = g.b.instanceMatrix.needsUpdate = g.dim.needsUpdate = true; }
+  shadow.instanceMatrix.needsUpdate = true;
+}
+function lit(p) {
+  if (S.view === 'spin' && (S.thread || S.stringing || S.own.length && S.thread === 'own')) { const ids = S.thread && S.thread !== 'own' ? T.find(t => t.key === S.thread).ids : S.own; if (!S.stringing) return ids.includes(p.id) || p.id === S.sel; if (S.own.length) return ids.includes(p.id) || fitsOwn(p) && picked(p); }
+  return picked(p);
+}
+/* the first pin of your thread sets the family; a spin already on the thread is taken */
+const fitsOwn = p => CHART.fits(BY[S.own[0]], p) && !S.own.some(i => BY[i].j === p.j);
+function picked(p) {
+  const ks = [...S.keys].filter(k => k.length > 1), qs = [...S.keys].filter(k => k.length === 1);
+  return (!ks.length || ks.includes(p.kind)) && qs.every(q => p.has[q]);
+}
+function shade() { P.forEach(p => { p.dim = lit(p) ? 0 : 1; }); dirty = true; }
+
+function threads() {
+  GT.clear(); GH.clear();
+  if (S.view === 'spin') {
+    const draw = (ids, col, on) => { const pts = ids.map(i => BY[i]).filter(p => p.j !== null && p.q).sort((a, b) => a.M - b.M).map(p => p.reg); if (pts.length < 2) return; line(GT, pts, '#20204a', on ? 6 : 4, null, 0.045, 3); line(GT, pts, col, on ? 4 : 2.6, null, 0.05, 4); line(GT, pts, '#ffffff', on ? 4 : 2.6, [0.07, 0.13], 0.055, 4).material.opacity = 0.45; };
+    T.forEach((t, i) => { if (!S.thread && !S.stringing || S.thread === t.key) draw(t.ids, THREAD[i], S.thread === t.key); });
+    if (S.stringing || S.thread === 'own') draw(S.own, '#ff5fb0', true);
+    const th = S.thread && S.thread !== 'own' ? T.find(t => t.key === S.thread) : null, f = th ? th.fit : S.thread === 'own' || S.stringing ? CHART.fit(S.own) : null;
+    if (f && f.slope > 0) {
+      const x0 = Math.max(0, -f.at0 / f.slope), top = th ? th.top + th.step : Math.max(...S.own.map(i => BY[i].j || 0)) + 1, m = f.mass(top);
+      line(GT, [[reg.x(1000 * Math.sqrt(x0)), reg.y(f.at0 + f.slope * x0)], [reg.x(m), reg.y(top)]], CREAM, 2, [0.25, 0.2], 0.043, 3);
+      const R = 0.42, ring = [...Array(33)].map((_, i) => [reg.x(m) + R * Math.cos(i * Math.PI / 16), reg.y(top) + R * Math.sin(i * Math.PI / 16)]); line(GT, ring, CREAM, 2.4, [0.17, 0.12], 0.05, 4);
+    }
+  } else {
+    for (const id of new Set([S.sel, S.hov])) { const p = BY[id]; if (!p || !p.width || p.stable) continue; const y = p.life[1], a = Math.max(p.M - p.width / 2, 60), x0 = life.x(a), x1 = life.x(p.M + p.width / 2); line(GH, [[x0, y], [x1, y]], '#fff6d8', 5, null, 0.05, 4); line(GH, [[x0, y - 0.22], [x0, y + 0.22]], '#fff6d8', 3, null, 0.05, 4); line(GH, [[x1, y - 0.22], [x1, y + 0.22]], '#fff6d8', 3, null, 0.05, 4); }
+  }
+  dirty = true;
+}
+
+/* ---------- the measuring tape along the two edges ---------- */
+const tp = $('#tape'), tc = tp.getContext('2d');
+const TW = () => W > 820 ? 66 : 50, TH = 36;
+function tape() {
+  const d = Math.min(devicePixelRatio || 1, 2); if (tp.width !== W * d || tp.height !== H * d) { tp.width = W * d; tp.height = H * d; }
+  const c = tc, w = TW(), base = W > 820 ? H : Math.round(H * 0.6); c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, W, H); c.globalAlpha = Math.max(0, 1 - 4 * Math.hypot(S.tx, S.ty)); if (!c.globalAlpha) return;
+  const yel = '#f6cf4f', ink = '#2a2440';
+  c.shadowColor = 'rgba(20,18,60,.45)'; c.shadowBlur = 8; c.fillStyle = yel; c.fillRect(0, 0, w, base); c.fillRect(0, base - TH, W, TH); c.shadowBlur = 0; c.fillRect(0, 0, w, base);
+  c.strokeStyle = c.fillStyle = ink; c.lineWidth = 1.2; const F = (n, b) => c.font = `${b || 600} ${n}px Commissioner, sans-serif`;
+  const tx = (x, l) => { const X = px(x, 0)[0]; if (X < w + 4 || X > W) return false; c.beginPath(); c.moveTo(X, base - TH); c.lineTo(X, base - TH + l); c.stroke(); return X; };
+  const ty = (y, l) => { const Y = px(0, y)[1]; if (Y < 6 || Y > base - TH - 4) return false; c.beginPath(); c.moveTo(w, Y); c.lineTo(w - l, Y); c.stroke(); return Y; };
+  const sup = (a, b, x, y) => { F(12, 800); c.fillText(a, x, y); const k = c.measureText(a).width; F(9, 800); c.fillText(b, x + k, y - 4); };
+  c.textBaseline = 'middle';
+  if (S.view === 'life') {
+    const u = H / S.vh; const dec = 11 * u;  // pixels a decade
+    const step = dec > 2600 ? 0.02 : dec > 900 ? 0.1 : dec > 330 ? 0.5 : 1, want = [], used = [];
+    for (let e = 2; e < 6; e++) for (let k = 0, m; (m = +(1 + k * step).toFixed(4)) < 9.999; k++) {
+      const M = m * Math.pow(10, e), whole = Number.isInteger(m), X = tx(life.x(M), whole ? 11 : 6); if (!X) continue;
+      const rank = m === 1 ? 0 : m === 2 || m === 5 ? 1 : whole ? 2 : Number.isInteger(+(m * 2).toFixed(4)) ? 3 : Number.isInteger(+(m * 10).toFixed(4)) ? 4 : 5; if (rank < 2 || dec > 330) want.push([rank, X, M]);
+    }
+    F(12, 800); c.textAlign = 'center';
+    want.sort((a, b) => a[0] - b[0] || a[1] - b[1]).forEach(([rank, X, M]) => {
+      const t = (M >= 1000 ? +(M / 1000).toPrecision(4) + (rank < 1 || dec > 330 && rank < 2 ? ' GeV' : '') : Math.round(M) + (rank < 1 || dec > 330 && rank < 2 ? ' MeV' : '')), h = c.measureText(t).width / 2 + 7;
+      if (X - h < w || X + h > W || used.some(u => X + h > u[0] && X - h < u[1])) return; used.push([X - h, X + h]); c.fillText(t, X, base - TH + 22);
+    });
+    const eX = tx(life.x(0.511), 11); if (eX) { F(10, 800); c.textAlign = 'center'; c.fillText('0.51', eX, base - TH + 21); }
+    c.textAlign = 'right'; const dy = 1.12 * u, k = dy > 15 ? 1 : dy > 7 ? 2 : 5;
+    for (let e = -25; e <= -6; e++) { if (dy > 160) for (const m of [2, 5]) { const Y = ty(life.y(m * Math.pow(10, e)), 7); if (Y) { F(10); c.fillText(m, w - 12, Y); } } const Y = ty(life.y(Math.pow(10, e)), 11); if (Y && (e + 25) % k === 0) { c.textAlign = 'left'; sup('10', String(e).replace('-', '−') + ' s', 8, Y + 1); c.textAlign = 'right'; } }
+    const n = ty(life.y(878), 11); if (n) { F(11, 800); c.fillText('878 s', w - 14, n); }
+    const br = px(0, life.y(1e-5) + 0.55)[1]; if (br > 0 && br < base - TH) { c.fillStyle = FELT; c.beginPath(); c.moveTo(0, br - 2); c.lineTo(w, br - 9); c.lineTo(w, br - 4); c.lineTo(0, br + 3); c.fill(); }
+  } else {
+    const u = H / S.vh, one = reg.k * u, st = one > 260 ? 0.2 : one > 110 ? 0.5 : one > 42 ? 1 : one > 20 ? 2 : one > 9 ? 5 : 10; F(12, 800); c.textAlign = 'center';
+    for (let x = 0; x <= 130; x = +(x + st).toFixed(3)) { const X = tx((x - reg.m0) * reg.k, 11); if (X && X < W - 30) c.fillText(x, X, base - TH + 22); }
+    for (let j = 0; j <= 13; j++) { const y = ty(reg.y(j / 2), j % 2 ? 7 : 11); if (y) { c.textAlign = 'right'; F(j % 2 ? 11 : 15, 800); c.fillText(j % 2 ? j + '/2' : j / 2, w - 16, y); } }
+  }
+  /* what each tape measures */
+  c.fillStyle = '#c23a28'; F(12, 800); const lab = S.view === 'life' ? 'mass' : 'mass², GeV²'; const n = W > 820 ? inset().r : 10; const lw = c.measureText(lab).width; c.fillStyle = yel; c.fillRect(W - n - lw - 14, base - TH + 13, lw + 14, TH - 13); c.fillStyle = '#c23a28'; c.textAlign = 'right'; c.fillText(lab, W - n - 6, base - TH + 23);
+  c.fillStyle = yel; c.fillRect(0, 0, w, W > 820 ? 24 : 20); c.fillStyle = '#c23a28'; c.textAlign = 'center'; F(S.view === 'life' ? 12 : 13, 800); c.fillText(S.view === 'life' ? 'lifetime' : 'spin', w / 2, 13); c.globalAlpha = 1;
+}
+
+/* ---------- the loop: draws only when something changed ---------- */
+let lx = 0.3, ly = 0.6;
+function tick(now) {
+  requestAnimationFrame(tick);
+  if (document.hidden) return;
+  if (move) { const t = Math.min(1, (now - move.t0) / move.ms), e = ease(t); const la = Math.log(move.a.vh), lb = Math.log(move.b.vh); S.vh = Math.exp(la + (lb - la) * e); S.cx = move.a.cx + (move.b.cx - move.a.cx) * e; S.cy = move.a.cy + (move.b.cy - move.a.cy) * e; if (t === 1) move = null; dirty = true; }
+  if (flight) {
+    const t = (now - flight.t0) / 1000; let done = true;
+    P.forEach((p, i) => { const k = Math.min(1, Math.max(0, (t - flight.d[i]) / 1.1)), e = ease(k); if (k < 1) done = false; const a = flight.a[i], b = p[flight.key]; p.at = [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e]; p.z = Math.sin(Math.PI * e) * (3 + (i % 7) * 0.5); p.turn = e * 2 * Math.PI; });
+    if (done) { flight = null; P.forEach(p => { p.z = 0; p.turn = 0; }); threads(); }
+    dirty = true;
+  }
+  if (!held && (S.tx || S.ty)) { S.tx *= 0.86; S.ty *= 0.86; if (Math.hypot(S.tx, S.ty) < 0.002) S.tx = S.ty = 0; dirty = true; }
+  if (!dirty) return; dirty = false;
+  const D = S.vh / 2 / TAN; cam.position.set(S.cx + D * Math.sin(S.tx) * Math.cos(S.ty), S.cy + D * Math.sin(S.ty), D * Math.cos(S.tx) * Math.cos(S.ty)); cam.lookAt(S.cx, S.cy, 0); cam.near = D * 0.1; cam.far = D * 8 + 50; cam.updateProjectionMatrix();
+  sun.target.position.set(S.cx, S.cy, 0); sun.position.set(S.cx + (lx - 0.5) * D * 0.9, S.cy + (0.75 - ly) * D * 0.9, D * 0.75); sun.target.updateMatrixWorld();
+  lineMats.forEach(m => m.resolution.set(W, H)); GL.visible = S.view === 'life' && !flight; GS.visible = S.view === 'spin' && !flight; GT.visible = !flight; GH.visible = !flight;
+  place(); rend.render(scene, cam); tape(); tag();
+}
+function resize() { const a = W, h = H; W = innerWidth; H = innerHeight; rend.setSize(W, H, false); cam.aspect = W / H; if (a !== W || h !== H) go(home(), 0); dirty = true; }
+addEventListener('resize', resize);
+
+function fly(key) { if (still.matches) { P.forEach(p => { p.at = p[key].slice(); }); dirty = true; } else flight = { t0: performance.now(), key, a: P.map(p => p.at.slice()), d: P.map((p, i) => 0.55 * ((i * 37) % 100) / 100) }; }
+function part(w) { if (w === S.part) return; S.part = w; CHART.arrange(w); if (S.view === 'spin') fly('reg'); }
+const home = () => PLACES[S.view].find(q => !q[2] || q[2] === S.part)[1]();
+const partOf = p => !p.bound ? S.part : p.M > 9000 ? 'upsilon' : p.M > 5000 ? 'beauty' : p.M > 2750 ? 'charm' : 'light';
+function reach(key, ms) {                     // bring one thread and its next rung into view
+  const t = T.find(x => x.key === key); part(t.light ? 'light' : 'charm');
+  const a = t.ids.map(i => BY[i].reg), xs = a.map(q => q[0]).concat(reg.x(t.fit.mass(t.top + t.step))), ys = a.map(q => q[1]).concat(reg.y(t.top + t.step));
+  go([Math.min(...xs) - 2, Math.min(...ys) - 1.6, Math.max(...xs) + 2, Math.max(...ys) + 1.4], ms);
+}
+function setView(v, quiet) {
+  if (v !== S.view) {
+    S.view = v; const key = v === 'life' ? 'life' : 'reg';
+    if (v === 'life') { S.thread = null; S.stringing = false; }
+    if (quiet) P.forEach(p => { p.at = p[key].slice(); }); else fly(key);
+    go(home(), quiet ? 0 : 1300);
+  }
+  document.querySelectorAll('[data-view]').forEach(b => b.setAttribute('aria-pressed', b.dataset.view === v));
+  $('#go').innerHTML = PLACES[v].map((p, i) => `<button data-go="${i}">${p[0]}</button>`).join('') + '<button data-z="0.6" aria-label="Closer">+</button><button data-z="1.67" aria-label="Farther">−</button>';
+  shade(); threads(); card(); save();
+}
+
+/* ---------- hands ---------- */
+let held = null, pts = new Map(), moved = 0, pinch = 0;
+function zoom(f, x, y) { const n = Math.min(400, Math.max(0.5, S.vh * f)), u = S.vh / H, v = n / H; move = null; S.cx += (x - W / 2) * (u - v); S.cy -= (y - H / 2) * (u - v); S.vh = n; dirty = true; }
+const vec = new THREE.Vector3();
+function hit(x, y, touch) {
+  let best = null, bd = 1e9; const r = size() * H / S.vh;
+  P.forEach(p => { vec.set(p.at[0], p.at[1], 0.1).project(cam); const X = (vec.x + 1) * W / 2, Y = (1 - vec.y) * H / 2, d = Math.hypot(X - x, Y - y) + (p.dim ? 1000 : 0); if (d < bd) { bd = d; best = p; } });
+  if (bd >= 1000) bd -= 1000; const reachable = Math.max(r * 1.15, touch ? 20 : 7); if (bd < reachable) return best;
+  if (!S.stringing) return null;               // while stringing, a dimmed pin can still be pressed
+  bd = reachable; best = null; P.forEach(p => { vec.set(p.at[0], p.at[1], 0.1).project(cam); const d = Math.hypot((vec.x + 1) * W / 2 - x, (1 - vec.y) * H / 2 - y); if (d < bd) { bd = d; best = p; } }); return best;
+}
+gl.addEventListener('contextmenu', e => e.preventDefault());
+gl.addEventListener('pointerdown', e => { gl.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); held = { b: e.button, x: e.clientX, y: e.clientY }; moved = pts.size > 1 ? 99 : 0; move = null; pinch = 0; });
+gl.addEventListener('pointermove', e => {
+  lx = e.clientX / W; ly = e.clientY / H; dirty = true;
+  if (!held || !pts.has(e.pointerId)) { const p = hit(e.clientX, e.clientY); hover(p); return; }
+  pts.set(e.pointerId, [e.clientX, e.clientY]); 
+  if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) zoom(pinch / d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); pinch = d; return; }
+  const dx = e.clientX - held.x, dy = e.clientY - held.y; held.x = e.clientX; held.y = e.clientY; moved += Math.abs(dx) + Math.abs(dy);
+  if (held.b === 2) { S.tx = Math.max(-0.9, Math.min(0.9, S.tx - dx * 0.004)); S.ty = Math.max(-0.95, Math.min(0.6, S.ty + dy * 0.004)); } else if (moved > 4) { S.cx -= dx * S.vh / H; S.cy += dy * S.vh / H; hover(null); }
+});
+const up = e => { const was = held; pts.delete(e.pointerId); if (!pts.size) held = null; pinch = 0; dirty = true; if (e.type === 'pointerup' && was && was.b === 0 && moved <= 4) press(hit(e.clientX, e.clientY, e.pointerType === 'touch')); };
+gl.addEventListener('pointerup', up); gl.addEventListener('pointercancel', up);
+gl.addEventListener('pointerleave', () => { if (!held) hover(null); });
+gl.addEventListener('wheel', e => { e.preventDefault(); zoom(Math.exp(Math.max(-60, Math.min(60, e.deltaY * (e.deltaMode ? 16 : 1))) * (e.ctrlKey ? 0.012 : 0.0035)), e.clientX, e.clientY); }, { passive: false });
+gl.addEventListener('keydown', e => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] }[e.key]; if (k) { S.cx += k[0] * S.vh * 0.08; S.cy += k[1] * S.vh * 0.08; dirty = true; e.preventDefault(); } if (e.key === '+' || e.key === '=') zoom(0.8, W / 2, H / 2); if (e.key === '-') zoom(1.25, W / 2, H / 2); });
+function hover(p) { const id = p ? p.id : null; if (id === S.hov) return; S.hov = id; gl.style.cursor = id ? 'pointer' : ''; threads(); }
+function tag() {
+  const t = $('#tag'), p = BY[S.hov]; if (!p || held) { t.hidden = true; return; }
+  vec.set(p.at[0], p.at[1], 0.1).project(cam); const x = (vec.x + 1) * W / 2, y = (1 - vec.y) * H / 2, r = size() * H / S.vh;
+  t.innerHTML = `<b>${p.html}</b> ${CHART.energy(p.M)}` + (S.view === 'life' ? p.tau === null ? '' : `, ${p.lim === '>' ? 'more than ' : ''}${p.stable ? CHART.book(p.w).replace('&gt; ', '') : CHART.time(p.tau)}` : p.j === null ? '' : `, spin ${p.J}`); t.hidden = false;
+  t.style.transform = `translate(${Math.min(x, W - t.offsetWidth - 10)}px, ${Math.max(y - r * 1.8 - t.offsetHeight - 6, 4)}px)`;
+}
+function press(p) {
+  if (S.stringing) { if (p && p.j !== null && p.q) { S.own = S.own.includes(p.id) ? S.own.filter(i => i !== p.id) : S.own.concat(p.id); shade(); threads(); card(); save(); } return; }
+  select(p ? p.id : null);
+}
+function select(id, near) {
+  S.sel = id; const p = BY[id];
+  if (p && !lit(p)) { S.keys.clear(); S.thread = null; keys(); }
+  if (p && near) { if (S.view === 'spin') part(partOf(p)); const [x, y] = p[S.view === 'life' ? 'life' : 'reg'], h = S.view === 'life' ? 2.6 : 6; go([x - h * 1.3, y - h, x + h * 1.3, y + h]); }
+  shade(); threads(); card(); save();
+}
+
+/* ---------- the backing card ---------- */
+const WORDS = { S003: 'electron', S004: 'muon', S035: 'tau lepton', S043: 'W boson', S044: 'Z boson', S126: 'Higgs boson', Q007: 'top quark', S016: 'proton', S017: 'neutron', S008: 'charged pion', S009: 'neutral pion', S010: 'charged kaon', S012: 'K short', S013: 'K long' };
+function quarkWords(p) {
+  if (!p.q) return p.kind === 'boson' ? 'none: a boson of its own' : p.raw === 't' ? 'a quark itself' : 'none: a lepton';
+  if (p.q === 'lL' && p.I === '0') return 'u and d with their antiquarks, and some s not drawn';
+  return p.q.split('').map(x => { const l = x.toLowerCase(), n = l === 'l' ? 'u/d' : l; return x === l ? n : 'anti-' + n; }).join(', ');
+}
+function qn(p) { const s = x => x === undefined || x === null || x === '' ? '' : CHART.esc(x).replace(/-/g, '−'); const jpc = `${s(p.J) || '?'}<sup>${s(p.P)}${s(p.C)}</sup>`; return (p.I ? `${s(p.I)}${p.G ? `<sup>${s(p.G)}</sup>` : ''} (${jpc})` : jpc); }
+function row(k, v) { return `<tr><th scope="row">${k}</th><td>${v}</td></tr>`; }
+const hist = id => `../pdg-history/index.html#q=${encodeURIComponent(id)}`;
+function card() {
+  const el = $('#card'), p = BY[S.sel];
+  if (S.stringing || S.view === 'spin' && S.thread && !p) return threadCard(el);
+  if (!p) return S.view === 'life' ? intro(el) : spools(el);
+  let t = row('Mass', CHART.book(p.m));
+  if (p.w) { if (p.k === 'T') { t += row('Mean life', CHART.book(p.w)); if (!p.stable) t += row('Width, ħ/τ', CHART.energy(p.width)); } else { t += row('Width Γ', CHART.book(p.w)); t += row('Lifetime, ħ/Γ', (p.lim ? 'more than ' : '') + CHART.time(p.tau)); } } else t += row('Width', 'none printed');
+  if (p.tau && !p.stable) {
+    const turns = p.M / (2 * Math.PI * p.width), f = p.lim ? 'more than ' : '';
+    t += row('Light travels, cτ', f + CHART.length(CHART.C * p.tau)) + row('Turns of its wave', f + (turns < 1000 ? turns.toPrecision(2) : turns < 1e6 ? Math.round(+turns.toPrecision(3)).toLocaleString('en-US') : CHART.sci(turns, 1)) + (turns < 1000 && turns.toPrecision(2) === '1.0' ? ' time' : ' times'));
+  }
+  t += row(p.I ? 'I<sup>G</sup>(J<sup>PC</sup>)' : 'Spin', qn(p)) + row('Quarks', quarkWords(p));
+  const th = T.find(x => x.ids.includes(p.id));
+  el.className = 'backing';
+  el.innerHTML = `<button class="x" data-x aria-label="Put the card away">×</button><canvas class="big"></canvas><h2>${p.html}</h2>${WORDS[p.id] ? `<p class="aka">${WORDS[p.id]}</p>` : ''}<table>${t}</table>` +
+    (p.rough ? '<p class="note">Pewter rim: the Review prints a range or a rough value here. The pin stands at its estimate, or at the middle.</p>' : '') + (p.id === 'S012' || p.id === 'S013' ? '<p class="note">The mass is the K<sup>0</sup> mass.</p>' : '') + (p.cs ? `<p class="note">Numbers for the ${{ '0': 'neutral', '+': 'positive', '1+': 'positive', '2+': 'doubly charged', '-': 'negative', '1-': 'negative' }[p.cs] || 'default'} state.</p>` : '') +
+    `<p class="links"><a href="${hist(p.m.id)}">History of its mass</a>${p.w ? `<a href="${hist(p.w.id)}">History of its ${p.k === 'T' ? 'lifetime' : 'width'}</a>` : ''}<a href="../particle/${p.id}">Its page, with every value</a><a href="https://pdglive.lbl.gov/Particle.action?node=${p.id}">pdgLive</a>${p.fl ? `<a href="../particle-flora/index.html#${p.fl}">Its decays, grown as a plant</a>` : ''}${th ? `<button data-t="${th.key}">On the ${th.name} thread</button>` : ''}</p>`;
+  flat(el.querySelector('.big'), p, 46);
+}
+function intro(el) {
+  el.className = '';
+  el.innerHTML = `<h2>One pin for each particle</h2><p>Heavier to the right, longer lived towards the top. The colours are its quarks; a cream dot marks an antiquark.</p><p>Drag to move, scroll to go closer, press a pin for its card. Hold the right button to look along the board.</p><p class="links"><button data-about>Source and rules</button><button data-csv>Save the table</button></p>`;
+}
+const slope = f => f.slope.toFixed(2);
+function spools(el) {
+  el.className = ''; const L = T.filter(t => t.light).map(t => t.fit.slope);
+  el.innerHTML = `<h2>Spin climbs in straight lines</h2><p>Plot spin against mass squared and relatives line up, at nearly one unit of spin per GeV². For u, d and s quarks the slopes here run from ${Math.min(...L).toFixed(2)} to ${Math.max(...L).toFixed(2)}.</p><ul class="spools">` + T.map((t, i) => `<li><button data-t="${t.key}"><i style="--c:${THREAD[i]}"></i><span>${t.name}</span><b>${slope(t.fit)}</b></button></li>`).join('') + `</ul><p class="links"><button data-own>String your own</button><button data-about>Source and rules</button></p>`;
+}
+function threadCard(el) {
+  const th = T.find(t => t.key === S.thread), ids = th ? th.ids : S.own, f = th ? th.fit : CHART.fit(ids), a = ids.map(i => BY[i]).sort((x, y) => x.M - y.M); el.className = '';
+  let h = `<button class="x" data-x aria-label="Put the thread away">×</button><h2 class="nm">${th ? th.name : 'Your thread'}</h2>`;
+  if (!th) h += S.stringing ? '<p>Press pins to thread them, press again to take one off.</p>' : '';
+  if (S.stringing && a.length) { const n = P.filter(fitsOwn).length; h += `<p class="note">${n ? `Bright: the ${n === 1 ? 'one pin' : n + ' pins'} that could join ${BY[S.own[0]].html}, with the same quarks and isospin and with parity in step with spin.` : `No other pin fits with ${BY[S.own[0]].html}.`} Dimmed pins can still be pressed.</p>`; }
+  if (a.length) h += '<ul class="rungs">' + a.map(p => `<li><button data-p="${p.id}">${p.html}</button><span>${p.J}<sup>${(p.P || '').replace('-', '−')}</sup></span></li>`).join('') + '</ul>';
+  if (f) {
+    const top = th ? th.top + th.step : Math.max(...a.map(p => p.j)) + 1;
+    h += `<table>${row('Slope', slope(f) + ' per GeV²')}${row('Spin at zero mass', f.at0.toFixed(2).replace('-', '−'))}${f.n > 2 ? row('Farthest from the line', f.off.toFixed(2) + ' in spin') : ''}${f.slope > 0 ? row(`Line reaches spin ${top % 1 ? top * 2 + '/2' : top} at`, (f.mass(top) / 1000).toFixed(2) + ' GeV') : ''}</table>`;
+    const light = a.every(p => p.q && !/[cbt]/i.test(p.q)), s = f.slope > 0 && CHART.string(f.slope);
+    if (light && s) {
+      const L = a.map(p => s.len(p.M)), mx = Math.max(...L, 1), y = 17;
+      h += `<h3>As a spinning string</h3><p>If the quarks sit on the ends of a string turning at the speed of light, this slope means it pulls as hard as a weight of ${s.tonnes.toFixed(0)} tonnes, and each state is this long.</p><svg class="str" viewBox="0 0 270 ${a.length * y + 3}" role="img" aria-label="String lengths: ${a.map((p, i) => p.txt + ' ' + L[i].toFixed(1) + ' fm').join(', ')}">` +
+        a.map((p, i) => { const w = L[i] / mx * 170, Y = 9 + i * y; return `<path d="M${95 - w / 2} ${Y}H${95 + w / 2}" stroke="#b98a2e" stroke-width="2.5"/><circle cx="${95 - w / 2}" cy="${Y}" r="4.5" fill="${HUE[p.q[0].toLowerCase()]}"/><circle cx="${95 + w / 2}" cy="${Y}" r="4.5" fill="${HUE[p.q[1].toLowerCase()]}"/><text x="200" y="${Y + 4}">${L[i].toFixed(1)} fm</text>`; }).join('') + `</svg><p class="note">A classical picture with massless ends.${a[0].kind === 'baryon' ? ' For a baryon one end is a pair of quarks.' : ''}</p>`;
+    } else if (s) h += '<p class="note">With a heavy quark on the string the simple picture of massless ends no longer holds, and the slope is lower.</p>';
+  }
+  h += '<p class="links">' + (S.stringing ? '<button data-done>Done</button>' + (S.own.length ? '<button data-wipe>Start over</button>' : '') : '<button data-spools>All threads</button><button data-own>String your own</button>') + '</p>';
+  el.innerHTML = h;
+}
+function keys() {
+  $('#keys').innerHTML = '<div>' + QN.map(([k, n]) => `<button data-k="${k}" aria-pressed="${S.keys.has(k)}"><i class="dot" style="--c:${HUE[k]}"></i>${n}</button>`).join('') + '</div><div>' + KINDS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${S.keys.has(k)}"><canvas></canvas>${n}</button>`).join('') + '</div>';
+  document.querySelectorAll('#keys canvas').forEach((c, i) => flat(c, { kind: KINDS[i][0] }, 7.5, CREAM));
+  const n = P.filter(picked).length; $('#legend h2').textContent = S.keys.size ? `Picked out: ${n} of ${P.length}` : `Pick out, of ${P.length}`;
+}
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return; const d = b.dataset;
+  if (d.view) setView(d.view);
+  else if (d.go) { const q = PLACES[S.view][d.go]; if (q[2]) { part(q[2]); threads(); save(); } go(q[1]()); }
+  else if (d.z) zoom(+d.z, inset().l + (W - inset().l - inset().r) / 2, H / 2);
+  else if (d.k) { S.keys.has(d.k) ? S.keys.delete(d.k) : S.keys.add(d.k); S.thread = null; keys(); shade(); threads(); card(); save(); }
+  else if ('x' in d) { if (S.sel) select(null); else { S.thread = null; S.stringing = false; shade(); threads(); card(); save(); } }
+  else if (d.t) { S.sel = null; S.stringing = false; if (S.view !== 'spin') setView('spin'); S.keys.clear(); keys(); S.thread = d.t; reach(d.t); shade(); threads(); card(); save(); }
+  else if (d.p) select(d.p);
+  else if ('own' in d) { S.sel = null; S.thread = 'own'; S.stringing = true; shade(); threads(); card(); save(); }
+  else if ('done' in d) { S.stringing = false; if (!S.own.length) S.thread = null; shade(); threads(); card(); save(); }
+  else if ('wipe' in d) { S.own = []; shade(); threads(); card(); save(); }
+  else if ('spools' in d) { S.thread = null; shade(); threads(); card(); save(); part('light'); go(PLACES.spin[0][1]()); }
+  else if ('about' in d) $('#about').showModal();
+  else if ('csv' in d) csv();
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#about').open && e.target !== $('#q')) { if (S.sel) select(null); else if (S.thread) { S.thread = null; S.stringing = false; shade(); threads(); card(); save(); } } });
+
+function csv() {
+  const q = x => /[",]/.test(x = x === null || x === undefined ? '' : String(x)) ? '"' + x.replace(/"/g, '""') + '"' : x;
+  const rows = [['pdgid', 'name', 'quarks (l = u or d, capital = antiquark)', 'mass_MeV', 'mass_as_printed', 'lifetime_s', 'width_MeV', 'printed', 'lifetime_is_lower_limit', 'I', 'G', 'J', 'P', 'C']].concat(P.map(p => [p.id, p.raw, p.q, p.M, `${p.m.x}${p.m.p ? ' E' + p.m.p : ''} ${p.m.u}`, p.tau && +p.tau.toPrecision(6), p.width && +p.width.toPrecision(6), p.w ? `${p.w.x}${p.w.p ? ' E' + p.w.p : ''} ${p.w.u}` : '', p.lim ? 1 : 0, p.I, p.G, p.J, p.P, p.C]));
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([rows.map(r => r.map(q).join(',')).join('\n') + '\n'], { type: 'text/csv' })); a.download = 'particle-pins-2026.csv'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+
+/* ---------- find ---------- */
+const qi = $('#q'), ul = $('#hits'); let hits = [], cur = -1;
+function list() { hits = CHART.find(qi.value).slice(0, 40); cur = hits.length ? 0 : -1; ul.innerHTML = hits.length ? hits.map((p, i) => `<li role="option" id="h${i}" aria-selected="${i === cur}"><span>${p.html}</span><em>${CHART.energy(p.M)}</em></li>`).join('') : '<li class="none">No pin by that name or mass</li>'; open(!!qi.value.trim()); }
+function open(o) { ul.hidden = !o; qi.setAttribute('aria-expanded', o); mark(); }
+function mark() { [...ul.children].forEach((l, i) => l.setAttribute('aria-selected', i === cur)); if (!ul.hidden && cur >= 0) { qi.setAttribute('aria-activedescendant', 'h' + cur); ul.children[cur].scrollIntoView({ block: 'nearest' }); } else qi.removeAttribute('aria-activedescendant'); }
+function take(i) { const p = hits[i]; if (!p) return; qi.value = ''; open(false); S.stringing = false; select(p.id, true); }
+qi.addEventListener('input', list); qi.addEventListener('blur', () => open(false));
+qi.addEventListener('keydown', e => { if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { if (hits.length) { cur = (cur + (e.key === 'ArrowDown' ? 1 : -1) + hits.length) % hits.length; mark(); } e.preventDefault(); } else if (e.key === 'Enter') take(cur); else if (e.key === 'Escape') { qi.value = ''; open(false); } });
+ul.addEventListener('pointerdown', e => { const l = e.target.closest('[role=option]'); e.preventDefault(); if (l) take([...ul.children].indexOf(l)); });
+
+/* ---------- address ---------- */
+function save() { const h = ['v=' + S.view]; if (S.view === 'spin' && S.part !== 'light') h.push('r=' + S.part); if (S.sel) h.push('p=' + S.sel); if (S.thread && S.thread !== 'own') h.push('t=' + S.thread); if (S.own.length && S.thread === 'own') h.push('own=' + S.own.join('.')); if (S.keys.size) h.push('k=' + [...S.keys].join('.')); const s = '#' + h.join('&'); if (location.hash !== s) history.replaceState(null, '', s); }
+function read(first) {
+  const o = Object.fromEntries(location.hash.slice(1).split('&').map(x => x.split('='))); S.keys = new Set((o.k || '').split('.').filter(k => QN.concat(KINDS).some(a => a[0] === k)));
+  const own = (o.own || '').split('.').filter(i => BY[i]); const t = T.some(x => x.key === o.t) ? o.t : own.length ? 'own' : null; const p = BY[o.p] ? o.p : null;
+  if (PLACES.spin.some(q => q[2] === o.r)) part(o.r);
+  setView(o.v === 'spin' || t ? 'spin' : 'life', first); S.own = own.length ? own : S.own; S.thread = t; keys(); select(p, !!p); if (!p && T.some(x => x.key === t)) reach(t);
+}
+addEventListener('hashchange', () => read(false));
+
+$('#abt').innerHTML = `<p>All numbers are the 2026 edition's, from ${CHART.info.info.citation}, data file ${CHART.info.file}, licence CC BY 4.0. Not a PDG product.</p><ul>
+<li>One pin per entry that has a mass: ${P.length} of ${P.length + CHART.info.left.length}. Left off: photon, gluon and graviton, neutrinos, the five lighter quarks, and entries with no mass value in the file.</li>
+<li>Where charge states have their own values the neutral one is taken, else the positive one.</li>
+<li>Lifetime and width are turned into each other by τ = ħ/Γ. A limit on the width puts the pin at the shortest lifetime allowed.</li>
+<li>The left tape is cut above 10<sup>−5</sup> s: only the neutron, and what has never been seen to decay, lie beyond. The electron stands left of its true place on the mass tape.</li>
+<li>Turns of its wave: M c² τ / h, the number of cycles its rest-energy phase completes in one mean life.</li>
+<li>The spin view lays out one stretch of mass² at a time, each on its own scale, always linear. Pins of one spin step up or down inside their band so that they do not hide each other; only the band counts. f<sub>J</sub>(2220), printed as spin 2 or 4, and spins given as a bound count as not measured.</li>
+<li>Quark colours are this page's reading of the names. Mixing of s quarks into η, f and the like is not drawn. The threads are this page's choice of the usual sequences, fitted by least squares with every state weighted alike; some members are not firmly established.</li>
+<li>While you string your own, pins stay bright if they have the first pin's quarks and isospin and a spin not yet taken, and if P, C and G stay the same for an even step in spin and all turn for an odd one. Whether a state is the right excitation is left to you.</li>
+<li>The entry at 4466 MeV is named P<sub>cc̅</sub>(4312)<sup>+</sup> in the file, but its decay modes say P<sub>cc̅s</sub>(4459)<sup>0</sup>, which is used here.</li></ul>`;
+resize(); read(true); keys(); if (!S.sel && (!S.thread || S.thread === 'own')) go(home(), 0);
+window.PINBOARD = { S, P, px, go, place: PLACES, hit, get busy() { return !!(flight || move); } };
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

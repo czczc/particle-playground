@@ -1,0 +1,19 @@
+/* The way back to the site from inside an app: one small link in a corner the app leaves free. */
+.playground-home {
+  position: fixed; z-index: 90; inset-block-end: 0.6rem; inset-inline-start: 0.6rem;
+  padding: 0.32rem 0.7rem; border-radius: 999px;
+  font: 500 0.78rem/1.2 system-ui, -apple-system, "Segoe UI", sans-serif; letter-spacing: 0;
+  color: #f4f1e8; background: rgb(20 22 26 / 0.78); text-decoration: none;
+}
+.playground-home:hover { background: #14161a; text-decoration: underline; }
+.playground-home:focus-visible { outline: 2px solid #ff9d76; outline-offset: 2px; }
+/* Where a fixed link would sit on the content: "inline" in the app's header row or "wide" in a corner on a wide
+   screen, with a second link, "foot", at the end of the page on a narrow one. */
+.playground-home.flow { position: static; display: block; inline-size: fit-content; margin-block: 1rem 0.25rem; }   /* in the app's own column */
+.playground-home.inline { position: static; align-self: center; }
+.playground-home.foot { position: static; display: block; inline-size: fit-content; margin: 1rem auto 1.5rem; }
+@media (min-width: 45rem) { .playground-home.foot { display: none; } }
+@media not (min-width: 45rem) { .playground-home.inline, .playground-home.wide { display: none; } }
+.playground-home.top { inset-block: 0.6rem auto; }
+.playground-home.end { inset-inline: auto 0.6rem; }
+@media print { .playground-home { display: none; } }

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capture Skyline</title>
+<meta name="description" content="Every thermal-neutron capture gamma ray in Brookhaven's CapGam database as a city at night: one tower per nucleus, as tall as the energy a captured neutron releases, with a lit floor for each gamma ray. Find a nucleus, find a line, or mix a material and see where its neutrons go.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=JetBrains+Mono:wght@400;600&family=Tilt+Neon&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="city.css">
+<link rel="stylesheet" href="../static/home-link.css">
+</head>
+<body>
+<a class="playground-home" href="../">Particle Playground</a>
+<div id="scene" aria-hidden="true">
+  <canvas id="c-stars"></canvas>
+  <canvas id="c-city"></canvas>
+  <canvas id="c-glow"></canvas>
+  <canvas id="c-water"></canvas>
+  <canvas id="c-text"></canvas>
+  <canvas id="c-over"></canvas>
+</div>
+
+<aside class="card" id="tool" aria-label="Capture Skyline">
+  <header>
+    <h1><a href="index.html">Capture Skyline</a></h1>
+    <button type="button" class="fold" aria-expanded="true" aria-controls="tool-body" title="Fold this card">–</button>
+  </header>
+  <div id="tool-body">
+    <p class="rule">Each tower is a nucleus that has just caught a slow neutron. Its <b>roof</b> is the energy that releases. Every <b>lit floor</b> is a gamma ray at that height: <span class="sec">amber</span>, or <span class="pri">ice blue</span> when it leaves straight from the capture. A <b>wider</b> tower catches neutrons more easily.</p>
+    <p class="src">All 287 datasets of <a href="https://www.nndc.bnl.gov/capgam/" target="_blank" rel="noopener">CapGam</a>, NNDC, Brookhaven. Scroll or pinch to walk closer, drag to move.</p>
+    <p class="lead">Look up</p>
+
+    <div class="tabs" role="group" aria-label="Look up">
+      <button type="button" data-tab="nuc" aria-pressed="true">A nucleus</button>
+      <button type="button" data-tab="line" aria-pressed="false">A gamma line</button>
+      <button type="button" data-tab="mat" aria-pressed="false">A material</button>
+    </div>
+
+    <section id="tab-nuc">
+      <label for="q-nuc">Target nucleus</label>
+      <input id="q-nuc" type="text" autocomplete="off" spellcheck="false" placeholder="Ar40, argon, Gd…" aria-controls="nuc-list">
+      <ul class="hits" id="nuc-list"></ul>
+    </section>
+
+    <section id="tab-line" hidden>
+      <div class="row">
+        <div><label for="q-e">Gamma energy, keV</label><input id="q-e" type="text" inputmode="decimal" autocomplete="off" placeholder="2223.2"></div>
+        <div class="narrow"><label for="q-tol">± keV</label><input id="q-tol" type="text" inputmode="decimal" autocomplete="off" value="1"></div>
+      </div>
+      <div class="sort" role="group" aria-label="Order"><button type="button" data-sort="r" aria-pressed="true">strongest first</button><button type="button" data-sort="d" aria-pressed="false">closest first</button></div>
+      <p class="count" id="line-count" aria-live="polite"></p>
+      <ul class="hits" id="line-list"></ul>
+    </section>
+
+    <section id="tab-mat" hidden>
+      <label for="q-mat">Ingredients, parts by mass</label>
+      <input id="q-mat" type="text" autocomplete="off" spellcheck="false" placeholder="H2O 99.9 + Gd 0.1">
+      <div class="chips" id="presets"></div>
+      <p class="count" id="mat-msg" aria-live="polite"></p>
+      <div id="mat-out"></div>
+    </section>
+  </div>
+</aside>
+
+<aside class="card" id="detail" aria-label="The chosen nucleus" hidden>
+  <header>
+    <h2 id="d-name"></h2>
+    <button type="button" class="fold" aria-expanded="true" aria-controls="d-body" title="Fold this card">–</button>
+    <button type="button" id="d-close" title="Close">×</button>
+  </header>
+  <div id="d-body"></div>
+</aside>
+
+<div id="bar">
+  <a id="b-fall" href="cascade.html">One capture at a time</a>
+  <button type="button" id="b-home">Whole skyline</button>
+  <button type="button" id="b-out" title="Step back">−</button>
+  <button type="button" id="b-in" title="Walk closer">+</button>
+  <button type="button" id="b-about">About</button>
+</div>
+
+<div id="tip" hidden></div>
+
+<dialog id="about" closedby="any" aria-labelledby="about-h">
+  <h2 id="about-h">About</h2>
+  <ul>
+    <li>The gamma rays, their intensities and the capture cross sections are CapGam's, read from its API on <span id="a-date"></span>. Nothing is changed. <a href="https://www.nndc.bnl.gov/capgam/" target="_blank" rel="noopener">CapGam</a> is built from ENSDF by the National Nuclear Data Center at Brookhaven; it takes its cross sections from Mughabghab's <i>Atlas of Neutron Resonances</i> (2006).</li>
+    <li>“Per 100 captures” appears only where CapGam has the dataset's normalization. Elsewhere intensities are relative to the dataset's strongest line.</li>
+    <li>A roof is the neutron separation energy of the nucleus that is made, worked out from the atomic masses in NIST's isotope table. A tower's width follows the logarithm of its cross section.</li>
+    <li>A material's shares are (atoms) × (natural abundance, NIST) × (cross section). CapGam lists radiative capture only, so other ways of absorbing a neutron are not counted.</li>
+    <li>For a target with several datasets, a mix uses the one with most intensities, or a primary and secondary pair together.</li>
+    <li>The stars, the water and the falling neutrons are decoration.</li>
+  </ul>
+  <form method="dialog"><button autofocus>Close</button></form>
+</dialog>
+
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

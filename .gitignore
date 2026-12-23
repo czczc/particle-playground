@@ -14,3 +14,9 @@ data/
 
 # Deployment material (server paths, hostnames, units, runbook) stays local
 deploy/
+
+# The apps' data bundles, built from the databases by `python -m playground.build apps`
+apps/*/data.js
+apps/*/data/
+apps/decay-chains/lines.js
+apps/capture-skyline/levels.js

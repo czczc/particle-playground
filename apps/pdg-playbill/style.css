@@ -1,0 +1,156 @@
+/* Who measured the book: a letterpress playbill and a goldenrod handbill, pinned to a board wall */
+:root {
+  --wall: #34383a;
+  --stock: #efe3c4;
+  --ink: #1d1a16;
+  --red: #c2351f;
+  --blue: #1f4f86;
+  --dodger: #e7c468;
+  --dodger-dim: #5a4a1c;
+  --text: "Zilla Slab", Georgia, serif;
+  --gothic: "Anton", "Arial Narrow", sans-serif;
+  color-scheme: light;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--wall) repeating-linear-gradient(90deg, rgba(0,0,0,0.22) 0 2px, transparent 2px 148px); color: var(--ink); font: 400 15px/1.42 var(--text); overflow: hidden; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+sup, sub { font-size: 0.7em; line-height: 0; }
+.bar { text-decoration: overline; }
+.ss, .pm { display: inline-flex; flex-direction: column; vertical-align: middle; line-height: 1; font-size: 0.7em; }
+.ss sup, .ss sub { font-size: 1em; line-height: 1.05; vertical-align: baseline; position: static; }
+
+.wall { height: 100%; display: grid; grid-template-columns: minmax(0, 1fr) 410px; gap: 30px; padding: 20px 26px; }
+
+/* ---- the playbill ---- */
+.sheet {
+  justify-self: center; width: min(100%, calc((100vh - 40px) * 0.86)); min-height: 0; display: flex; flex-direction: column; padding: 20px 26px 10px; position: relative;
+  background-color: var(--stock);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='400' height='400'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9 0.35' numOctaves='3' seed='3'/%3E%3CfeColorMatrix values='0 0 0 0 0.45 0 0 0 0 0.33 0 0 0 0 0.12 0.5 0 0 0 -0.16'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23f)' opacity='0.5'/%3E%3C/svg%3E");
+  box-shadow: 0 2px 0 rgba(255,255,255,0.25) inset, 3px 8px 22px rgba(0,0,0,0.55);
+}
+.sheet::before, .sheet::after { content: ""; position: absolute; top: 7px; width: 9px; height: 9px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f4f4f0, #8b8d8c 55%, #3b3d3d); box-shadow: 1px 2px 2px rgba(0,0,0,0.5); }
+.sheet::before { left: 9px; } .sheet::after { right: 9px; }
+.sheet header { text-align: center; }
+.from { margin: 0 0 8px; padding: 4px 0 3px; border-block: 3px double var(--ink); font: 400 12.5px/1.2 var(--gothic); letter-spacing: 0.13em; text-transform: uppercase; }
+.star { color: var(--red); letter-spacing: 0; }
+.lockup { margin: 0; display: flex; flex-direction: column; gap: 7px; font-size: 20px; font-weight: 400; text-transform: uppercase; line-height: 0.9; text-fit: grow per-line-all 900%; mix-blend-mode: multiply; filter: url(#ink); }
+.lockup span { display: block; white-space: nowrap; text-box: trim-both cap alphabetic; }
+.lockup .l1 { font-family: var(--gothic); }
+.lockup .l2 { font-family: "Ultra", serif; color: var(--red); }
+@supports not (text-fit: grow) {
+  .lockup span { width: fit-content; font-size: min(var(--text-fit-scale, 1) * 1em, 900%); }
+}
+.date { margin: 9px 0 0; display: flex; align-items: center; gap: 12px; font: 400 30px/1 "Rye", serif; color: var(--blue); white-space: nowrap; }
+.date::before, .date::after { content: ""; flex: 1; border-top: 3px double var(--ink); }
+.date .star { font-size: 0.7em; }
+.field { margin: 4px 0 0; font: 400 13px/1.2 var(--gothic); letter-spacing: 0.14em; text-transform: uppercase; color: var(--red); }
+.field[hidden] { display: none; }
+.count { margin: 5px auto 8px; max-width: 62ch; font-size: 13.5px; font-style: italic; line-height: 1.3; min-height: 2.6em; }
+.bill { flex: 1; min-height: 120px; position: relative; }
+.bill svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+.bill .act { cursor: pointer; }
+.bill .act:focus-visible { outline: none; }
+.bill .act:focus-visible .hit { stroke: var(--blue); stroke-width: 3; }
+.bill .act:hover .hit { fill: rgba(29, 26, 22, 0.06); }
+.bill .dark { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font: 400 26px/1.2 "Rye", serif; color: var(--ink); text-align: center; padding: 0 12%; }
+.bill.press svg { animation: press 0.16s ease-out; }
+@keyframes press { from { opacity: 0.45; transform: translateY(2px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .bill.press svg { animation: none; } }
+.also { margin: 6px 0 0; padding-top: 5px; border-top: 3px double var(--ink); font: 400 12px/1.5 var(--gothic); letter-spacing: 0.06em; text-transform: uppercase; text-align: center; max-height: calc(4.5em + 5px); overflow: hidden; }
+.also button { padding: 0 1px; letter-spacing: inherit; text-transform: inherit; }
+.also button:hover { color: var(--red); }
+.also button[aria-pressed="true"] { background: var(--ink); color: var(--stock); padding: 0 4px; }
+.also b { font-weight: 400; opacity: 0.6; }
+.imprint { margin-top: 5px; font-size: 10.5px; line-height: 1.3; text-align: center; color: #4a4336; }
+.imprint p { margin: 0; }
+.sw { display: inline-block; width: 15px; height: 8px; margin: 0 4px 0 9px; vertical-align: baseline; }
+.sw.k0 { background: var(--ink); margin-left: 0; } .sw.k1 { background: var(--red); }
+
+/* ---- the handbill ---- */
+.handbill { min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(0,0,0,0.4) transparent; padding: 16px 20px 18px; background: var(--dodger); box-shadow: 3px 8px 22px rgba(0,0,0,0.55); align-self: start; max-height: 100%; }
+.bills { border: 0; margin: 0 0 10px; padding: 0; display: flex; gap: 6px; }
+.bills legend { padding: 0; font: 400 12px/1 var(--gothic); letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 6px; }
+.bills label { flex: 1; cursor: pointer; }
+.bills input { position: absolute; opacity: 0; pointer-events: none; }
+.bills span { display: block; text-align: center; padding: 6px 4px 5px; border: 2px solid var(--ink); font: 400 15px/1 var(--gothic); letter-spacing: 0.05em; text-transform: uppercase; }
+.bills input:checked + span { background: var(--ink); color: var(--dodger); }
+.bills label:hover span { box-shadow: inset 0 -3px 0 var(--red); }
+.bills label:has(input:focus-visible) span { outline: 3px solid var(--blue); outline-offset: 2px; }
+.fields { flex-wrap: wrap; }
+.fields label { flex: 1 1 auto; }
+.fields span { font-size: 12.5px; padding: 5px 7px 4px; white-space: nowrap; }
+.dial { margin-bottom: 10px; }
+.bars { height: 62px; position: relative; cursor: pointer; margin-inline: 8px; }
+.bars svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; overflow: visible; }
+
+input[type="range"] { --track: 4px; --thumb-w: 16px; --thumb-h: 24px; appearance: none; display: block; inline-size: 100%; block-size: 30px; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; cursor: pointer; }
+input[type="range"]::-webkit-slider-runnable-track { block-size: var(--track); border: 0; background: var(--ink); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; inline-size: var(--thumb-w); block-size: var(--thumb-h); margin-block-start: calc((var(--track) - var(--thumb-h)) / 2); border: 2px solid var(--ink); border-radius: 0; background: var(--red); }
+input[type="range"]::-moz-range-track { block-size: var(--track); border: 0; background: var(--ink); }
+input[type="range"]::-moz-range-thumb { inline-size: var(--thumb-w); block-size: var(--thumb-h); border: 2px solid var(--ink); border-radius: 0; background: var(--red); }
+input[type="range"]:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+.dial-row { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.dial-row button, .stub .go { padding: 5px 12px 4px; border: 2px solid var(--ink); font: 400 15px/1 var(--gothic); letter-spacing: 0.05em; text-transform: uppercase; }
+.dial-row button:hover, .stub .go:hover { background: var(--ink); color: var(--dodger); }
+.dial-row output { font: 400 26px/1 "Rye", serif; }
+.find { display: flex; align-items: baseline; gap: 10px; padding: 9px 0 10px; border-block: 3px double var(--ink); }
+.find label { font: 400 12px/1 var(--gothic); letter-spacing: 0.12em; text-transform: uppercase; white-space: nowrap; }
+.find input { flex: 1; min-width: 0; font: 400 16px var(--text); color: var(--ink); background: rgba(255,255,255,0.35); border: 0; border-bottom: 2px solid var(--ink); padding: 3px 6px; border-radius: 0; }
+.find input::placeholder { color: var(--dodger-dim); opacity: 0.8; }
+.combo { flex: 1; min-width: 0; position: relative; display: flex; }
+/* the list of acts found: a slip of the playbill's own stock */
+#hits { position: absolute; z-index: 5; inset: 100% 0 auto 0; margin: 4px 0 0; padding: 4px; list-style: none; max-height: 330px; overflow-y: auto; scrollbar-width: thin; background: var(--stock); border: 2px solid var(--ink); box-shadow: 4px 5px 0 rgba(29, 26, 22, 0.85); }
+#hits[hidden] { display: none; }
+#hits li { display: grid; grid-template-columns: 62px minmax(0, 1fr) auto; gap: 0 9px; align-items: baseline; padding: 4px 7px 3px; cursor: pointer; border-bottom: 1px solid rgba(29, 26, 22, 0.2); }
+#hits li:last-child { border-bottom: 0; }
+#hits .cd { font: 400 17px/1.15 var(--gothic); letter-spacing: 0.04em; }
+#hits .k1 { color: var(--red); }
+#hits .nm { font-size: 13.5px; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#hits .ct { font-size: 12px; color: #6a5f48; white-space: nowrap; }
+#hits li[aria-selected="true"], #hits li:hover { background: var(--ink); color: var(--stock); }
+#hits li[aria-selected="true"] .cd, #hits li:hover .cd, #hits li[aria-selected="true"] .ct, #hits li:hover .ct { color: var(--stock); }
+#hits .none { display: block; cursor: default; font-size: 13.5px; font-style: italic; }
+#hits .none:hover { background: none; color: inherit; }
+
+.stub { padding-top: 10px; }
+.stub h2 { margin: 0; font: 400 46px/1 "Ultra", serif; overflow-wrap: anywhere; }
+.stub h2.k1 { color: var(--red); }
+.stub h2.plain { font: 400 30px/1.05 "Rye", serif; }
+.stub h3 { margin: 14px 0 3px; font: 400 12px/1.2 var(--gothic); letter-spacing: 0.12em; text-transform: uppercase; }
+.stub p { margin: 0 0 7px; }
+.stub .nm { font-size: 18px; font-weight: 600; line-height: 1.2; margin-top: 4px; }
+.stub .kd { font-style: italic; font-size: 13.5px; }
+.stub .spark { display: block; width: 100%; height: auto; margin: 8px 0 2px; overflow: visible; }
+.stub .legend { font-size: 12px; color: var(--dodger-dim); }
+.stub dl { margin: 6px 0 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 1px 12px; }
+.stub dt { font: 400 22px/1.15 "Rye", serif; text-align: right; white-space: nowrap; }
+.stub dd { margin: 0; align-self: center; font-size: 13.5px; line-height: 1.25; }
+.stub ol, .stub ul { margin: 0; padding: 0; list-style: none; }
+.stub li { display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 0 8px; padding: 2px 0; border-top: 1px solid rgba(29,26,22,0.25); font-size: 13.5px; line-height: 1.3; }
+.stub li .pc { font: 400 15px/1.2 var(--gothic); text-align: right; }
+.stub li small { display: block; font-size: 12px; color: var(--dodger-dim); }
+.stub a { color: var(--ink); text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.stub a:hover { color: var(--red); }
+.stub .of { font-size: 12px; color: var(--dodger-dim); }
+.stub .row { display: flex; gap: 8px; flex-wrap: wrap; margin: 8px 0 2px; }
+.stub .go { font-size: 13px; padding: 4px 9px 3px; }
+.stub .fine { font-size: 12.5px; line-height: 1.35; }
+
+/* ---- narrow and short windows ---- */
+@media (max-height: 720px) {
+  .wall { padding-block: 12px; } .sheet { padding-top: 14px; width: min(100%, calc((100vh - 24px) * 0.92)); }
+  .date { font-size: 24px; margin-top: 6px; } .count { font-size: 12.5px; margin-bottom: 5px; }
+}
+@media (max-width: 1100px) { .wall { grid-template-columns: minmax(0, 1fr) 340px; gap: 18px; padding-inline: 14px; } .bills span { font-size: 13px; letter-spacing: 0.02em; } }
+@media (max-width: 860px) {
+  body { overflow: auto; height: auto; }
+  .wall { display: block; height: auto; padding: 10px; }
+  .sheet { width: 100%; padding: 16px 14px 8px; }
+  .bill { flex: none; height: 118vw; }
+  .handbill { margin-top: 14px; max-height: none; overflow: visible; }
+  .date { font-size: 24px; }
+}
