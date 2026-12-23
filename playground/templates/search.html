@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block title %}{{ q }} · {% endblock %}
+{% block main %}
+<h1>Search</h1>
+{% if not q %}
+<p class="lead">A nuclide (Cs-137, 137Cs), an element (Cs), a particle (K+, 321, S010), or a gamma energy in keV (1460.8).</p>
+{% elif not (found.nuclides or found.particles or found.gammas) %}
+<p class="lead">Nothing found for “{{ q }}”. Write a nuclide as Cs-137, a particle by its name in the PDG's spelling (K+, pi0, Lambda, J/psi), or a gamma energy in keV.</p>
+{% endif %}
+
+{% if found.nuclides %}
+<section aria-labelledby="s-nuclides">
+  <h2 id="s-nuclides">Nuclides</h2>
+  <ul class="chips">
+    {% for x in found.nuclides %}<li><a href="{{ root }}/nuclide/{{ x.slug }}">{{ x.name|nuclide }}</a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if found.particles %}
+<section aria-labelledby="s-particles">
+  <h2 id="s-particles">Particles</h2>
+  <ul class="chips">
+    {% for x in found.particles %}<li><a href="{{ root }}/particle/{{ x.pdgid }}">{{ x.name }}</a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+{% if found.energy is not none %}
+<section aria-labelledby="s-gammas">
+  <h2 id="s-gammas">Gamma rays within 1 keV of {{ q }}</h2>
+  {% if found.gammas %}
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-gammas">
+  <table>
+    <caption id="c-gammas">From radioactive decay, strongest first (ENSDF){% if found.gammas|length == 100 %}; the first 100{% endif %}</caption>
+    <thead><tr><th>Energy, keV</th><th>Per 100 decays by this mode</th><th>Emitted in the decay of</th><th>Mode</th><th>Half-life</th></tr></thead>
+    <tbody>
+    {% for g in found.gammas %}
+    <tr><td class="num">{{ g.energy }}</td><td class="num">{{ g.intensity or "not normalized" }}</td><th><a href="{{ root }}/nuclide/{{ g.parent.slug }}">{{ g.parent.name|nuclide }}</a></th><td>{{ g.mode }}</td><td class="num">{{ g.half_life }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p>No gamma ray from radioactive decay is listed there.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

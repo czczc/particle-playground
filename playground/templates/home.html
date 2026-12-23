@@ -1,0 +1,29 @@
+{% extends "base.html" %}
+{% block main %}
+<section class="hero">
+  <h1>Particle Playground</h1>
+  <p class="lead">Nuclides and particles to look up, and apps to play with them: {{ "{:,}".format(about.nuclides) }} nuclides and {{ "{:,}".format(about.gammas) }} gamma rays from Brookhaven's nuclear data center, {{ about.particles }} particles and {{ "{:,}".format(about.measurements) }} measurements from the Particle Data Group.</p>
+  <p class="try">Try
+    <a href="{{ root }}/nuclide/Cs-137">{{ "137Cs"|nuclide }}</a>,
+    <a href="{{ root }}/nuclide/K-40">{{ "40K"|nuclide }}</a>,
+    <a href="{{ root }}/nuclide/U-238">{{ "238U"|nuclide }}</a>,
+    <a href="{{ root }}/particle/S010">K<sup>±</sup></a>,
+    <a href="{{ root }}/particle/S126">the Higgs boson</a>,
+    <a href="{{ root }}/particle/S016">the proton</a>,
+    or <a href="{{ root }}/search?q=1460.8+keV">which nuclide emits a 1460.8 keV gamma ray</a>.
+  </p>
+</section>
+
+<section aria-labelledby="apps">
+  <h2 id="apps">The apps</h2>
+  <ul class="apps">
+    {% for folder, title, line, data in apps %}
+    <li>
+      <a href="{{ exhibition }}/{{ folder }}/">{{ title }}</a>
+      <p>{{ line }}</p>
+      <p class="from">{{ data }}</p>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endblock %}

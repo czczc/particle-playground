@@ -28,10 +28,16 @@ CO60 = """\
 CO60 += " 60NI  G 1173.228  3  99.85  3  E2(+M3)  -0.0025  22".ljust(55) + "0.00017" + "2 " + " " * 13 + "C ?\n"
 OTHER = """\
  60NI    ADOPTED LEVELS, GAMMAS                                  13NDS    201312
+ 60NI  XA60CO B- DECAY (1925.28 D)
+ 60NI  XB58FE(A,2NG)
  60NI  L 0+X          0+               5.57 EV   25
 
  60NI    58FE(A,2NG)                                             13NDS    201312
  60NI  L 0.0          0+
+
+ 60      REFERENCES
+ 60    R 1983BE18 JOUR NUPAB 400 1
+ 60    R 2013BR01 JOUR NDSBA 114 1849
 """
 
 
@@ -61,6 +67,15 @@ def test_datasets(con):
     assert (p["half_life_s"], p["q"], p["q_text"], p["q_unc"]) == (1925.28 * 86400, 2822.8, "2822.8", "2")
     n = dict(con.execute("SELECT * FROM ensdf_normalization").fetchone())
     assert (n["nr"], n["nt"], n["br"], n["nb"], n["np"]) == (1.0, 1.0, 1.0, 1.0, None)
+
+
+def test_history_xref_references(con):
+    history = [r[0] for r in con.execute("SELECT history FROM ensdf_dataset ORDER BY id")]
+    assert history == ["TYP=FUL$AUT=E. BROWNE, J. K. TULI$CIT=NDS 114, 1849 (2013)$", None]
+    assert [tuple(r) for r in con.execute("SELECT * FROM ensdf_xref")] == [
+        (2, "A", "60CO B- DECAY (1925.28 D)"), (2, "B", "58FE(A,2NG)")]
+    assert [tuple(r) for r in con.execute("SELECT * FROM ensdf_reference")] == [
+        ("1983BE18", "JOUR NUPAB 400 1"), ("2013BR01", "JOUR NDSBA 114 1849")]
 
 
 def test_levels(con):

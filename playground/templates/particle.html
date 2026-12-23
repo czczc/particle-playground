@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ x.name }} · {% endblock %}
+{% block description %}{{ x.name }}: mass, lifetime, decay modes and the other Summary Table values of the 2026 Review of Particle Physics.{% endblock %}
+{% block main %}
+<header class="entity">
+  <h1>{{ x.name }}</h1>
+  <p class="facts">{{ x.kind|capitalize }}{% if x.kind %}; {% endif %}PDG identifier {{ x.pdgid }}{% if x.quantum_numbers %}; {% for k, v in x.quantum_numbers.items() %}{{ k }} = {{ v }}{% if not loop.last %}, {% endif %}{% endfor %}{% endif %}</p>
+  {% if x.states %}
+  <p class="facts">{% for s in x.states %}{{ s.name }}{% if s.mcid is not none %} (Monte Carlo number {{ s.mcid }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  {% endif %}
+  <ul class="links">
+    {% for label, url in x.links.items() if url %}<li><a href="{{ url }}">{{ label }}</a></li>{% endfor %}
+  </ul>
+</header>
+
+{% if x.properties %}
+<section aria-labelledby="properties">
+  <h2 id="properties">Summary Table values</h2>
+  <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-properties">
+  <table>
+    <caption id="c-properties">Review of Particle Physics, 2026 edition, in the PDG's own wording</caption>
+    <thead><tr><th>Quantity</th><th>Value</th></tr></thead>
+    <tbody>
+    {% for p in x.properties %}<tr><th class="wrap">{{ p.description }}</th><td class="num">{{ p.value }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+
+{% if x.decays %}
+<section aria-labelledby="decays">
+  <h2 id="decays">Decay modes</h2>
+  <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-decays">
+  <table>
+    <caption id="c-decays">{{ x.decays|length }} modes; the fraction is the 2026 value where the PDG gives one</caption>
+    <thead><tr><th>Mode</th><th>Fraction</th></tr></thead>
+    <tbody>
+    {% for d in x.decays %}<tr><th class="wrap indent-{{ d.indent }}">{{ d.description }}</th><td class="num">{{ d.value }}</td></tr>{% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+
+<p class="facts">The PDG lists {{ "{:,}".format(x.n_measurements) }} measurement{{ "" if x.n_measurements == 1 else "s" }} under this entry.</p>
+{% endblock %}

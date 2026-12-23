@@ -10,6 +10,7 @@ PDG = DATA / "pdgall-2026.0.sqlite"
 
 def connect(path: Path) -> sqlite3.Connection:
     """Open a database read-only."""
-    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    # one connection per request, used by whichever worker thread runs it
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True, check_same_thread=False)
     con.row_factory = sqlite3.Row
     return con

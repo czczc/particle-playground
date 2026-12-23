@@ -1,0 +1,234 @@
+"""What the pages and the API read from nuclear.sqlite."""
+import json
+import re
+import sqlite3
+
+from . import fmt
+
+EXHIBITION = "https://www.phy.bnl.gov/~chao/exhibition"
+NUDAT = "https://www.nndc.bnl.gov/nudat3"
+
+# (dZ, dN) of the product for NuDat's decay modes
+STEP = {
+    "B-": (1, -1), "2B-": (2, -2), "EC": (-1, 1), "EC+B+": (-1, 1), "2EC": (-2, 2), "a": (-2, -2), "IT": (0, 0),
+    "p": (-1, 0), "2p": (-2, 0), "3p": (-3, 0), "n": (0, -1), "2n": (0, -2), "3n": (0, -3), "4n": (0, -4),
+    "B-n": (1, -2), "B-2n": (1, -3), "B-3n": (1, -4), "B-4n": (1, -5), "B-a": (-1, -3), "B-p": (0, -1),
+    "ECp": (-2, 1), "EC2p": (-3, 1), "EC3p": (-4, 1), "ECa": (-3, -1),
+}
+# NuDat's keys, in the order shown, with a label and a unit where the file gives none
+VALUES = [
+    ("bindingEnergy", "Binding energy per nucleon", None),
+    ("separationEnergies.neutronSeparationEnergy", "Neutron separation energy", None),
+    ("separationEnergies.protonSeparationEnergy", "Proton separation energy", None),
+    ("separationEnergies.twoNeutronSeparationEnergy", "Two-neutron separation energy", None),
+    ("separationEnergies.twoProtonSeparationEnergy", "Two-proton separation energy", None),
+    ("qValues.betaMinus", "Q(β⁻)", None),
+    ("qValues.electronCapture", "Q(ε)", None),
+    ("qValues.positronEmission", "Q(β⁺)", None),
+    ("qValues.alpha", "Q(α)", None),
+    ("qValues.doubleBetaMinus", "Q(2β⁻)", None),
+    ("qValues.doubleElectronCapture", "Q(2ε)", None),
+    ("qValues.betaMinusOneNeutronEmission", "Q(β⁻n)", None),
+    ("qValues.betaMinusTwoNeutronEmission", "Q(β⁻2n)", None),
+    ("qValues.electronCaptureOneProtonEmission", "Q(εp)", None),
+    ("excitedStateEnergies.firstExcitedStateEnergy", "First excited state", None),
+    ("excitedStateEnergies.firstTwoPlusEnergy", "First 2⁺ state", None),
+    ("excitedStateEnergies.firstFourPlusEnergy", "First 4⁺ state", None),
+    ("excitedStateEnergies.firstFourPlusOverFirstTwoPlusEnergy", "E(4⁺) / E(2⁺)", None),
+    ("excitedStateEnergies.secondTwoPlusEnergy", "Second 2⁺ state", None),
+    ("excitedStateEnergies.firstZeroPlusEnergy", "First excited 0⁺ state", None),
+    ("excitedStateEnergies.firstThreeMinusEnergy", "First 3⁻ state", None),
+    ("quadrupoleDeformation", "Quadrupole deformation β₂", None),
+    ("thermalNeutronCapture", "Thermal neutron capture cross section", "b"),
+    ("thermalNeutronFission", "Thermal neutron fission cross section", "b"),
+    ("pairingGap", "Pairing gap", None),
+] + [
+    (f"fissionYields.{c}FY{a}{sym}", f"Fission yield from {fmt.SUPER_A(a)}{sym}, {'cumulative' if c else 'independent'}", "per fission")
+    for a, sym in ((235, "U"), (238, "U"), (239, "Pu"), (241, "Pu"), (252, "Cf")) for c in ("", "c")
+]
+
+
+def slug(symbol: str, a: int) -> str:
+    return f"{symbol}-{a}"
+
+
+def find(con: sqlite3.Connection, text: str) -> sqlite3.Row | None:
+    """A nuclide from 'Cs-137', '137Cs', 'cs137', '137 CS' or 'Tc-99m' (the isomer mark is dropped)."""
+    t = text.strip()
+    m = re.fullmatch(r"(\d{1,3})m?\d?\s*-?\s*([A-Za-z]{1,2})", t) or re.fullmatch(r"([A-Za-z]{1,2})\s*-?\s*(\d{1,3})m?\d?", t)
+    if not m:
+        return None
+    a, sym = (m.group(1), m.group(2)) if m.group(1).isdigit() else (m.group(2), m.group(1))
+    return con.execute("SELECT * FROM nuclide WHERE upper(symbol) = ? AND a = ?", (sym.upper(), int(a))).fetchone()
+
+
+def product(con: sqlite3.Connection, z: int, n: int, mode: str) -> dict | None:
+    """The nuclide a decay mode leads to, if NuDat has it; None for fission and modes with no single product."""
+    step = STEP.get(mode)
+    if step is None and (m := re.fullmatch(r"(\d+)([A-Z][a-z]?)", mode)):        # cluster emission: 14C, 24Ne
+        row = con.execute("SELECT z FROM nuclide WHERE symbol = ? LIMIT 1", (m.group(2),)).fetchone()
+        if row:
+            step = (-row["z"], -(int(m.group(1)) - row["z"]))
+    if step is None:
+        return None
+    row = con.execute("SELECT symbol, a, name FROM nuclide WHERE z = ? AND n = ?", (z + step[0], n + step[1])).fetchone()
+    return {"slug": slug(row["symbol"], row["a"]), "name": row["name"]} if row else None
+
+
+def citation(history: str | None) -> dict:
+    """Who evaluated a dataset and where it was published, from its newest full history record."""
+    for record in (history or "").split("\n"):
+        fields = dict(f.split("=", 1) for f in record.split("$") if "=" in f)
+        if fields.get("TYP") in ("FUL", "UPD", "MOD") and (fields.get("AUT") or fields.get("CIT")):
+            return {"authors": fields.get("AUT", "").title(), "citation": fields.get("CIT"), "cutoff": fields.get("CUT")}
+    return {}
+
+
+def nuclide(con: sqlite3.Connection, row: sqlite3.Row, n_levels: int = 40, n_gammas: int = 12) -> dict:
+    nid, z, n, a, sym = row["id"], row["z"], row["n"], row["a"], row["symbol"]
+    links = json.loads(row["web_links"])
+    out = {
+        "name": row["name"], "slug": slug(sym, a), "symbol": sym, "z": z, "n": n, "a": a,
+        "discovery": {k[10:]: row[k] for k in row.keys() if k.startswith("discovery_") and row[k] is not None},
+    }
+
+    out["states"] = []
+    for lv in con.execute("SELECT * FROM level WHERE nuclide_id = ? ORDER BY idx", (nid,)):
+        modes = []
+        for m in con.execute("SELECT * FROM decay_mode WHERE level_id = ? ORDER BY idx", (lv["id"],)):
+            modes.append({
+                "mode": m["mode"], "label": fmt.mode(m["mode"]), "observed": bool(m["observed"]),
+                "share": fmt.with_uncertainty(m["value"], m["uncertainty"], "%"),
+                "product": {"slug": out["slug"], "name": row["name"]} if m["mode"] == "IT" else product(con, z, n, m["mode"]),
+            })
+        out["states"].append({
+            "energy": lv["energy"], "energy_offset": lv["energy_offset"], "spin_parity": lv["spin_parity"],
+            "stable": bool(lv["stable"]), "half_life_s": lv["half_life_s"],
+            "half_life": "stable" if lv["stable"] else ("width " if (lv["half_life_unit"] or "").endswith("eV") else "")
+            + fmt.with_uncertainty(lv["half_life"], lv["half_life_unc"], lv["half_life_unit"] or ""),
+            "abundance": fmt.with_uncertainty(lv["abundance"], lv["abundance_unc"], "%"),
+            "mass_excess": fmt.nds(lv["mass_excess_nds"]) or (fmt.number(lv["mass_excess"]) if lv["mass_excess"] is not None else ""),
+            "mass_excess_systematics": bool(lv["mass_excess_systematics"]),
+            "decay_modes": modes,
+        })
+
+    have = {r["quantity"]: r for r in con.execute("SELECT * FROM nuclide_value WHERE nuclide_id = ?", (nid,))}
+    out["values"] = []
+    for key, label, unit in VALUES:
+        if r := have.pop(key, None):
+            out["values"].append(value(r, label, unit))
+    out["values"] += [value(r, f"{key} (NuDat's name)", None) for key, r in sorted(have.items())]
+
+    # ENSDF: the decays of this nuclide, each with its strongest gamma rays
+    out["decays"] = []
+    for d in con.execute(
+        """SELECT d.*, p.energy_text, p.energy_unc, p.spin_parity, p.half_life, p.half_life_unc, p.q_text, p.q_unc,
+                  nm.nr, nm.br_text, nm.br_unc, k.symbol AS dsym, k.a AS da, k.name AS dname
+           FROM ensdf_dataset d
+           LEFT JOIN ensdf_parent p ON p.dataset_id = d.id AND p.idx = 0
+           LEFT JOIN ensdf_normalization nm ON nm.dataset_id = d.id AND nm.idx = 0
+           LEFT JOIN nuclide k ON k.id = d.nuclide_id
+           WHERE d.parent_nuclide_id = ? AND d.kind = 'decay' ORDER BY p.energy, d.id""",
+        (nid,),
+    ):
+        gammas = con.execute(
+            """SELECT energy_text, energy_unc, ri FROM ensdf_gamma
+               WHERE dataset_id = ? AND ri IS NOT NULL AND energy IS NOT NULL AND coalesce(ri_unc, '') NOT IN ('LT', 'LE')
+               ORDER BY ri DESC LIMIT ?""",
+            (d["id"], n_gammas),
+        ).fetchall()
+        top = gammas[0]["ri"] if gammas else None
+        out["decays"].append({
+            "dsid": d["dsid"], "mode": fmt.mode(d["decay_mode"]),
+            "product": {"slug": slug(d["dsym"], d["da"]), "name": d["dname"]} if d["dsym"] else None,
+            "parent_energy": fmt.ensdf(d["energy_text"], d["energy_unc"]), "parent_spin_parity": d["spin_parity"],
+            "half_life": fmt.ensdf_half_life(d["half_life"], d["half_life_unc"]),
+            "q": fmt.ensdf(d["q_text"], d["q_unc"]), "branching": fmt.ensdf(d["br_text"], d["br_unc"]),
+            "normalized": d["nr"] is not None,
+            "n_gammas": con.execute("SELECT count(*) FROM ensdf_gamma WHERE dataset_id = ?", (d["id"],)).fetchone()[0],
+            "gammas": [{
+                "energy": fmt.ensdf(g["energy_text"], g["energy_unc"]),
+                # photons per 100 decays by this mode, or relative to the strongest line where ENSDF gives no factor
+                "intensity": fmt.number(float(f"{g['ri'] * d['nr'] if d['nr'] is not None else 100 * g['ri'] / top:.4g}")),
+            } for g in gammas],
+            **citation(d["history"]),
+        })
+
+    # what decays into this nuclide, by the ENSDF decay datasets filed under it
+    out["parents"] = [
+        {"slug": slug(r["symbol"], r["a"]), "name": r["name"], "mode": fmt.mode(r["decay_mode"])}
+        for r in con.execute(
+            """SELECT DISTINCT k.symbol, k.a, k.name, d.decay_mode FROM ensdf_dataset d JOIN nuclide k ON k.id = d.parent_nuclide_id
+               WHERE d.nuclide_id = ? AND d.kind = 'decay' AND d.parent_nuclide_id != d.nuclide_id ORDER BY k.z, k.a""",
+            (nid,),
+        )
+    ]
+
+    out["adopted"] = None
+    if d := con.execute("SELECT * FROM ensdf_dataset WHERE nuclide_id = ? AND kind = 'adopted' ORDER BY id LIMIT 1", (nid,)).fetchone():
+        count = lambda table: con.execute(f"SELECT count(*) FROM {table} WHERE dataset_id = ?", (d["id"],)).fetchone()[0]
+        out["adopted"] = {
+            "dsid": d["dsid"], "n_levels": count("ensdf_level"), "n_gammas": count("ensdf_gamma"), **citation(d["history"]),
+            "xref": [dict(r) for r in con.execute("SELECT symbol, dsid FROM ensdf_xref WHERE dataset_id = ? ORDER BY symbol", (d["id"],))],
+            "levels": [{
+                "energy": fmt.ensdf(lv["energy_text"], lv["energy_unc"]), "spin_parity": lv["spin_parity"] or "",
+                "half_life": fmt.ensdf_half_life(lv["half_life"], lv["half_life_unc"]),
+                "seen_in": (m.group(1) if (m := re.search(r"XREF=([^$]*)", lv["continuation"] or "")) else ""),
+                "gammas": ", ".join(g[0] for g in con.execute("SELECT energy_text FROM ensdf_gamma WHERE level_id = ? ORDER BY idx", (lv["id"],))),
+            } for lv in con.execute("SELECT * FROM ensdf_level WHERE dataset_id = ? ORDER BY idx LIMIT ?", (d["id"], n_levels))],
+        }
+
+    plain = f"{a}{sym.upper()}"
+    out["links"] = {
+        "Chart of Nuclides": f"{EXHIBITION}/chart-of-nuclides/#p={a}{sym}",
+        "Decay Chains": f"{EXHIBITION}/decay-chains/#{a}{sym}" if any(s["decay_modes"] for s in out["states"]) else None,
+        "NuDat: levels and gammas": f"{NUDAT}/getdataset.jsp?nucleus={plain}&unc=NDS" if "canGetLH" in links else None,
+        "NuDat: decay radiation": f"{NUDAT}/decaysearchdirect.jsp?nuc={plain}&unc=NDS" if "canGetDI" in links else None,
+    }
+    return out
+
+
+def value(r: sqlite3.Row, label: str, unit: str | None) -> dict:
+    text = fmt.nds(r["nds"]) or fmt.number(r["value"])
+    return {
+        "quantity": r["quantity"], "label": label, "unit": r["unit"] or unit or "",
+        "value": fmt.QUALIFIER.get(r["qualifier"], "") + text + fmt.NOTE.get(r["qualifier"], ""),
+        "systematics": bool(r["systematics"]),
+    }
+
+
+def gammas(con: sqlite3.Connection, energy: float, tolerance: float = 1.0, limit: int = 100) -> list[dict]:
+    """Gamma rays of the decay datasets within the tolerance of an energy (keV), strongest first."""
+    rows = con.execute(
+        """SELECT g.energy_text, g.energy_unc, g.ri * nm.nr AS per100, d.dsid, d.decay_mode, k.symbol, k.a, k.name,
+                  p.half_life, p.half_life_unc
+           FROM ensdf_gamma g JOIN ensdf_dataset d ON d.id = g.dataset_id AND d.kind = 'decay'
+           JOIN nuclide k ON k.id = d.parent_nuclide_id
+           LEFT JOIN ensdf_normalization nm ON nm.dataset_id = d.id AND nm.idx = 0
+           LEFT JOIN ensdf_parent p ON p.dataset_id = d.id AND p.idx = 0
+           WHERE g.energy BETWEEN ? AND ? AND coalesce(g.ri_unc, '') NOT IN ('LT', 'LE')
+           ORDER BY per100 IS NULL, per100 DESC, abs(g.energy - ?) LIMIT ?""",
+        (energy - tolerance, energy + tolerance, energy, limit),
+    )
+    return [{
+        "energy": fmt.ensdf(r["energy_text"], r["energy_unc"]),
+        "intensity": fmt.number(float(f"{r['per100']:.4g}")) if r["per100"] is not None else "",
+        "parent": {"slug": slug(r["symbol"], r["a"]), "name": r["name"]},
+        "mode": fmt.mode(r["decay_mode"]), "half_life": fmt.ensdf_half_life(r["half_life"], r["half_life_unc"]),
+        "dsid": r["dsid"],
+    } for r in rows]
+
+
+def search(con: sqlite3.Connection, q: str) -> dict:
+    """Nuclides for a name or an element symbol; gamma rays for a number (keV)."""
+    q = q.strip()
+    out = {"nuclides": [], "gammas": [], "energy": None}
+    if row := find(con, q):
+        out["nuclides"] = [row]
+    elif re.fullmatch(r"[A-Za-z]{1,2}", q):
+        out["nuclides"] = con.execute("SELECT * FROM nuclide WHERE upper(symbol) = ? ORDER BY a", (q.upper(),)).fetchall()
+    out["nuclides"] = [{"slug": slug(r["symbol"], r["a"]), "name": r["name"], "z": r["z"], "n": r["n"]} for r in out["nuclides"]]
+    if m := re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:keV)?", q, re.I):
+        out["energy"] = float(m.group(1))
+        out["gammas"] = gammas(con, out["energy"])
+    return out

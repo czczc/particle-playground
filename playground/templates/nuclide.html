@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}{{ x.symbol }}-{{ x.a }} · {% endblock %}
+{% block description %}{{ x.symbol }}-{{ x.a }}: half-life, decay modes, masses and Q values from NuDat 3, with its decay gamma rays and adopted levels from ENSDF.{% endblock %}
+{% macro nuc(n) %}<a href="{{ root }}/nuclide/{{ n.slug }}">{{ n.name|nuclide }}</a>{% endmacro %}
+{% block main %}
+<header class="entity">
+  <h1>{{ x.name|nuclide }}</h1>
+  <p class="facts">Z = {{ x.z }}, N = {{ x.n }}{% if x.discovery.year %}; first observed in {{ x.discovery.year }}{% if x.discovery.lab %} ({{ x.discovery.lab }}{% if x.discovery.country %}, {{ x.discovery.country }}{% endif %}){% endif %}{% endif %}</p>
+  <ul class="links">
+    {% for label, url in x.links.items() if url %}<li><a href="{{ url }}">{{ label }}</a></li>{% endfor %}
+  </ul>
+</header>
+
+{% if x.states %}
+<section aria-labelledby="states">
+  <h2 id="states">Ground state{% if x.states|length > 1 %} and isomers{% endif %}</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-states">
+  <table>
+    <caption id="c-states">From NuDat 3</caption>
+    <thead><tr><th>Energy, keV</th><th>J<sup>π</sup></th><th>Half-life</th><th>Decays</th><th>Abundance</th><th>Mass excess, keV</th></tr></thead>
+    <tbody>
+    {% for s in x.states %}
+    <tr>
+      <th class="num">{{ "%g"|format(s.energy) }}{% if s.energy_offset %} + {{ s.energy_offset }}{% endif %}</th>
+      <td>{{ s.spin_parity or "" }}</td>
+      <td class="num">{{ s.half_life }}</td>
+      <td>{% for m in s.decay_modes %}{{ m.label }}{% if m.share %} {{ m.share }}{% endif %}{% if not m.observed %} (predicted){% endif %}{% if m.product and m.mode != "IT" %} to {{ nuc(m.product) }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+      <td class="num">{{ s.abundance }}</td>
+      <td class="num">{{ s.mass_excess }}{% if s.mass_excess_systematics %} (from systematics){% endif %}</td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if x.parents %}
+  <p>Made in the decay of {% for p in x.parents %}{{ nuc(p) }} ({{ p.mode }}){% if not loop.last %}, {% endif %}{% endfor %}.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if x["values"] %}
+<section aria-labelledby="numbers">
+  <h2 id="numbers">Energies and cross sections</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-numbers">
+  <table>
+    <caption id="c-numbers">From NuDat 3; the uncertainty in the last digits is in parentheses</caption>
+    <thead><tr><th>Quantity</th><th>Value</th><th>Unit</th></tr></thead>
+    <tbody>
+    {% for v in x["values"] %}
+    <tr><th>{{ v.label }}</th><td class="num">{{ v.value }}{% if v.systematics %} (from systematics){% endif %}</td><td>{{ v.unit }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+
+{% if x.decays %}
+<section aria-labelledby="decays">
+  <h2 id="decays">Decay radiation</h2>
+  {% for d in x.decays %}
+  <article class="decay">
+    <h3>{{ d.mode }}{% if d.product %} to {{ nuc(d.product) }}{% endif %}</h3>
+    <p class="facts">From the {{ d.parent_energy or "?" }} keV state{% if d.parent_spin_parity %}, {{ d.parent_spin_parity }}{% endif %}{% if d.half_life %}; half-life {{ d.half_life }}{% endif %}{% if d.q %}; Q = {{ d.q }} keV{% endif %}{% if d.branching %}; share of this mode {{ d.branching }}{% endif %}.
+      ENSDF dataset “{{ d.dsid }}”{% if d.authors %}, evaluated by {{ d.authors }}{% endif %}{% if d.citation %}, {{ d.citation }}{% endif %}.</p>
+    {% if d.gammas %}
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-decay-{{ loop.index }}">
+    <table>
+      <caption id="c-decay-{{ loop.index }}">{% if d.n_gammas > d.gammas|length %}The {{ d.gammas|length }} strongest of {{ d.n_gammas }} gamma rays{% else %}Gamma rays{% endif %}</caption>
+      <thead><tr><th>Energy, keV</th><th>{% if d.normalized %}Per 100 decays by this mode{% else %}Relative to the strongest (100){% endif %}</th></tr></thead>
+      <tbody>
+      {% for g in d.gammas %}<tr><td class="num">{{ g.energy }}</td><td class="num">{{ g.intensity }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p>No gamma rays with an intensity are listed.</p>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if x.adopted and x.adopted.levels %}
+<section aria-labelledby="levels">
+  <h2 id="levels">Adopted levels</h2>
+  <p class="facts">ENSDF lists {{ x.adopted.n_levels }} level{{ "" if x.adopted.n_levels == 1 else "s" }} and {{ x.adopted.n_gammas }} gamma ray{{ "" if x.adopted.n_gammas == 1 else "s" }}{% if x.adopted.authors %}; evaluated by {{ x.adopted.authors }}{% endif %}{% if x.adopted.citation %}, {{ x.adopted.citation }}{% endif %}{% if x.adopted.cutoff %}, literature to {{ x.adopted.cutoff }}{% endif %}.</p>
+  <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-levels">
+  <table>
+    <caption id="c-levels">{% if x.adopted.n_levels > x.adopted.levels|length %}The lowest {{ x.adopted.levels|length }} levels{% else %}All levels{% endif %}</caption>
+    <thead><tr><th>Energy, keV</th><th>J<sup>π</sup></th><th>Half-life</th><th>Gamma rays from it, keV</th>{% if x.adopted.xref %}<th>Seen in</th>{% endif %}</tr></thead>
+    <tbody>
+    {% for l in x.adopted.levels %}
+    <tr><th class="num">{{ l.energy }}</th><td>{{ l.spin_parity }}</td><td class="num">{{ l.half_life }}</td><td class="num wrap">{{ l.gammas }}</td>{% if x.adopted.xref %}<td>{{ l.seen_in }}</td>{% endif %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if x.adopted.xref %}
+  <details>
+    <summary>What the letters under “Seen in” stand for</summary>
+    <dl class="key">
+      {% for r in x.adopted.xref %}<dt>{{ r.symbol }}</dt><dd>{{ r.dsid }}</dd>{% endfor %}
+    </dl>
+  </details>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

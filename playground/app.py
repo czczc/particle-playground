@@ -1,8 +1,146 @@
-from fastapi import FastAPI
+import re
+import sqlite3
+from functools import lru_cache
+from pathlib import Path
 
-app = FastAPI(title="Particle Playground")
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from fastapi.templating import Jinja2Templates
+from markupsafe import Markup, escape
 
+from . import nuclear, particles
+from .apps import APPS, EXHIBITION
+from .data import NUCLEAR, PDG, connect
+
+HERE = Path(__file__).parent
+app = FastAPI(title="Particle Playground", description="Nuclear data from NNDC (NuDat 3, ENSDF) and particle data from the PDG.")
+app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+templates = Jinja2Templates(directory=HERE / "templates")
+
+
+def nuclide_html(name: str) -> Markup:
+    """137Cs with the mass number raised."""
+    m = re.fullmatch(r"(\d+)(.+)", name)
+    return Markup(f"<sup>{m.group(1)}</sup>{escape(m.group(2))}") if m else escape(name)
+
+
+templates.env.filters["nuclide"] = nuclide_html
+
+
+def nuclear_db():
+    con = connect(NUCLEAR)
+    try:
+        yield con
+    finally:
+        con.close()
+
+
+def pdg_db():
+    con = connect(PDG)
+    try:
+        yield con
+    finally:
+        con.close()
+
+
+@lru_cache
+def about() -> dict:
+    """What the footer and the home page say about the data: dates, citation, counts."""
+    n, p = connect(NUCLEAR), connect(PDG)
+    count = lambda con, sql: con.execute(sql).fetchone()[0]
+    version = dict(n.execute("SELECT name, version FROM source"))
+    info = dict(p.execute("SELECT name, value FROM pdginfo"))
+    out = {
+        "nudat": version["nudat"][5:16], "ensdf": version["ensdf"][5:16],
+        "pdg_citation": re.sub(r"<[^>]+>", "", info["citation"]), "pdg_license": info["license"],
+        "nuclides": count(n, "SELECT count(*) FROM nuclide"),
+        "levels": count(n, "SELECT count(*) FROM ensdf_level l JOIN ensdf_dataset d ON d.id = l.dataset_id WHERE d.kind = 'adopted'"),
+        "gammas": count(n, "SELECT count(*) FROM ensdf_gamma"),
+        "particles": count(p, "SELECT count(*) FROM pdgid WHERE data_type = 'PART'"),
+        "measurements": count(p, "SELECT count(*) FROM pdgmeasurement"),
+    }
+    n.close(), p.close()
+    return out
+
+
+def page(request: Request, name: str, status: int = 200, **context) -> HTMLResponse:
+    root = request.scope.get("root_path", "")
+    return templates.TemplateResponse(request, name, {"root": root, "about": about(), "q": "", **context}, status_code=status)
+
+
+def the_nuclide(name: str, con: sqlite3.Connection) -> sqlite3.Row:
+    if row := nuclear.find(con, name):
+        return row
+    raise HTTPException(404, f"No nuclide {name!r}")
+
+
+def the_particle(name: str, con: sqlite3.Connection) -> str:
+    if pdgid := particles.find(con, name):
+        return pdgid
+    raise HTTPException(404, f"No particle {name!r}")
+
+
+# ---- JSON ----
 
 @app.get("/health")
 def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/api/nuclide/{name}")
+def api_nuclide(name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> dict:
+    """A nuclide by name: Cs-137, 137Cs, cs137."""
+    return nuclear.nuclide(con, the_nuclide(name, con))
+
+
+@app.get("/api/gammas")
+def api_gammas(energy: float, tolerance: float = 1.0, con: sqlite3.Connection = Depends(nuclear_db)) -> list[dict]:
+    """Gamma rays from radioactive decay within the tolerance of an energy, both in keV, strongest first."""
+    return nuclear.gammas(con, energy, tolerance)
+
+
+@app.get("/api/particle/{name:path}")
+def api_particle(name: str, con: sqlite3.Connection = Depends(pdg_db)) -> dict:
+    """A particle by PDG identifier (S010), name (K+) or Monte Carlo number (321)."""
+    return particles.particle(con, the_particle(name, con))
+
+
+@app.get("/api/search")
+def api_search(q: str, n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)) -> dict:
+    """Nuclides by name or element, gamma rays by energy, particles by name."""
+    return nuclear.search(n, q) | {"particles": particles.search(p, q)}
+
+
+# ---- pages ----
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def home(request: Request):
+    return page(request, "home.html", apps=APPS, exhibition=EXHIBITION)
+
+
+@app.get("/search", response_class=HTMLResponse, include_in_schema=False)
+def search(request: Request, q: str = "", n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)):
+    found = nuclear.search(n, q) | {"particles": particles.search(p, q)}
+    return page(request, "search.html", q=q, found=found)
+
+
+@app.get("/nuclide/{name}", response_class=HTMLResponse, include_in_schema=False)
+def nuclide(request: Request, name: str, con: sqlite3.Connection = Depends(nuclear_db)):
+    row = nuclear.find(con, name)
+    if row is None:
+        return page(request, "missing.html", 404, what=f"a nuclide called “{name}”", q=name)
+    canonical = nuclear.slug(row["symbol"], row["a"])
+    if name != canonical:
+        return RedirectResponse(f"{request.scope.get('root_path', '')}/nuclide/{canonical}")
+    return page(request, "nuclide.html", x=nuclear.nuclide(con, row))
+
+
+@app.get("/particle/{name:path}", response_class=HTMLResponse, include_in_schema=False)
+def particle(request: Request, name: str, con: sqlite3.Connection = Depends(pdg_db)):
+    pdgid = particles.find(con, name)
+    if pdgid is None:
+        return page(request, "missing.html", 404, what=f"a particle called “{name}”", q=name)
+    if name != pdgid:
+        return RedirectResponse(f"{request.scope.get('root_path', '')}/particle/{pdgid}")
+    return page(request, "particle.html", x=particles.particle(con, pdgid))

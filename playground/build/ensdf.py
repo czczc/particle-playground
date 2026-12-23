@@ -3,9 +3,10 @@
 One distribution archive of the Evaluated Nuclear Structure Data File (NNDC, Brookhaven,
 https://www.nndc.bnl.gov/ensdfarchivals/), one text file per mass number, 80-column records.
 
-Loaded: the adopted levels and gammas of every nuclide, every decay dataset, and every (n,gamma) dataset.
-Left out: the other reaction datasets, comments, references, history, cross-reference and Q-value records,
-and the records of delayed and prompt particles.
+Loaded: the adopted levels and gammas of every nuclide, every decay dataset, and every (n,gamma) dataset,
+with their history and cross-reference records, and the reference lists.
+Left out: the other reaction datasets, comments, Q-value records, and the records of delayed and prompt
+particles.
 
 Every field is kept as the evaluator wrote it (`*_text`, and its uncertainty in `*_unc`: "3" is 3 in the
 last digit, or LT, GT, LE, GE, AP, CA, SY, or +5-3). The plain columns are the same numbers as REAL, for
@@ -38,10 +39,23 @@ CREATE TABLE ensdf_dataset (
     date TEXT,
     parent TEXT,                         -- decay: the parent named in dsid, 137CS (NULL if several are named)
     parent_nuclide_id INTEGER,
-    decay_mode TEXT                      -- decay: B-, EC, A, IT, SF, B-N, ...
+    decay_mode TEXT,                     -- decay: B-, EC, A, IT, SF, B-N, ...
+    history TEXT                         -- H records, newest first, one per line: TYP=FUL$AUT=...$CIT=...$CUT=...
 );
 CREATE INDEX ensdf_dataset_nuclide ON ensdf_dataset (nuclide_id, kind);
 CREATE INDEX ensdf_dataset_parent ON ensdf_dataset (parent_nuclide_id);
+
+CREATE TABLE ensdf_xref (                -- X records of an adopted dataset: the nuclide's other datasets, lettered.
+    dataset_id INTEGER NOT NULL REFERENCES ensdf_dataset,       -- A level's XREF=ABC names those it was seen in.
+    symbol TEXT NOT NULL,
+    dsid TEXT NOT NULL,
+    PRIMARY KEY (dataset_id, symbol)
+) WITHOUT ROWID;
+
+CREATE TABLE ensdf_reference (           -- the reference lists: what a key such as 1983BE18 stands for
+    keynumber TEXT PRIMARY KEY,
+    citation TEXT NOT NULL               -- JOUR NUPAB 123 456, in NNDC's journal codes
+) WITHOUT ROWID;
 
 CREATE TABLE ensdf_parent (              -- P records of a decay dataset
     dataset_id INTEGER NOT NULL REFERENCES ensdf_dataset,
@@ -228,6 +242,11 @@ def load(con: sqlite3.Connection, raw: Path) -> None:
         head = lines[0]
         dsid = head[9:39].strip()
         kind = kind_of(dsid)
+        if dsid.startswith("REFERENCES"):
+            con.executemany(
+                "INSERT OR IGNORE INTO ensdf_reference VALUES (?,?)",
+                [(line[9:17].strip(), line[17:].strip()) for line in lines[1:] if line[6:9] == " R "],
+            )
         if not kind:
             continue
         ds += 1
@@ -236,10 +255,11 @@ def load(con: sqlite3.Connection, raw: Path) -> None:
             parent, mode = m.group(1) + m.group(2), m.group(3)
             parent_id = nuclide_id(parent.rjust(5) if m.group(2).isdigit() else f"{int(m.group(1)):3d}{m.group(2):<2}", z_of)
         con.execute(
-            "INSERT INTO ensdf_dataset VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO ensdf_dataset VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (ds, head[0:5].strip(), nuclide_id(head[0:5], z_of), dsid, kind,
-             text(head[39:65]), text(head[65:74]), text(head[74:80]), parent, parent_id, mode),
+             text(head[39:65]), text(head[65:74]), text(head[74:80]), parent, parent_id, mode, None),
         )
+        history = []
         level = None                      # id of the level the next G, B, E, A belongs to
         last = None                       # the L or G row a continuation record adds to
         n_level = n_gamma = n_parent = n_norm = 0
@@ -248,12 +268,18 @@ def load(con: sqlite3.Connection, raw: Path) -> None:
                 continue
             typ = line[7:9]
             if line[5] not in " 1":       # a continuation record
-                if last is not None and typ == last[0]:
+                if typ == "H " and history:
+                    history[-1] += line[9:].strip()
+                elif last is not None and typ == last[0]:
                     more = line[9:].strip()
                     last[1][-1] = more if last[1][-1] is None else f"{last[1][-1]}${more}"
                 continue
             last = None
-            if typ == "L ":
+            if typ == "H ":
+                history.append(line[9:].strip())
+            elif typ[0] == "X" and kind == "adopted":
+                con.execute("INSERT OR IGNORE INTO ensdf_xref VALUES (?,?,?)", (ds, typ[1], line[9:39].strip()))
+            elif typ == "L ":
                 lv += 1
                 energy, offset = level_energy(line[9:19])
                 row = [lv, ds, n_level, energy, offset, text(line[9:19]), text(line[19:21]), text(line[21:39]),
@@ -294,9 +320,12 @@ def load(con: sqlite3.Connection, raw: Path) -> None:
                     (ds, n_norm, *measured(line, (9, 19, 21), (21, 29, 31), (31, 39, 41), (41, 49, 55), (55, 62, 64))),
                 )
                 n_norm += 1
+        if history:
+            con.execute("UPDATE ensdf_dataset SET history = ? WHERE id = ?", ("\n".join(history), ds))
     for row in gammas:                    # row[13:16] is cc, cc_text, cc_unc
         if row[14] is None and row[-1] and (m := CC.search(row[-1])):
             row[13:16] = number(m.group(1)), m.group(1), m.group(2)
     for table, rows in (("ensdf_level", levels), ("ensdf_gamma", gammas), ("ensdf_feeding", feedings)):
         con.executemany(f"INSERT INTO {table} VALUES ({','.join('?' * len(rows[0]))})", rows)
-    print(f"ensdf: {ds} datasets, {lv} levels, {gm} gammas, {fd} feedings")
+    refs = con.execute("SELECT count(*) FROM ensdf_reference").fetchone()[0]
+    print(f"ensdf: {ds} datasets, {lv} levels, {gm} gammas, {fd} feedings, {refs} references")

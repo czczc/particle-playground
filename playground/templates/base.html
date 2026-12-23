@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{% block title %}{% endblock %}Particle Playground</title>
+<meta name="description" content="{% block description %}Apps and reference pages for nuclides and particles, from NNDC and Particle Data Group data.{% endblock %}">
+<link rel="icon" href="{{ root }}/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="{{ root }}/static/site.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to the content</a>
+<header class="site-header">
+  <a class="site-name" href="{{ root }}/">Particle Playground</a>
+  <form class="search" role="search" action="{{ root }}/search">
+    <label class="visually-hidden" for="q">Search for a nuclide, a particle or a gamma energy</label>
+    <input id="q" name="q" type="search" value="{{ q }}" placeholder="Cs-137, K+, 1460.8 keV" autocomplete="off" autocapitalize="off" spellcheck="false" required>
+    <button type="submit">Search</button>
+  </form>
+</header>
+<main id="main">
+{% block main %}{% endblock %}
+</main>
+<footer class="site-footer">
+  <p>Nuclear data: National Nuclear Data Center, Brookhaven: NuDat 3 (chart file of {{ about.nudat }}) and ENSDF (distribution of {{ about.ensdf }}).</p>
+  <p>Particle data: {{ about.pdg_citation }}, {{ about.pdg_license }}.</p>
+  <p>Not a product of the NNDC or the PDG. <a href="{{ root }}/docs">The data as JSON</a>. <a href="https://github.com/czczc/particle-playground">Source</a>.</p>
+</footer>
+</body>
+</html>

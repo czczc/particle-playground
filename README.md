@@ -6,8 +6,22 @@ The data comes from two evaluated collections: the National Nuclear Data
 Center (nuclides, levels, gamma rays, decays, cross sections) and the Particle
 Data Group (particles, their properties and the measurements behind them).
 
-So far: a FastAPI app with a health check, and the first part of the data layer.
-The API and the apps come next.
+So far: the data layer for nuclides and particles, a page for every nuclide and every particle, one
+search across both, and the same data as JSON. The apps still live in the exhibition and are linked
+from the home page; they move here next.
+
+## Pages and API
+
+| Address | What |
+|---|---|
+| `/` | home: search, and the list of apps |
+| `/nuclide/Cs-137` | a nuclide: ground state and isomers, energies and cross sections, decay radiation, adopted levels. `137Cs` and `cs137` lead to the same page. |
+| `/particle/S010` | a particle entry of the Review of Particle Physics, by PDG identifier: Summary Table values and decay modes. `K+` and `321` lead to the same page. |
+| `/search?q=` | a nuclide, an element, a particle name, or a gamma energy in keV |
+| `/api/nuclide/{name}`, `/api/particle/{name}`, `/api/gammas?energy=&tolerance=`, `/api/search?q=` | the same as JSON; `/docs` describes them |
+
+The pages are rendered on the server (`playground/templates/`, one stylesheet, no script). Links are
+written with the prefix the site is served under, so it works at `/` and behind a proxy at a sub-path.
 
 ## Data
 
@@ -19,7 +33,7 @@ Two SQLite files in `data/` (not in git), opened read-only by the app:
 
 ```bash
 uv run python -m playground.build fetch    # downloads into data/raw/ (55 MB)
-uv run python -m playground.build          # writes data/nuclear.sqlite (89 MB, about 8 s)
+uv run python -m playground.build          # writes data/nuclear.sqlite (92 MB, about 8 s)
 ```
 
 `nuclear.sqlite` so far has two sources. `source` records the address, date and checksum of each.
@@ -37,7 +51,7 @@ The numbers are NuDat's, unchanged.
 **ENSDF**, the distribution of 7 December 2026 (https://www.nndc.bnl.gov/ensdfarchivals/): the adopted
 levels and gammas of every nuclide, every decay dataset and every (n,γ) dataset, 8,556 of the archive's
 20,138 datasets. Each field is kept as the evaluator wrote it, with a numeric copy for searching.
-Not loaded: the other reaction datasets, comments, references, and particle records.
+Not loaded: the other reaction datasets, comments, and particle and Q-value records.
 
 | Table | Rows | What |
 |---|---|---|
@@ -47,6 +61,10 @@ Not loaded: the other reaction datasets, comments, references, and particle reco
 | `ensdf_feeding` | 29,730 | β⁻, capture and β⁺, and α branches to each level, with log ft |
 | `ensdf_parent` | 4,572 | the decaying state: energy, spin and parity, half-life, Q |
 | `ensdf_normalization` | 4,616 | the factors that turn relative intensities into per 100 decays |
+| `ensdf_xref` | 15,856 | for each nuclide, its other datasets by letter; a level's `XREF=` names those it was seen in |
+| `ensdf_reference` | 32,698 | what a reference key such as `1983BE18` stands for |
+
+`ensdf_dataset.history` holds each dataset's history records (evaluators, publication, literature cutoff).
 
 NuDat and ENSDF are occasionally an evaluation apart (¹³⁷Cs: 30.007 y in NuDat, 30.08 y in this ENSDF
 decay dataset), and 42 nuclides ENSDF has are not on NuDat's chart.
@@ -74,7 +92,8 @@ count its ENSDF records against the archive. Without it those tests are skipped.
 ## Layout
 
 ```
-playground/   the FastAPI app; playground/build/ builds the database
+playground/   the FastAPI app: app.py (routes), nuclear.py and particles.py (queries), fmt.py (numbers
+              as text), templates/ and static/ (pages); build/ builds the database
 tests/        pytest
 data/         databases, built or downloaded (not in git)
 deploy/       server units and runbook (not in git)
