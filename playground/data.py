@@ -1,0 +1,15 @@
+"""Where the databases live, and how the app opens them."""
+import os
+import sqlite3
+from pathlib import Path
+
+DATA = Path(os.environ.get("PLAYGROUND_DATA", Path(__file__).resolve().parent.parent / "data"))
+NUCLEAR = DATA / "nuclear.sqlite"
+PDG = DATA / "pdgall-2026.0.sqlite"
+
+
+def connect(path: Path) -> sqlite3.Connection:
+    """Open a database read-only."""
+    con = sqlite3.connect(f"file:{path}?mode=ro", uri=True)
+    con.row_factory = sqlite3.Row
+    return con
