@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ x.symbol }}-{{ x.a }} · {% endblock %}
-{% block description %}{{ x.symbol }}-{{ x.a }}: half-life, decay modes, masses and Q values from NuDat 3, with its decay gamma rays and adopted levels from ENSDF.{% endblock %}
+{% block description %}{{ x.symbol }}-{{ x.a }}: half-life, decay modes, masses and Q values from NuDat 3, with its decay gamma rays and adopted levels from ENSDF, and its decay data and fission yields from ENDF/B-VIII.1.{% endblock %}
 {% macro nuc(n) %}<a href="{{ root }}/nuclide/{{ n.slug }}">{{ n.name|nuclide }}</a>{% endmacro %}
 {% block main %}
 <header class="entity">
@@ -78,6 +78,82 @@
     {% endif %}
   </article>
   {% endfor %}
+</section>
+{% endif %}
+
+{% if x.endf.decays %}
+<section aria-labelledby="endf-decay">
+  <h2 id="endf-decay">Decay data in {{ x.endf.library }}</h2>
+  <p class="facts">The library's decay file for each state. The numbers are the file's own, digit for digit; energies are in keV here (the files give eV), and an uncertainty is left out where the file has none.</p>
+  {% for d in x.endf.decays %}
+  {% set k = loop.index %}
+  <article class="decay">
+    <h3>{{ d.state|capitalize }}{% if d.level_energy != "0" %}, {{ d.level_energy }} keV{% endif %}</h3>
+    <p class="facts">{% if d.spin_parity %}J<sup>π</sup> = {{ d.spin_parity }}; {% endif %}{% if d.stable %}stable{% else %}half-life {{ d.half_life }}{% endif %}.
+      {% if not d.stable %}Mean energy per decay, keV: electrons and positrons {{ d.mean_energy.electrons }}; photons {{ d.mean_energy.photons }}; heavy particles {{ d.mean_energy.heavy_particles }}.{% endif %}
+      File {{ d.file }}.</p>
+    {% if d.modes %}
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-endf-modes-{{ k }}">
+    <table>
+      <caption id="c-endf-modes-{{ k }}">Decay modes</caption>
+      <thead><tr><th>Decay</th><th>Share</th><th>Q, keV</th><th>To</th></tr></thead>
+      <tbody>
+      {% for m in d.modes %}
+      <tr><th>{{ m.label }}</th><td class="num">{{ m.branching }}</td><td class="num">{{ m.q }}</td><td>{% if m.product %}{{ nuc(m.product) }}{% if m.product_state != "ground state" %}, its {{ m.product_state }}{% endif %}{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+    {% if d.radiations %}
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-endf-rad-{{ k }}">
+    <table>
+      <caption id="c-endf-rad-{{ k }}">What the file lists for each kind of radiation</caption>
+      <thead><tr><th>Radiation</th><th>Lines</th><th>Continuous spectrum</th><th>Mean energy per decay, keV</th></tr></thead>
+      <tbody>
+      {% for r in d.radiations %}
+      <tr><th>{{ r.label }}</th><td class="num">{{ r.lines }}</td><td>{{ "yes" if r.continuous else "" }}</td><td class="num">{{ r.mean_energy }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+    {% if d.beta_branches %}
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-endf-beta-{{ k }}">
+    <table>
+      <caption id="c-endf-beta-{{ k }}">{% if d.n_beta_branches > d.beta_branches|length %}The {{ d.beta_branches|length }} strongest of {{ d.n_beta_branches }} β⁻ branches{% else %}β⁻ branches{% endif %}</caption>
+      <thead><tr><th>Endpoint, keV</th><th>Per 100 decays</th><th>Kind</th></tr></thead>
+      <tbody>
+      {% for b in d.beta_branches %}<tr><td class="num">{{ b.endpoint }}</td><td class="num">{{ b.per_100 }}</td><td>{{ b.kind }}</td></tr>{% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% endif %}
+    <details>
+      <summary>What the file says about itself</summary>
+      <pre>{{ d.description }}</pre>
+    </details>
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if x.endf.yields %}
+{% set isomers = x.endf.yields|rejectattr("state", "equalto", "ground state")|list %}
+<section aria-labelledby="yields">
+  <h2 id="yields">Made in fission</h2>
+  <p class="facts">How many {{ x.name|nuclide }} nuclei one fission makes, from the neutron-induced fission yields of {{ x.endf.library }}. Independent: made directly, before any decay. Cumulative: directly or through the decays of others. 0.0253 eV is a thermal neutron.</p>
+  <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-yields">
+  <table>
+    <caption id="c-yields">Per fission, for each nuclide the library covers and each neutron energy it gives</caption>
+    <thead><tr><th>Fission of</th><th>Neutron energy</th>{% if isomers %}<th>State made</th>{% endif %}<th>Independent</th><th>Cumulative</th></tr></thead>
+    <tbody>
+    {% for y in x.endf.yields %}
+    <tr><th>{{ nuc(y.fissioning) }}{% if y.fissioning_state != "ground state" %}, {{ y.fissioning_state }}{% endif %}</th><td class="num">{{ y.neutron_energy }}</td>{% if isomers %}<td>{{ y.state }}</td>{% endif %}<td class="num">{{ y.independent }}</td><td class="num">{{ y.cumulative }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
 </section>
 {% endif %}
 

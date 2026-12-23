@@ -47,6 +47,16 @@ VALUES = [
 ]
 
 
+# ENDF: what each digit of a decay type does to (Z, A); the kinds of radiation; the kinds of beta branch
+ENDF_STEP = {"1": (1, 0), "2": (-1, 0), "3": (0, 0), "4": (-2, -4), "5": (0, -1), "7": (-1, -1)}
+ENDF_RADIATION = {
+    0: "γ", 1: "β⁻", 2: "ε and β⁺", 4: "α", 5: "neutrons", 6: "fission fragments", 7: "protons",
+    8: "conversion and Auger electrons", 9: "X-rays",
+}
+ENDF_BRANCH = {1: "allowed or non-unique forbidden", 2: "first forbidden unique", 3: "second forbidden unique"}
+STATE = ["ground state", "first isomer", "second isomer", "third isomer"]
+
+
 def slug(symbol: str, a: int) -> str:
     return f"{symbol}-{a}"
 
@@ -177,6 +187,8 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
             } for lv in con.execute("SELECT * FROM ensdf_level WHERE dataset_id = ? ORDER BY idx LIMIT ?", (d["id"], n_levels))],
         }
 
+    out["endf"] = endf(con, nid, z, a)
+
     plain = f"{a}{sym.upper()}"
     out["links"] = {
         "Chart of Nuclides": f"{apps.address('chart-of-nuclides', root)}#p={a}{sym}",
@@ -187,6 +199,61 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
         "NuDat: decay radiation": f"{NUDAT}/decaysearchdirect.jsp?nuc={plain}&unc=NDS" if "canGetDI" in links else None,
     }
     return out
+
+
+def endf(con: sqlite3.Connection, nid: int, z: int, a: int, n_branches: int = 12) -> dict:
+    """ENDF/B-VIII.1 for one nuclide: its decay files (ground state and isomers), and how much of it fission makes.
+    Energies are given in keV here; the files have eV."""
+    kev = lambda v, u=None: fmt.plus_minus(v / 1e3, u and u / 1e3)
+    named = {r["id"]: {"slug": slug(r["symbol"], r["a"]), "name": r["name"]} for r in con.execute(
+        "SELECT id, symbol, a, name FROM nuclide WHERE id IN (SELECT nuclide_id FROM endf_material WHERE sublibrary = 'nfy') OR a BETWEEN ? AND ?",
+        (a - 5, a))}
+    decays = []
+    for m in con.execute("""SELECT m.*, d.* FROM endf_material m JOIN endf_decay d ON d.material_id = m.id
+                            WHERE m.nuclide_id = ? AND m.sublibrary = 'decay' ORDER BY m.state""", (nid,)):
+        modes = []
+        for r in con.execute("SELECT * FROM endf_decay_mode WHERE material_id = ? ORDER BY idx", (m["id"],)):
+            steps = [ENDF_STEP.get(d) for d in format(r["rtyp"], ".6g").replace(".", "")]
+            to = None if None in steps else named.get(1000 * (z + sum(s[0] for s in steps)) + a + sum(s[1] for s in steps))
+            modes.append({
+                "label": fmt.endf_mode(r["rtyp"]), "rtyp": r["rtyp"],
+                "branching": fmt.plus_minus(100 * r["branching"], 100 * r["branching_unc"], "%"),
+                "q": kev(r["q"], r["q_unc"]), "product": to, "product_state": STATE[r["daughter_state"]] if to else None,
+            })
+        spectra = con.execute("SELECT * FROM endf_spectrum WHERE material_id = ? ORDER BY styp", (m["id"],)).fetchall()
+        radiations = [{
+            "label": ENDF_RADIATION[s["styp"]],
+            "lines": con.execute("SELECT count(*) FROM endf_line WHERE spectrum_id = ?", (s["id"],)).fetchone()[0],
+            "continuous": s["continuum"] is not None, "mean_energy": kev(s["mean_energy"], s["mean_energy_unc"]),
+        } for s in spectra]
+        branches = []
+        for s in spectra:
+            if s["styp"] == 1:
+                branches = [{
+                    "endpoint": kev(r["energy"], r["energy_unc"]),
+                    "per_100": fmt.plus_minus(100 * s["fd"] * r["intensity"], 100 * s["fd"] * r["intensity_unc"]),
+                    "kind": ENDF_BRANCH.get(r["type"], ""),
+                } for r in con.execute("SELECT * FROM endf_line WHERE spectrum_id = ? ORDER BY intensity DESC, idx LIMIT ?", (s["id"], n_branches))]
+        decays.append({
+            "file": m["file"], "state": STATE[m["state"]], "level_energy": fmt.plain(m["level_energy"] / 1e3),
+            "stable": bool(m["stable"]), "half_life_s": m["half_life_s"],
+            "half_life": "stable" if m["stable"] else fmt.plus_minus(m["half_life_s"], m["half_life_unc"], "s"),
+            "spin_parity": fmt.spin_parity(m["spin"], m["parity"]),
+            "mean_energy": {"electrons": kev(m["e_light"], m["e_light_unc"]), "photons": kev(m["e_em"], m["e_em_unc"]),
+                            "heavy_particles": kev(m["e_heavy"], m["e_heavy_unc"])},
+            "modes": modes, "radiations": radiations, "beta_branches": branches,
+            "n_beta_branches": next((r["lines"] for r in radiations if r["label"] == "β⁻"), 0),
+            "description": m["description"],
+        })
+    yields = [{
+        "fissioning": named[r["nuclide_id"]], "fissioning_state": STATE[r["state"]],
+        "neutron_energy": fmt.plain(r["energy"]) + " eV" if r["energy"] < 1e3 else fmt.plain(r["energy"] / 1e6) + " MeV",
+        "state": STATE[r["product_state"]],
+        "independent": fmt.plus_minus(r["independent"], r["independent_unc"]),
+        "cumulative": fmt.plus_minus(r["cumulative"], r["cumulative_unc"]),
+    } for r in con.execute("""SELECT m.nuclide_id, m.state, y.* FROM endf_yield y JOIN endf_material m ON m.id = y.material_id
+                              WHERE y.product_id = ? ORDER BY m.nuclide_id, m.state, y.energy, y.product_state""", (nid,))]
+    return {"library": "ENDF/B-VIII.1", "decays": decays, "yields": yields}
 
 
 def value(r: sqlite3.Row, label: str, unit: str | None) -> dict:

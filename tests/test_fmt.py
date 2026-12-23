@@ -61,3 +61,19 @@ def test_pdg():
 def test_mode():
     assert [fmt.mode(m) for m in ("B-", "EC+B+", "a", "A", "IT", "B-n", "B-N", "ECp", "B-2N", "2B-", "f", "SF", "14C", "B-A", "EC")] == [
         "β⁻", "ε+β⁺", "α", "α", "IT", "β⁻n", "β⁻n", "εp", "β⁻2n", "2β⁻", "SF", "SF", "14C", "β⁻α", "ε"]
+
+
+def test_endf_values_are_written_out_in_full():
+    assert fmt.plus_minus(4.492, 0.02, "s") == "4.492 ± 0.02 s"
+    assert fmt.plus_minus(0.0618832, 0.000309416) == "0.0618832 ± 0.000309416"
+    assert fmt.plus_minus(0.000599988, 6.59986e-05) == "0.000599988 ± 0.0000659986"        # no exponent in the uncertainty
+    assert fmt.plus_minus(949252600.0, 2840184.0, "s") == "(9.492526 ± 0.02840184) × 10⁸ s"
+    assert fmt.plus_minus(2.7688e-05, 1.77203e-05) == "(2.7688 ± 1.77203) × 10⁻⁵"
+    assert fmt.plus_minus(100.0, 0.0, "%") == "100 %"                                       # 0 is "not given"
+    assert (fmt.plus_minus(0.0, 0.0), fmt.plus_minus(None), fmt.plus_minus(1e-06)) == ("0", "", "1 × 10⁻⁶")
+
+
+def test_endf_decay_types_and_spins():
+    assert [fmt.endf_mode(x) for x in (1.0, 1.1, 1.4, 1.5, 1.55, 1.5555, 2.0, 2.7, 2.77, 3.0, 4.0, 5.5, 6.0, 7.0)] == [
+        "β⁻", "2β⁻", "β⁻α", "β⁻n", "β⁻2n", "β⁻4n", "ε+β⁺", "εp", "ε2p", "IT", "α", "2n", "SF", "p"]
+    assert [fmt.spin_parity(*x) for x in ((3.5, 1), (0.0, -1), (2.0, None), (None, None))] == ["7/2+", "0-", "2", ""]

@@ -32,6 +32,47 @@ def test_nuclide_api():
 
 
 @built
+def test_nuclide_api_has_endf_decay_data_and_fission_yields():
+    rb = client.get("/api/nuclide/Rb-92").json()["endf"]
+    assert rb["library"] == "ENDF/B-VIII.1"
+    d = rb["decays"][0]
+    assert (d["file"], d["state"], d["half_life"], d["spin_parity"]) == ("dec-037_Rb_092.endf", "ground state", "4.492 ± 0.02 s", "0-")
+    assert d["modes"] == [
+        {"label": "β⁻", "rtyp": 1.0, "branching": "99.9893 ± 0.0005 %", "q": "8094.836 ± 6.424",
+         "product": {"slug": "Sr-92", "name": "92Sr"}, "product_state": "ground state"},
+        {"label": "β⁻n", "rtyp": 1.5, "branching": "0.0107 ± 0.0005 %", "q": "808.92 ± 7.77",
+         "product": {"slug": "Sr-91", "name": "91Sr"}, "product_state": "ground state"}]
+    assert (d["n_beta_branches"], d["beta_branches"][0]) == (19, {"endpoint": "8095 ± 6", "per_100": "95 ± 10", "kind": "allowed or non-unique forbidden"})
+    assert {"label": "neutrons", "lines": 0, "continuous": True, "mean_energy": "0.02040733"} in d["radiations"]
+    assert "Mean Neutrino Energy:   4.275E3 +- 4.381E2 keV" in d["description"]
+
+    ba = client.get("/api/nuclide/Ba-137").json()["endf"]
+    assert [(d["state"], d["level_energy"], d["half_life"]) for d in ba["decays"]] == [("ground state", "0", "stable"), ("first isomer", "661.659", "153.12 ± 0.06 s")]
+    assert ba["decays"][1]["modes"][0]["product"] == {"slug": "Ba-137", "name": "137Ba"}       # the isomeric transition stays in the nuclide
+
+    cs = client.get("/api/nuclide/Cs-137").json()["endf"]
+    u235 = [y for y in cs["yields"] if y["fissioning"]["slug"] == "U-235"]
+    assert u235 == [
+        {"fissioning": {"slug": "U-235", "name": "235U"}, "fissioning_state": "ground state", "neutron_energy": "0.0253 eV", "state": "ground state",
+         "independent": "0.000599988 ± 0.0000659986", "cumulative": "0.0618832 ± 0.000309416"},
+        {"fissioning": {"slug": "U-235", "name": "235U"}, "fissioning_state": "ground state", "neutron_energy": "0.5 MeV", "state": "ground state",
+         "independent": "0.00228352 ± 0.000730726", "cumulative": "0.0622142 ± 0.000311071"},
+        {"fissioning": {"slug": "U-235", "name": "235U"}, "fissioning_state": "ground state", "neutron_energy": "14 MeV", "state": "ground state",
+         "independent": "0.00947521 ± 0.00303207", "cumulative": "0.0492666 ± 0.00295599"}]
+    assert len(cs["yields"]) == 52                                                             # 31 fissioning nuclides, at one to four energies
+    assert client.get("/api/nuclide/U-235").json()["endf"]["yields"] == []                      # it fissions; fission does not make it
+    assert client.get("/api/nuclide/Og-294").json()["endf"] == {"library": "ENDF/B-VIII.1", "decays": [], "yields": []}
+
+
+@built
+def test_nuclide_page_shows_the_endf_sections_only_where_there_is_data():
+    page = client.get("/nuclide/Cs-137").text
+    assert "Decay data in ENDF/B-VIII.1" in page and "Made in fission" in page and "0.0618832 ± 0.000309416" in page
+    page = client.get("/nuclide/Og-294").text
+    assert "Decay data in ENDF/B-VIII.1" not in page and "Made in fission" not in page
+
+
+@built
 def test_gamma_search():
     first = client.get("/api/gammas", params={"energy": 1460.8}).json()[0]
     assert (first["energy"], first["intensity"], first["parent"]["slug"], first["mode"]) == ("1460.820(5)", "99.46", "K-40", "ε")

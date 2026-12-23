@@ -51,7 +51,7 @@ Each app's own check is `node tools/check.mjs` in its folder (and `tools/check.p
 | Address | What |
 |---|---|
 | `/` | home: search, and the list of apps |
-| `/nuclide/Cs-137` | a nuclide: ground state and isomers, energies and cross sections, decay radiation, adopted levels. `137Cs` and `cs137` lead to the same page. |
+| `/nuclide/Cs-137` | a nuclide: ground state and isomers, energies and cross sections, decay radiation, ENDF decay data and fission yields, adopted levels. `137Cs` and `cs137` lead to the same page. |
 | `/particle/S010` | a particle entry of the Review of Particle Physics, by PDG identifier: Summary Table values and decay modes. `K+` and `321` lead to the same page. |
 | `/search?q=` | a nuclide, an element, a particle name, or a gamma energy in keV |
 | `/api/nuclide/{name}`, `/api/particle/{name}`, `/api/gammas?energy=&tolerance=`, `/api/search?q=` | the same as JSON; `/docs` describes them |

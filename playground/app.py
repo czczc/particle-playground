@@ -52,7 +52,7 @@ def about() -> dict:
     version = dict(n.execute("SELECT name, version FROM source"))
     info = dict(p.execute("SELECT name, value FROM pdginfo"))
     out = {
-        "nudat": version["nudat"][5:16], "ensdf": version["ensdf"][5:16],
+        "nudat": version["nudat"][5:16], "ensdf": version["ensdf"][5:16], "endf": version["endf-decay"],
         "pdg_citation": re.sub(r"<[^>]+>", "", info["citation"]), "pdg_license": info["license"],
         "nuclides": count(n, "SELECT count(*) FROM nuclide"),
         "levels": count(n, "SELECT count(*) FROM ensdf_level l JOIN ensdf_dataset d ON d.id = l.dataset_id WHERE d.kind = 'adopted'"),

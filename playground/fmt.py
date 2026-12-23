@@ -2,6 +2,8 @@
 import json
 import math
 import re
+from decimal import Decimal
+from itertools import groupby
 
 SUPER = str.maketrans("-0123456789", "⁻⁰¹²³⁴⁵⁶⁷⁸⁹")
 
@@ -25,6 +27,47 @@ def number(v: float) -> str:
     mantissa, exponent = format(v, ".9e").split("e")
     mantissa = mantissa.rstrip("0").rstrip(".")
     return (mantissa + " × " if mantissa != "1" else "") + "10" + str(int(exponent)).translate(SUPER)
+
+
+def plain(v: float) -> str:
+    """A float written out, without noise and without an exponent: 0.00000003."""
+    s = format(v, ".10g")
+    return format(Decimal(s), "f") if "e" in s else s
+
+
+def plus_minus(value: float | None, unc: float | None = None, unit: str = "") -> str:
+    """An ENDF value with its uncertainty, where 0 means none is given: 0.0618832 ± 0.000309416,
+    (9.49252 ± 0.00284) × 10⁸ s."""
+    if value is None:
+        return ""
+    scale, power = 1.0, ""
+    if value and not 1e-4 <= abs(value) < 1e6:
+        exponent = math.floor(math.log10(abs(value)))
+        scale, power = 10.0 ** exponent, " × 10" + str(exponent).translate(SUPER)
+    v = plain(value / scale)
+    if unc:
+        v = f"{v} ± {plain(unc / scale)}"
+    if power:
+        v = (f"({v})" if unc else v) + power
+    return f"{v} {unit}".strip()
+
+
+def endf_mode(rtyp: float) -> str:
+    """ENDF's decay type in symbols, one digit per step: 1 is β⁻, 1.5 β⁻n, 1.55 β⁻2n, 2 ε+β⁺, 2.7 εp, 3 IT."""
+    digits = format(rtyp, ".6g").replace(".", "")
+    if digits == "2":
+        return "ε+β⁺"
+    names = {"1": "β⁻", "2": "ε", "3": "IT", "4": "α", "5": "n", "6": "SF", "7": "p"}
+    counted = ((d, len(list(g))) for d, g in groupby(digits))
+    return "".join((str(n) if n > 1 else "") + names.get(d, "?") for d, n in counted)
+
+
+def spin_parity(spin: float | None, parity: int | None) -> str:
+    """ENDF's spin and parity as J and a sign: (3.5, 1) is 7/2+."""
+    if spin is None:
+        return ""
+    j = str(int(spin)) if spin == int(spin) else f"{int(2 * spin)}/2"
+    return j + {1: "+", -1: "-"}.get(parity, "")
 
 
 def ensdf(text: str | None, unc: str | None = None) -> str:
