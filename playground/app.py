@@ -105,6 +105,25 @@ def api_gammas(energy: float, tolerance: float = 1.0, con: sqlite3.Connection = 
     return nuclear.gammas(con, energy, tolerance)
 
 
+@app.get("/api/betas")
+def api_betas(endpoint: float, tolerance: float = 5.0, con: sqlite3.Connection = Depends(nuclear_db)) -> list[dict]:
+    """Beta-minus branches (ENDF/B-VIII.1) with an endpoint within the tolerance of an energy, both in keV, strongest first."""
+    return nuclear.betas(con, endpoint, tolerance)
+
+
+@app.get("/api/endf/decay/{name}")
+def api_endf_decay(name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> list[dict]:
+    """A nuclide's ENDF/B-VIII.1 decay files with every spectrum and line, in the files' numbers: eV, seconds,
+    line intensities to be multiplied by the spectrum's fd to give them per decay."""
+    return nuclear.endf_decay(con, the_nuclide(name, con)["id"])
+
+
+@app.get("/api/endf/fission/{name}")
+def api_endf_fission(name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> list[dict]:
+    """Every ENDF/B-VIII.1 yield of a nuclide's neutron-induced fission, per neutron energy (eV): per fission."""
+    return nuclear.endf_fission(con, the_nuclide(name, con)["id"])
+
+
 @app.get("/api/particle/{name:path}")
 def api_particle(request: Request, name: str, con: sqlite3.Connection = Depends(pdg_db)) -> dict:
     """A particle by PDG identifier (S010), name (K+) or Monte Carlo number (321)."""
@@ -113,7 +132,7 @@ def api_particle(request: Request, name: str, con: sqlite3.Connection = Depends(
 
 @app.get("/api/search")
 def api_search(q: str, n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)) -> dict:
-    """Nuclides by name or element, gamma rays by energy, particles by name."""
+    """Nuclides by name or element, gamma rays and beta-minus endpoints by energy, particles by name."""
     return nuclear.search(n, q) | {"particles": particles.search(p, q)}
 
 

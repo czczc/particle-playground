@@ -52,6 +52,23 @@ def plus_minus(value: float | None, unc: float | None = None, unit: str = "") ->
     return f"{v} {unit}".strip()
 
 
+# a year of 365.25 days, which is how the ENDF decay files turned ENSDF's years into seconds
+SECONDS = [("y", 31557600.0), ("d", 86400.0), ("h", 3600.0), ("min", 60.0), ("s", 1.0), ("ms", 1e-3), ("µs", 1e-6),
+           ("ns", 1e-9), ("ps", 1e-12), ("fs", 1e-15), ("as", 1e-18)]
+
+
+def in_units(seconds: float | None, unc: float | None = None) -> str:
+    """A time given in seconds, in the unit that suits it, rounded to six figures (its uncertainty to three):
+    949252600 ± 2840184 is 30.08 ± 0.09 y. Empty where seconds suit it, from 1 s up to a minute."""
+    if not seconds:
+        return ""
+    unit, size = next((u for u in SECONDS if seconds >= u[1]), SECONDS[-1])
+    if unit == "s":
+        return ""
+    rounded = lambda x, figures: float(format(x / size, f".{figures}g"))
+    return plus_minus(rounded(seconds, 6), unc and rounded(unc, 3), unit)
+
+
 def endf_mode(rtyp: float) -> str:
     """ENDF's decay type in symbols, one digit per step: 1 is β⁻, 1.5 β⁻n, 1.55 β⁻2n, 2 ε+β⁺, 2.7 εp, 3 IT."""
     digits = format(rtyp, ".6g").replace(".", "")

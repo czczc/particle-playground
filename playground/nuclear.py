@@ -201,9 +201,13 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
     return out
 
 
-def endf(con: sqlite3.Connection, nid: int, z: int, a: int, n_branches: int = 12) -> dict:
-    """ENDF/B-VIII.1 for one nuclide: its decay files (ground state and isomers), and how much of it fission makes.
-    Energies are given in keV here; the files have eV."""
+def neutron_energy(ev: float) -> str:
+    return fmt.plain(ev) + " eV" if ev < 1e3 else fmt.plain(ev / 1e6) + " MeV"
+
+
+def endf(con: sqlite3.Connection, nid: int, z: int, a: int, n_branches: int = 12, n_products: int = 40) -> dict:
+    """ENDF/B-VIII.1 for one nuclide: its decay files (ground state and isomers), how much of it fission makes,
+    and what its own fission makes. Energies are given in keV here; the files have eV."""
     kev = lambda v, u=None: fmt.plus_minus(v / 1e3, u and u / 1e3)
     named = {r["id"]: {"slug": slug(r["symbol"], r["a"]), "name": r["name"]} for r in con.execute(
         "SELECT id, symbol, a, name FROM nuclide WHERE id IN (SELECT nuclide_id FROM endf_material WHERE sublibrary = 'nfy') OR a BETWEEN ? AND ?",
@@ -238,6 +242,7 @@ def endf(con: sqlite3.Connection, nid: int, z: int, a: int, n_branches: int = 12
             "file": m["file"], "state": STATE[m["state"]], "level_energy": fmt.plain(m["level_energy"] / 1e3),
             "stable": bool(m["stable"]), "half_life_s": m["half_life_s"],
             "half_life": "stable" if m["stable"] else fmt.plus_minus(m["half_life_s"], m["half_life_unc"], "s"),
+            "half_life_converted": fmt.in_units(m["half_life_s"], m["half_life_unc"]),
             "spin_parity": fmt.spin_parity(m["spin"], m["parity"]),
             "mean_energy": {"electrons": kev(m["e_light"], m["e_light_unc"]), "photons": kev(m["e_em"], m["e_em_unc"]),
                             "heavy_particles": kev(m["e_heavy"], m["e_heavy_unc"])},
@@ -247,13 +252,76 @@ def endf(con: sqlite3.Connection, nid: int, z: int, a: int, n_branches: int = 12
         })
     yields = [{
         "fissioning": named[r["nuclide_id"]], "fissioning_state": STATE[r["state"]],
-        "neutron_energy": fmt.plain(r["energy"]) + " eV" if r["energy"] < 1e3 else fmt.plain(r["energy"] / 1e6) + " MeV",
+        "neutron_energy": neutron_energy(r["energy"]),
         "state": STATE[r["product_state"]],
         "independent": fmt.plus_minus(r["independent"], r["independent_unc"]),
         "cumulative": fmt.plus_minus(r["cumulative"], r["cumulative_unc"]),
     } for r in con.execute("""SELECT m.nuclide_id, m.state, y.* FROM endf_yield y JOIN endf_material m ON m.id = y.material_id
                               WHERE y.product_id = ? ORDER BY m.nuclide_id, m.state, y.energy, y.product_state""", (nid,))]
-    return {"library": "ENDF/B-VIII.1", "decays": decays, "yields": yields}
+    fission = []
+    for m in con.execute("""SELECT m.id, m.state, y.energy, count(*) AS n FROM endf_material m JOIN endf_yield y ON y.material_id = m.id
+                            WHERE m.nuclide_id = ? AND m.sublibrary = 'nfy' GROUP BY m.id, y.energy ORDER BY m.state, y.energy""", (nid,)):
+        fission.append({
+            "state": STATE[m["state"]], "neutron_energy": neutron_energy(m["energy"]), "n_products": m["n"],
+            "products": [{
+                "product": {"slug": slug(r["symbol"], r["a"]), "name": r["name"]}, "state": STATE[r["product_state"]],
+                "independent": fmt.plus_minus(r["independent"], r["independent_unc"]),
+                "cumulative": fmt.plus_minus(r["cumulative"], r["cumulative_unc"]),
+            } for r in con.execute("""SELECT y.*, k.symbol, k.a, k.name FROM endf_yield y JOIN nuclide k ON k.id = y.product_id
+                                      WHERE y.material_id = ? AND y.energy = ?
+                                      ORDER BY y.cumulative DESC, y.product_id, y.product_state LIMIT ?""", (m["id"], m["energy"], n_products))],
+        })
+    return {"library": "ENDF/B-VIII.1", "decays": decays, "yields": yields, "fission": fission}
+
+
+def endf_decay(con: sqlite3.Connection, nid: int) -> list[dict]:
+    """A nuclide's ENDF decay files with every spectrum and every line, in the files' own numbers and units:
+    eV, seconds, intensities to be multiplied by the spectrum's fd to give them per decay."""
+    out = []
+    for m in con.execute("""SELECT m.id, m.file, m.state, d.half_life_s, d.half_life_unc FROM endf_material m JOIN endf_decay d ON d.material_id = m.id
+                            WHERE m.nuclide_id = ? AND m.sublibrary = 'decay' ORDER BY m.state""", (nid,)):
+        spectra = []
+        for s in con.execute("SELECT * FROM endf_spectrum WHERE material_id = ? ORDER BY styp", (m["id"],)):
+            spectra.append({
+                "radiation": ENDF_RADIATION[s["styp"]],
+                **{k: s[k] for k in ("styp", "lcon", "fd", "fd_unc", "mean_energy", "mean_energy_unc", "fc", "fc_unc")},
+                "continuum": s["continuum"] and {"rtyp": s["continuum_rtyp"], "law": s["continuum_law"], "points": json.loads(s["continuum"])},
+                "lines": [{k: r[k] for k in r.keys() if k not in ("spectrum_id", "idx") and r[k] is not None}
+                          for r in con.execute("SELECT * FROM endf_line WHERE spectrum_id = ? ORDER BY idx", (s["id"],))],
+            })
+        out.append({"file": m["file"], "state": STATE[m["state"]], "half_life_s": m["half_life_s"], "half_life_unc": m["half_life_unc"], "spectra": spectra})
+    return out
+
+
+def endf_fission(con: sqlite3.Connection, nid: int) -> list[dict]:
+    """Every yield of a nuclide's fission, per neutron energy (eV), in the files' own numbers: per fission."""
+    out = {}
+    for r in con.execute("""SELECT m.file, m.state, y.* FROM endf_yield y JOIN endf_material m ON m.id = y.material_id
+                            WHERE m.nuclide_id = ? ORDER BY m.state, y.energy, y.product_id, y.product_state""", (nid,)):
+        group = out.setdefault((r["file"], r["energy"]), {"file": r["file"], "state": STATE[r["state"]], "neutron_energy": r["energy"], "products": []})
+        z, a = divmod(r["product_id"], 1000)
+        group["products"].append({"z": z, "a": a, "state": r["product_state"], **{k: r[k] for k in ("independent", "independent_unc", "cumulative", "cumulative_unc")}})
+    return list(out.values())
+
+
+def betas(con: sqlite3.Connection, endpoint: float, tolerance: float = 5.0, limit: int = 100) -> list[dict]:
+    """Beta-minus branches of the ENDF decay files with an endpoint within the tolerance of an energy (keV), strongest first."""
+    rows = con.execute(
+        """SELECT l.energy, l.energy_unc, l.type, l.intensity * s.fd AS per_decay, l.intensity_unc * s.fd AS per_decay_unc,
+                  m.state, d.half_life_s, d.half_life_unc, k.symbol, k.a, k.name
+           FROM endf_spectrum s JOIN endf_line l ON l.spectrum_id = s.id
+           JOIN endf_material m ON m.id = s.material_id JOIN endf_decay d ON d.material_id = m.id JOIN nuclide k ON k.id = m.nuclide_id
+           WHERE s.styp = 1 AND l.energy BETWEEN ? AND ?
+           ORDER BY per_decay DESC, abs(l.energy - ?) LIMIT ?""",
+        (1e3 * (endpoint - tolerance), 1e3 * (endpoint + tolerance), 1e3 * endpoint, limit),
+    )
+    return [{
+        "endpoint": fmt.plus_minus(r["energy"] / 1e3, r["energy_unc"] and r["energy_unc"] / 1e3),
+        "per_100": fmt.plus_minus(100 * r["per_decay"], 100 * r["per_decay_unc"]),
+        "kind": ENDF_BRANCH.get(r["type"], ""),
+        "parent": {"slug": slug(r["symbol"], r["a"]), "name": r["name"]}, "state": STATE[r["state"]],
+        "half_life": fmt.in_units(r["half_life_s"], r["half_life_unc"]) or fmt.plus_minus(r["half_life_s"], r["half_life_unc"], "s"),
+    } for r in rows]
 
 
 def value(r: sqlite3.Row, label: str, unit: str | None) -> dict:
@@ -288,9 +356,9 @@ def gammas(con: sqlite3.Connection, energy: float, tolerance: float = 1.0, limit
 
 
 def search(con: sqlite3.Connection, q: str) -> dict:
-    """Nuclides for a name or an element symbol; gamma rays for a number (keV)."""
+    """Nuclides for a name or an element symbol; gamma rays and beta-minus endpoints for a number (keV)."""
     q = q.strip()
-    out = {"nuclides": [], "gammas": [], "energy": None}
+    out = {"nuclides": [], "gammas": [], "betas": [], "energy": None}
     if row := find(con, q):
         out["nuclides"] = [row]
     elif re.fullmatch(r"[A-Za-z]{1,2}", q):
@@ -299,4 +367,5 @@ def search(con: sqlite3.Connection, q: str) -> dict:
     if m := re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:keV)?", q, re.I):
         out["energy"] = float(m.group(1))
         out["gammas"] = gammas(con, out["energy"])
+        out["betas"] = betas(con, out["energy"])
     return out

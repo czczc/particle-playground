@@ -3,9 +3,9 @@
 {% block main %}
 <h1>Search</h1>
 {% if not q %}
-<p class="lead">A nuclide (Cs-137, 137Cs), an element (Cs), a particle (K+, 321, S010), or a gamma energy in keV (1460.8).</p>
-{% elif not (found.nuclides or found.particles or found.gammas) %}
-<p class="lead">Nothing found for “{{ q }}”. Write a nuclide as Cs-137, a particle by its name in the PDG's spelling (K+, pi0, Lambda, J/psi), or a gamma energy in keV.</p>
+<p class="lead">A nuclide (Cs-137, 137Cs), an element (Cs), a particle (K+, 321, S010), or the energy in keV of a gamma ray or a β⁻ endpoint (1460.8).</p>
+{% elif not (found.nuclides or found.particles or found.gammas or found.betas) %}
+<p class="lead">Nothing found for “{{ q }}”. Write a nuclide as Cs-137, a particle by its name in the PDG's spelling (K+, pi0, Lambda, J/psi), or an energy in keV.</p>
 {% endif %}
 
 {% if found.nuclides %}
@@ -43,6 +43,25 @@
   </div>
   {% else %}
   <p>No gamma ray from radioactive decay is listed there.</p>
+  {% endif %}
+</section>
+
+<section aria-labelledby="s-betas">
+  <h2 id="s-betas">β⁻ branches with an endpoint within 5 keV of {{ q }}</h2>
+  {% if found.betas %}
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-betas">
+  <table>
+    <caption id="c-betas">Strongest first ({{ about.endf }} decay data){% if found.betas|length == 100 %}; the first 100{% endif %}</caption>
+    <thead><tr><th>Endpoint, keV</th><th>Per 100 decays</th><th>Kind</th><th>In the decay of</th><th>Half-life</th></tr></thead>
+    <tbody>
+    {% for b in found.betas %}
+    <tr><td class="num">{{ b.endpoint }}</td><td class="num">{{ b.per_100 }}</td><td>{{ b.kind }}</td><th><a href="{{ root }}/nuclide/{{ b.parent.slug }}">{{ b.parent.name|nuclide }}</a>{% if b.state != "ground state" %}, {{ b.state }}{% endif %}</th><td class="num">{{ b.half_life }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% else %}
+  <p>No β⁻ branch is listed there.</p>
   {% endif %}
 </section>
 {% endif %}

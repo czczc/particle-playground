@@ -77,3 +77,11 @@ def test_endf_decay_types_and_spins():
     assert [fmt.endf_mode(x) for x in (1.0, 1.1, 1.4, 1.5, 1.55, 1.5555, 2.0, 2.7, 2.77, 3.0, 4.0, 5.5, 6.0, 7.0)] == [
         "β⁻", "2β⁻", "β⁻α", "β⁻n", "β⁻2n", "β⁻4n", "ε+β⁺", "εp", "ε2p", "IT", "α", "2n", "SF", "p"]
     assert [fmt.spin_parity(*x) for x in ((3.5, 1), (0.0, -1), (2.0, None), (None, None))] == ["7/2+", "0-", "2", ""]
+
+
+def test_a_half_life_in_seconds_in_the_unit_that_suits_it():
+    assert fmt.in_units(949252600.0, 2840184.0) == "30.08 ± 0.09 y"              # 137Cs, a year of 365.25 days
+    assert fmt.in_units(153.12, 0.06) == "2.552 ± 0.001 min"                      # 137mBa
+    assert fmt.in_units(2.22102e16, 1.57788e13) == "(7.03799 ± 0.005) × 10⁸ y"
+    assert fmt.in_units(0.0391, 0.0005) == "39.1 ± 0.5 ms"
+    assert [fmt.in_units(4.492, 0.02), fmt.in_units(59.9), fmt.in_units(None)] == ["", "", ""]      # seconds suit it; stable

@@ -61,7 +61,48 @@ def test_nuclide_api_has_endf_decay_data_and_fission_yields():
          "independent": "0.00947521 ± 0.00303207", "cumulative": "0.0492666 ± 0.00295599"}]
     assert len(cs["yields"]) == 52                                                             # 31 fissioning nuclides, at one to four energies
     assert client.get("/api/nuclide/U-235").json()["endf"]["yields"] == []                      # it fissions; fission does not make it
-    assert client.get("/api/nuclide/Og-294").json()["endf"] == {"library": "ENDF/B-VIII.1", "decays": [], "yields": []}
+    assert client.get("/api/nuclide/Og-294").json()["endf"] == {"library": "ENDF/B-VIII.1", "decays": [], "yields": [], "fission": []}
+
+
+@built
+def test_what_a_nuclides_fission_makes_and_the_full_lists():
+    assert client.get("/api/nuclide/Cs-137").json()["endf"]["decays"][0]["half_life_converted"] == "30.08 ± 0.09 y"
+    assert client.get("/api/nuclide/Cs-137").json()["endf"]["fission"] == []
+    fission = client.get("/api/nuclide/U-235").json()["endf"]["fission"]
+    assert [(f["state"], f["neutron_energy"], f["n_products"], len(f["products"])) for f in fission] == [
+        ("ground state", "0.0253 eV", 1247, 40), ("ground state", "0.5 MeV", 1260, 40), ("ground state", "14 MeV", 1237, 40)]
+    cumulative = [float(p["cumulative"].split(" ±")[0]) for p in fission[0]["products"]]
+    assert cumulative == sorted(cumulative, reverse=True) and cumulative[0] > 0.07
+    page = client.get("/nuclide/U-235").text
+    assert "What its fission makes" in page and "highest cumulative yields of 1,247 products" in page and "Made in fission" not in page
+
+    full = client.get("/api/endf/fission/U-235").json()
+    assert [(g["file"], g["neutron_energy"], len(g["products"])) for g in full] == [
+        ("nfy-092_U_235.endf", 0.0253, 1247), ("nfy-092_U_235.endf", 500000.0, 1260), ("nfy-092_U_235.endf", 14000000.0, 1237)]
+    assert {"z": 55, "a": 137, "state": 0, "independent": 0.000599988, "independent_unc": 6.59986e-05,
+            "cumulative": 0.0618832, "cumulative_unc": 0.000309416} in full[0]["products"]
+    assert client.get("/api/endf/fission/Cs-137").json() == []
+
+    rb = client.get("/api/endf/decay/Rb-92").json()[0]
+    assert (rb["file"], rb["half_life_s"], [(s["radiation"], len(s["lines"])) for s in rb["spectra"]]) == (
+        "dec-037_Rb_092.endf", 4.492, [("γ", 44), ("β⁻", 19), ("neutrons", 0), ("conversion and Auger electrons", 46), ("X-rays", 6)])
+    assert rb["spectra"][0]["lines"][0] == {
+        "energy": 386100.0, "energy_unc": 300.0, "rtyp": 1.0, "type": 0, "intensity": 0.0002432, "intensity_unc": 5.152397e-05,
+        "ris": 0.0, "ris_unc": 0.0, "ricc": 0.00485, "ricc_unc": 7e-05, "rick": 0.00429, "rick_unc": 5.999999e-05, "ricl": 0.000472, "ricl_unc": 7e-06}
+    assert rb["spectra"][2]["continuum"]["points"][0] == [0.0, 3.364101e-07] and rb["spectra"][1]["continuum"] is None
+    assert client.get("/api/endf/decay/Xx-1").status_code == 404
+
+
+@built
+def test_beta_endpoint_search():
+    first = client.get("/api/betas", params={"endpoint": 8095}).json()[0]
+    assert first == {"endpoint": "8095 ± 6", "per_100": "95 ± 10", "kind": "allowed or non-unique forbidden",
+                     "parent": {"slug": "Rb-92", "name": "92Rb"}, "state": "ground state", "half_life": "4.492 ± 0.02 s"}
+    assert client.get("/api/betas", params={"endpoint": 8095, "tolerance": 0.5}).json()[1]["parent"]["slug"] == "Sn-133"
+    found = client.get("/api/search", params={"q": "1175.63 keV"}).json()
+    cs = next(b for b in found["betas"] if b["parent"]["slug"] == "Cs-137")       # its branch to the ground state of 137Ba
+    assert (cs["endpoint"], cs["per_100"], cs["half_life"]) == ("1175.63 ± 0.17", "5.3 ± 0.2", "30.08 ± 0.09 y")
+    assert "β⁻ branches with an endpoint within 5 keV of 8095" in client.get("/search?q=8095").text
 
 
 @built

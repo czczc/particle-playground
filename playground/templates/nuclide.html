@@ -84,12 +84,12 @@
 {% if x.endf.decays %}
 <section aria-labelledby="endf-decay">
   <h2 id="endf-decay">Decay data in {{ x.endf.library }}</h2>
-  <p class="facts">The library's decay file for each state. The numbers are the file's own, digit for digit; energies are in keV here (the files give eV), and an uncertainty is left out where the file has none.</p>
+  <p class="facts">The library's decay file for each state. The numbers are the file's own, digit for digit; energies are in keV here (the files give eV), and an uncertainty is left out where the file has none. A half-life is in seconds in the file; where another unit suits it, that follows, rounded to six figures, with a year of 365.25 days.</p>
   {% for d in x.endf.decays %}
   {% set k = loop.index %}
   <article class="decay">
     <h3>{{ d.state|capitalize }}{% if d.level_energy != "0" %}, {{ d.level_energy }} keV{% endif %}</h3>
-    <p class="facts">{% if d.spin_parity %}J<sup>π</sup> = {{ d.spin_parity }}; {% endif %}{% if d.stable %}stable{% else %}half-life {{ d.half_life }}{% endif %}.
+    <p class="facts">{% if d.spin_parity %}J<sup>π</sup> = {{ d.spin_parity }}; {% endif %}{% if d.stable %}stable{% else %}half-life {{ d.half_life }}{% if d.half_life_converted %}, which is {{ d.half_life_converted }}{% endif %}{% endif %}.
       {% if not d.stable %}Mean energy per decay, keV: electrons and positrons {{ d.mean_energy.electrons }}; photons {{ d.mean_energy.photons }}; heavy particles {{ d.mean_energy.heavy_particles }}.{% endif %}
       File {{ d.file }}.</p>
     {% if d.modes %}
@@ -133,6 +133,29 @@
       <summary>What the file says about itself</summary>
       <pre>{{ d.description }}</pre>
     </details>
+  </article>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if x.endf.fission %}
+<section aria-labelledby="fission">
+  <h2 id="fission">What its fission makes</h2>
+  <p class="facts">The products of the fission of {{ x.name|nuclide }} by a neutron, from the neutron-induced fission yields of {{ x.endf.library }}, highest cumulative yield first. Independent: made directly, before any decay. Cumulative: directly or through the decays of others. 0.0253 eV is a thermal neutron.</p>
+  {% for f in x.endf.fission %}
+  <article class="decay">
+    <h3>By a neutron of {{ f.neutron_energy }}{% if f.state != "ground state" %}, on the {{ f.state }}{% endif %}</h3>
+    <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-fission-{{ loop.index }}">
+    <table>
+      <caption id="c-fission-{{ loop.index }}">Per fission: the {{ f.products|length }} highest cumulative yields of {{ "{:,}".format(f.n_products) }} products</caption>
+      <thead><tr><th>Product</th><th>State made</th><th>Independent</th><th>Cumulative</th></tr></thead>
+      <tbody>
+      {% for p in f.products %}
+      <tr><th>{{ nuc(p.product) }}</th><td>{{ p.state }}</td><td class="num">{{ p.independent }}</td><td class="num">{{ p.cumulative }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
   </article>
   {% endfor %}
 </section>
