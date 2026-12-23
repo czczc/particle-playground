@@ -5,11 +5,14 @@ another's bundle for its cross-links.
 """
 import subprocess
 import sys
+import tempfile
+from pathlib import Path
 
 from playground.data import DATA, NUCLEAR, PDG
 
 APPS = DATA.parent / "apps"
 PYTHON = [sys.executable, "-I"]
+RAW = Path(tempfile.gettempdir()) / "reactor-antineutrinos-raw.json"     # between the reactor app's two stages
 
 BUILDS = {
     "particle-flora": [*PYTHON, "tools/bake.py", DATA / "raw" / "particles" / "pdg_table.json", PDG],
@@ -19,6 +22,7 @@ BUILDS = {
     "decay-chains": [*PYTHON, "tools/bake.py", NUCLEAR],
     "capture-skyline": [[*PYTHON, "tools/bake.py", NUCLEAR], [*PYTHON, "tools/bake_levels.py", NUCLEAR]],
     "chart-of-nuclides": [*PYTHON, "tools/bake.py", NUCLEAR],  # after decay-chains and capture-skyline, whose bundles it reads
+    "reactor-antineutrinos": [[*PYTHON, "tools/bake.py", NUCLEAR, RAW], ["node", "tools/fit.mjs", RAW]],
 }
 
 

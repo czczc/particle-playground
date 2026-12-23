@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The s-process: iron to lead, one neutron at a time</title>
+<meta name="description" content="The slow neutron-capture process (s-process) that made about half of the elements heavier than iron, run in the page from ENDF/B-VIII.1 capture cross sections: follow one nucleus from iron to lead, give every nucleus one neutron exposure or a star's mixture of them, and compare the result with the solar system's s-only isotopes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500;700&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=Special+Elite&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/home-link.css">
+</head>
+<body>
+<main id="table">
+  <canvas id="plate" tabindex="0" aria-label="The plate: the chart of nuclides from iron to polonium, neutron number across and proton number up. Each nuclide's image is larger and blacker the more nuclei are there."></canvas>
+  <div id="tag" class="tag" hidden></div>
+
+  <aside id="slip" class="slip" hidden aria-live="polite">
+    <button type="button" id="slip-close" class="x" aria-label="Put this card away">×</button>
+    <div id="slip-body"></div>
+  </aside>
+
+  <section id="jacket" class="jacket" aria-label="Plate record and controls">
+    <button type="button" id="fold" class="fold" aria-expanded="true" aria-controls="jacket-body" title="Fold this record away">–</button>
+    <header>
+      <h1>The s-process</h1>
+      <p class="sub">Iron to lead, one neutron at a time</p>
+    </header>
+    <div id="jacket-body" class="jbody">
+      <div class="jA">
+      <div class="modes" role="group" aria-label="What to expose the plate to">
+        <button type="button" data-mode="one" aria-pressed="true">One nucleus</button>
+        <button type="button" data-mode="flash" aria-pressed="false">One exposure</button>
+        <button type="button" data-mode="mix" aria-pressed="false">A star's mix</button>
+      </div>
+
+      <div class="pane" id="pane-one">
+        <p class="hint">Follow an iron nucleus up the chart. The clock runs evenly, so the waits are to scale.</p>
+        <div class="row">
+          <button type="button" id="b-one" class="go">Release one nucleus</button>
+          <button type="button" id="b-fast" aria-pressed="false" title="Run the clock ten times as fast">×10</button>
+          <button type="button" id="b-100">100 at once</button>
+          <button type="button" id="b-clear">Clear</button>
+        </div>
+      </div>
+
+      <div class="pane" id="pane-flash" hidden>
+        <p class="hint">Every nucleus gets the same number of neutrons. No single exposure looks like the solar system.</p>
+        <label for="r-tau">Neutron exposure τ <output id="o-tau"></output></label>
+        <div class="row">
+          <input type="range" id="r-tau" min="0" max="240" step="1" value="0">
+          <button type="button" id="b-play" class="go">Open the shutter</button>
+        </div>
+      </div>
+
+      <div class="pane" id="pane-mix" hidden>
+        <p class="hint">A red giant irradiates its iron again and again, so few nuclei get many neutrons: exposures fall off as e<sup>−τ/τ₀</sup>.</p>
+        <label for="r-tau0">Mean exposure τ₀ <output id="o-tau0"></output></label>
+        <div class="row">
+          <input type="range" id="r-tau0" min="0" max="200" step="1" value="100">
+          <button type="button" id="b-fit" class="go">Best fit</button>
+        </div>
+        <label class="check"><input type="checkbox" id="c-weak"> a second, weaker exposure for A below 90</label>
+      </div>
+      </div>
+
+      <div class="jB">
+      <div class="star">
+        <label for="r-nn">Neutron density <output id="o-nn"></output></label>
+        <input type="range" id="r-nn" min="6" max="12" step="0.25" value="8">
+        <label for="r-kt">Temperature <output id="o-kt"></output></label>
+        <input type="range" id="r-kt" min="0" max="13" step="1" value="7">
+        <div class="src" role="group" aria-label="Cross sections from">
+          <span>σ from</span>
+          <button type="button" data-src="endf" aria-pressed="true">ENDF/B-VIII.1</button>
+          <button type="button" data-src="kad" aria-pressed="false" title="KADoNiS where it has a value; it is given at 30 keV only">KADoNiS</button>
+        </div>
+      </div>
+
+      </div>
+
+      <dl class="reads" id="reads" aria-live="polite"></dl>
+
+      <footer>
+        <button type="button" id="b-home">Whole plate</button>
+        <button type="button" id="b-csv">CSV</button>
+        <button type="button" id="b-link">Link</button>
+        <button type="button" id="b-about">About and sources</button>
+        <span id="tip" role="status"></span>
+      </footer>
+      <a class="playground-home flow" href="../">Particle Playground</a>
+    </div>
+  </section>
+
+  <aside id="rules" class="rules" aria-label="The rules">
+    <button type="button" id="rules-fold" class="rfold" aria-expanded="true" aria-controls="rules-body">The rules and the key</button>
+    <div id="rules-body">
+    <ol>
+      <li>A nucleus catches a neutron: <b>one square to the right</b>.</li>
+      <li>If that leaves it unstable it β-decays before the next neutron comes: <b>one square up and left</b>, a new element.</li>
+      <li>Neutrons are scarce: each is a wait of years to centuries, longer where the capture cross section is small. That is the <b>s</b>, for slow.</li>
+    </ol>
+    <canvas id="key" width="250" height="44" aria-label="Key: image sizes for 0.001, 0.01, 0.1, 1, 10 and 100 atoms per million silicon atoms"></canvas>
+    <p class="keyline">The plate is a negative: larger and blacker means more nuclei (per 10⁶ Si atoms).</p>
+    <p class="keyline ring"><i class="r1"></i> the r-process cannot reach it: a test of the s-process. <i class="r2"></i> the same, but it hangs on a branching.</p>
+    </div>
+  </aside>
+
+  <section id="trace" class="trace" aria-label="Trace across the plate">
+    <div class="tabs" role="group" aria-label="What the trace shows">
+      <button type="button" data-view="n" aria-pressed="true">Abundance</button>
+      <button type="button" data-view="sn" aria-pressed="false">σ × N</button>
+      <button type="button" data-view="rest" aria-pressed="false">What is left over</button>
+      <button type="button" id="trace-fold" class="tfold" aria-expanded="true" title="Fold the trace away">–</button>
+    </div>
+    <canvas id="plot" aria-label="Plot against mass number"></canvas>
+    <p id="plot-read" class="typed small"></p>
+  </section>
+</main>
+
+<dialog id="about" closedby="any" aria-labelledby="about-h">
+  <form method="dialog"><button class="x" aria-label="Close">×</button></form>
+  <div id="about-body"></div>
+</dialog>
+
+<script src="data.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

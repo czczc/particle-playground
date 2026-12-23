@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Neutron in Matter: free path, slowing down and capture in any material</title>
+<meta name="description" content="Release neutrons in liquid argon, water, polyethylene, lead or any formula and watch each one's whole life drawn to scale as a thread: its mean free path at every energy, how far it wanders, how long it lasts and which nucleus captures it. Also walls of several layers for shielding. Cross sections from ENDF/B-VIII.1.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600&family=Instrument+Serif&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/home-link.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<canvas id="room" aria-label="A white room. Each coloured thread is the path of one simulated neutron from where it was born to where it ended, drawn to scale; the colour is its energy."></canvas>
+
+<header class="bar">
+  <div class="set">
+    <button type="button" class="pick" id="b-medium" popovertarget="pop-medium"><span class="k">Medium</span><span id="v-medium">Liquid argon</span></button>
+    <button type="button" class="pick" id="b-born" popovertarget="pop-born"><span class="k">Born at</span><span id="v-born">2.45 MeV</span></button>
+    <button type="button" class="pick" id="b-space" popovertarget="pop-space"><span class="k">Space</span><span id="v-space">no walls</span></button>
+  </div>
+  <div class="do">
+    <button type="button" id="b-one">Release 1</button>
+    <button type="button" id="b-many">Release 100</button>
+    <button type="button" id="b-clear">Clear</button>
+  </div>
+  <div class="more">
+    <button type="button" id="b-ghost" title="Keep these threads in grey while you change the medium or the energy">Keep in grey</button>
+    <button type="button" id="b-centre">Re-centre</button>
+    <button type="button" id="b-link">Copy link</button>
+    <button type="button" id="b-about">About</button>
+    <a class="playground-home inline" href="../">Particle Playground</a>
+    <span id="tip" role="status"></span>
+  </div>
+</header>
+
+<aside class="label" id="label" aria-live="polite">
+  <h1>A Neutron in Matter</h1>
+  <p class="what" id="l-what"></p>
+  <dl id="l-rows"></dl>
+  <p class="fine">Each thread is one neutron, drawn to scale from birth to its end. The colour is its energy; the scale under the chart is the key. A simulation, from the ENDF/B-VIII.1 cross sections.</p>
+</aside>
+
+<section class="card chart" id="chart" aria-label="Free path against energy">
+  <div class="head">
+    <h2>Free path between collisions <span id="c-in"></span></h2>
+    <span class="tools">
+      <select id="c-layer" aria-label="Which layer of the wall the chart shows" hidden></select>
+      <button type="button" id="c-csv">CSV</button>
+      <button type="button" id="c-big" aria-pressed="false">Enlarge</button>
+    </span>
+  </div>
+  <canvas id="plot"></canvas>
+  <p id="readout"></p>
+</section>
+
+<aside class="card thread" id="thread" hidden>
+  <div class="head">
+    <h2 id="t-title">One thread</h2>
+    <span class="tools">
+      <button type="button" id="t-prev" aria-label="Previous thread">←</button>
+      <button type="button" id="t-next" aria-label="Next thread">→</button>
+      <button type="button" id="t-close" aria-label="Stop following this thread">×</button>
+    </span>
+  </div>
+  <ol id="t-log"></ol>
+  <p id="t-sum"></p>
+</aside>
+
+<div id="pop-medium" popover="auto" class="pop">
+  <h2>Medium</h2>
+  <div id="m-presets" class="chips"></div>
+  <form id="m-form">
+    <label>Or a formula, with parts by mass in a mixture
+      <input id="m-f" autocomplete="off" spellcheck="false" placeholder="H2O 99.9 + Gd 0.1">
+    </label>
+    <div class="row">
+      <label>Density, g/cm³ <input id="m-rho" inputmode="decimal" autocomplete="off"></label>
+      <label>Temperature, K <input id="m-T" inputmode="decimal" autocomplete="off"></label>
+    </div>
+    <label id="m-hb-l">Hydrogen is bound as in
+      <select id="m-hb"><option value="free">nothing: free atoms</option><option value="h2o">water</option><option value="poly">polyethylene</option></select>
+    </label>
+    <p class="hint">Isotopes go in brackets: [10]B4C, [6]LiF. D is deuterium.</p>
+    <p class="err" id="m-err" role="alert"></p>
+    <button type="submit">Use this medium</button>
+  </form>
+</div>
+
+<div id="pop-born" popover="auto" class="pop">
+  <h2>Born at</h2>
+  <div id="e-presets" class="chips"></div>
+  <form id="e-form">
+    <label>Or an energy, up to 20 MeV
+      <input id="e-in" autocomplete="off" spellcheck="false" placeholder="2.45 MeV">
+    </label>
+    <p class="hint">Or click the chart at the energy you want.</p>
+    <p class="err" id="e-err" role="alert"></p>
+    <button type="submit">Use this energy</button>
+  </form>
+</div>
+
+<div id="pop-space" popover="auto" class="pop">
+  <h2>Space</h2>
+  <form id="s-form">
+    <label class="radio"><input type="radio" name="space" value="bulk"> No walls: the medium goes on for ever, and the neutron is born in the middle of it</label>
+    <label class="radio"><input type="radio" name="space" value="tank"> A tank of the medium, the neutron born at its centre</label>
+    <div class="sub" id="s-tank">
+      <div class="row three">
+        <label>Long, m <input id="s-l" inputmode="decimal" autocomplete="off"></label>
+        <label>Wide, m <input id="s-w" inputmode="decimal" autocomplete="off"></label>
+        <label>High, m <input id="s-h" inputmode="decimal" autocomplete="off"></label>
+      </div>
+      <p class="hint">The numbers given are about the inside of a DUNE far-detector cryostat.</p>
+    </div>
+    <label class="radio"><input type="radio" name="space" value="wall"> A wall, the neutron arriving square on from the left</label>
+    <div class="sub" id="s-wall">
+      <ol id="s-layers"></ol>
+      <button type="button" id="s-add">Add a layer</button>
+    </div>
+    <p class="err" id="s-err" role="alert"></p>
+    <button type="submit">Use this space</button>
+  </form>
+</div>
+
+<dialog id="about" closedby="any" aria-labelledby="about-h">
+  <form method="dialog"><button class="x" aria-label="Close">×</button></form>
+  <h2 id="about-h">About this piece</h2>
+  <div id="about-body"></div>
+</dialog>
+<a class="playground-home foot" href="../">Particle Playground</a>
+
+<script src="data/index.js"></script>
+<script src="core.js"></script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+window.T3 = { THREE, OrbitControls, LineSegments2, LineSegmentsGeometry, LineMaterial };
+const s = document.createElement('script');
+s.src = 'app.js';
+document.body.appendChild(s);
+</script>
+</body>
+</html>

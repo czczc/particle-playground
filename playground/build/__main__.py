@@ -1,6 +1,6 @@
 """Build data/nuclear.sqlite from the sources under data/raw/.
 
-    python -m playground.build fetch          download the sources
+    python -m playground.build fetch [name]   download the sources, or one: nudat, ensdf, capgam, endf
     python -m playground.build                build the database
     python -m playground.build apps [name]    build the apps' data bundles from the databases
 """
@@ -10,14 +10,16 @@ import sys
 
 from playground.data import DATA, NUCLEAR
 
-from . import apps, capgam, ensdf, nudat
+from . import apps, capgam, endf, ensdf, nudat
 
 RAW = DATA / "raw"
 
-if sys.argv[1:] == ["fetch"]:
-    nudat.fetch(RAW / "nudat")
-    ensdf.fetch(RAW / "ensdf")
-    capgam.fetch(RAW)
+FETCH = {"nudat": (nudat, RAW / "nudat"), "ensdf": (ensdf, RAW / "ensdf"), "capgam": (capgam, RAW), "endf": (endf, RAW / "endf")}
+
+if sys.argv[1:2] == ["fetch"]:
+    for name in sys.argv[2:] or FETCH:
+        module, folder = FETCH[name]
+        module.fetch(folder)
 elif sys.argv[1:2] == ["apps"]:
     apps.build(sys.argv[2:])
 elif not sys.argv[1:]:
@@ -28,6 +30,7 @@ elif not sys.argv[1:]:
     nudat.load(con, RAW / "nudat")
     ensdf.load(con, RAW / "ensdf")
     capgam.load(con, RAW)
+    endf.load(con, RAW / "endf")
     con.commit()
     con.execute("VACUUM")
     con.close()

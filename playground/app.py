@@ -10,7 +10,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
 from . import nuclear, particles
-from .apps import APPS, EXHIBITION, HERE as APPS_DIR, address, is_here
+from .apps import APPS, HERE as APPS_DIR, address
 from .data import NUCLEAR, PDG, connect
 
 HERE = Path(__file__).parent
@@ -158,16 +158,7 @@ def favicon():
 
 
 # ---- the apps ----
-# One that has moved here is served from apps/<folder>/. One that has not is sent on to the exhibition,
-# so that the apps' links to each other (../decay-chains/#137Cs) work whichever have moved.
+# Each is served from apps/<folder>/, so the apps' links to each other (../decay-chains/#137Cs) work.
 
 for folder, *_ in APPS:
-    if is_here(folder):
-        app.mount(f"/{folder}", StaticFiles(directory=APPS_DIR / folder, html=True), name=folder)
-
-
-@app.get("/{folder}/{path:path}", include_in_schema=False)
-def elsewhere(folder: str, path: str):
-    if folder not in {f for f, *_ in APPS}:
-        raise HTTPException(404)
-    return RedirectResponse(f"{EXHIBITION}/{folder}/{path}")
+    app.mount(f"/{folder}", StaticFiles(directory=APPS_DIR / folder, html=True), name=folder)

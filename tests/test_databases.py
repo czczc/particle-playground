@@ -161,6 +161,30 @@ def test_nuclear_capgam_counts_are_the_ones_capture_skyline_states():
     assert one("SELECT count(*) FROM capgam_dataset WHERE target_id NOT IN (SELECT id FROM nuclide)") == 0
 
 
+@pytest.mark.skipif(not NUCLEAR.exists(), reason="data/ not built")
+def test_nuclear_endf_counts_and_known_values():
+    """ENDF/B-VIII.1: 31 yield files and 3,821 decay files; 92Rb and the 137Cs yield as their files print them."""
+    con = connect(NUCLEAR)
+    one = lambda sql: con.execute(sql).fetchone()[0]
+    assert [tuple(r) for r in con.execute("SELECT sublibrary, count(*) FROM endf_material GROUP BY 1")] == [("decay", 3821), ("nfy", 31)]
+    assert one("SELECT count(*) FROM endf_yield") == 64636
+    assert one("SELECT count(*) FROM endf_yield WHERE independent IS NULL OR cumulative IS NULL") == 0
+    assert one("SELECT count(*) FROM endf_decay WHERE stable") == 245
+    assert (one("SELECT count(*) FROM endf_decay_mode"), one("SELECT count(*) FROM endf_spectrum"), one("SELECT count(*) FROM endf_line")) == (5212, 7115, 224118)
+    assert one("SELECT count(*) FROM endf_material WHERE sublibrary = 'decay' AND nuclide_id NOT IN (SELECT id FROM nuclide)") == 0
+    rb = "(SELECT id FROM endf_material WHERE file = 'dec-037_Rb_092.endf')"
+    assert tuple(con.execute(f"SELECT half_life_s, half_life_unc, spin, parity FROM endf_decay WHERE material_id = {rb}").fetchone()) == (4.492, 0.02, 0.0, -1)
+    assert [tuple(r) for r in con.execute(f"SELECT rtyp, q, q_unc, branching, branching_unc FROM endf_decay_mode WHERE material_id = {rb} ORDER BY idx")] == [
+        (1.0, 8094836.0, 6424.0, 0.999893, 5e-6), (1.5, 808920.0, 7770.0, 0.000107, 5e-6)]
+    top = con.execute(f"SELECT l.energy, l.type, l.intensity * s.fd FROM endf_line l JOIN endf_spectrum s ON s.id = l.spectrum_id "
+                      f"WHERE s.material_id = {rb} AND s.styp = 1 ORDER BY l.intensity DESC").fetchone()
+    assert tuple(top) == (8095000.0, 1, 0.95)                # the ground-state branch, 95 per 100 decays
+    cs = con.execute("""SELECT y.energy, independent, cumulative, cumulative_unc FROM endf_yield y JOIN endf_material m ON m.id = y.material_id
+                        WHERE m.file = 'nfy-092_U_235.endf' AND product_id = 55137 AND product_state = 0 ORDER BY y.energy""")
+    assert [tuple(r) for r in cs] == [(0.0253, 0.000599988, 0.0618832, 0.000309416), (500000.0, 0.00228352, 0.0622142, 0.000311071),
+                                      (14000000.0, 0.00947521, 0.0492666, 0.00295599)]
+
+
 @pytest.mark.skipif(not (NUCLEAR.exists() and RAW.exists()), reason="data/ not built")
 def test_nudat_comes_back_out_as_it_went_in():
     """The apps' build scripts are handed NuDat's records from the database: they must be the file's."""

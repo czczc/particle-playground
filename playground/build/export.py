@@ -1,6 +1,6 @@
 """The databases back in the shapes the apps' build scripts were written for.
 
-The apps were built from NuDat's chart file and from ENSDF's 80-column records. Their build scripts keep
+The apps were built from NuDat's chart file, ENSDF's 80-column records and ENDF files. Their build scripts keep
 their own rules; these functions hand them the same records, read from nuclear.sqlite.
 """
 import json
@@ -237,3 +237,36 @@ def capture_dataset(con: sqlite3.Connection, product_a: int, product_sym: str, d
                 nr = n["nr"]
         hits.append(dict(levels=levels, gammas=gammas, nr=nr))
     return hits
+
+
+# ---- ENDF: the decay and yield files as the reactor app's reader returned them ----
+
+def endf_decays(con: sqlite3.Connection) -> dict[tuple[int, int], dict]:
+    """{(ZA, isomer): decay data}, with what the reactor app's build reads: half-life, mean light-particle energy,
+    decay modes, the beta- spectrum (branches, and the continuous curve where the file has one), the description."""
+    out = {}
+    for m in con.execute("SELECT m.id, m.nuclide_id, m.state, m.description, d.* FROM endf_material m JOIN endf_decay d ON d.material_id = m.id ORDER BY m.file"):
+        out[m["nuclide_id"], m["state"]] = dict(
+            id=m["id"], stable=bool(m["stable"]), t12=m["half_life_s"] or 0.0, eavg=[m["e_light"], m["e_em"], m["e_heavy"]],
+            description=m["description"], modes=[], spectra={})
+    by_id = {d.pop("id"): d for d in out.values()}
+    for r in con.execute("SELECT * FROM endf_decay_mode ORDER BY material_id, idx"):
+        by_id[r["material_id"]]["modes"].append(dict(rtyp=r["rtyp"], rfs=r["daughter_state"], q=r["q"], br=r["branching"]))
+    beta = {}
+    for s in con.execute("SELECT * FROM endf_spectrum WHERE styp = 1"):
+        beta[s["id"]] = by_id[s["material_id"]]["spectra"][1.0] = dict(
+            fd=s["fd"], erav=s["mean_energy"], fc=s["fc"], lines=[],
+            cont=dict(pts=[tuple(p) for p in json.loads(s["continuum"])]) if s["continuum"] else None)
+    for r in con.execute("SELECT l.* FROM endf_line l JOIN endf_spectrum s ON s.id = l.spectrum_id WHERE s.styp = 1 ORDER BY l.spectrum_id, l.idx"):
+        beta[r["spectrum_id"]]["lines"].append(dict(e=r["energy"], type=r["type"], ri=r["intensity"]))
+    return out
+
+
+def endf_yields(con: sqlite3.Connection, file: str, energy: float) -> tuple[dict, dict]:
+    """The independent and the cumulative yields of one fissioning nuclide at one neutron energy,
+    each as {(ZA, isomer): (yield, uncertainty)}."""
+    rows = con.execute(
+        "SELECT y.* FROM endf_yield y JOIN endf_material m ON m.id = y.material_id WHERE m.file = ? AND y.energy = ?", (file, energy)
+    ).fetchall()
+    return tuple({(r["product_id"], r["product_state"]): (r[kind], r[kind + "_unc"]) for r in rows if r[kind] is not None}
+                 for kind in ("independent", "cumulative"))

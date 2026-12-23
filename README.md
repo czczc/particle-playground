@@ -7,20 +7,20 @@ Center (nuclides, levels, gamma rays, decays, cross sections) and the Particle
 Data Group (particles, their properties and the measurements behind them).
 
 So far: the data layer for nuclides and particles, a page for every nuclide and every particle, one
-search across both, the same data as JSON, and seven of the ten apps. The other three (Reactor
-Antineutrinos, A Neutron in Matter, The s-process) still live in the exhibition and are linked there.
+search across both, the same data as JSON, and the ten apps.
 
 ## Apps
 
 Each app is a folder under `apps/`, served at `/<folder>/`: its page as it was made, with its own look.
 What changed on moving here:
 
-- its data bundle is built from the databases by its own script (`apps/<folder>/tools/`), and is not in git;
+- its data bundle is built from the databases by its own script (`apps/<folder>/tools/`), and is not in git
+  (two apps are the exception, below);
 - a small link in a free corner leads back to this site (`playground/static/home-link.css`);
 - its card for a nuclide or a particle links to that page here.
 
 ```bash
-uv run python -m playground.build apps            # all bundles, about half a minute; needs node for two of them
+uv run python -m playground.build apps            # all bundles, about half a minute; needs node for three of them
 uv run python -m playground.build apps decay-chains
 ```
 
@@ -33,10 +33,17 @@ uv run python -m playground.build apps decay-chains
 | `decay-chains` | `nuclear.sqlite`: NuDat and the ENSDF decay datasets | `data.js`, `lines.js` |
 | `capture-skyline` | `nuclear.sqlite`: CapGam, NIST and the ENSDF capture datasets | `data.js`, `levels.js` |
 | `chart-of-nuclides` | `nuclear.sqlite`: NuDat; reads the two bundles above for its γ lines and links | `data.js` |
+| `reactor-antineutrinos` | `nuclear.sqlite`: ENDF/B-VIII.1 fission yields and decay data | `data.js` |
+| `neutron-in-matter` | not built here: ENDF/B-VIII.1 neutron cross sections, as Los Alamos processes them (Lib81) | `data/` (87 files, 28 MB) |
+| `s-process` | not built here: the same Lib81 tables, NuDat, and solar abundances (Lodders 2020) | `data.js` (61 kB) |
+
+ENDF's neutron cross sections are not in the databases. The last two apps' bundles are the ones built
+where the apps were first made, copied into their folders; each app's README gives its sources and the
+steps that built its bundle.
 
 The nuclear apps' scripts keep their own rules. `playground/build/export.py` hands them the database in
-the shapes they were written for: NuDat's records, and ENSDF datasets as their readers returned them.
-An app that has not moved is sent on to the exhibition, so the apps' links to each other keep working.
+the shapes they were written for: NuDat's records, and ENSDF datasets and ENDF files as their readers
+returned them.
 Each app's own check is `node tools/check.mjs` in its folder (and `tools/check.py` where there is one).
 
 ## Pages and API
@@ -61,11 +68,12 @@ Two SQLite files in `data/` (not in git), opened read-only by the app:
 - `nuclear.sqlite`: built here from NNDC's files.
 
 ```bash
-uv run python -m playground.build fetch    # downloads into data/raw/ (135 MB; CapGam is 288 requests, two minutes)
-uv run python -m playground.build          # writes data/nuclear.sqlite (113 MB, about 10 s)
+uv run python -m playground.build fetch    # downloads into data/raw/ (106 MB; CapGam is 288 requests, two minutes)
+uv run python -m playground.build fetch endf   # or one source: nudat, ensdf, capgam, endf
+uv run python -m playground.build          # writes data/nuclear.sqlite (152 MB, about 13 s)
 ```
 
-`nuclear.sqlite` so far has four sources. `source` records the address, date and checksum of each.
+`nuclear.sqlite` so far has five sources. `source` records the address, date and checksum of each.
 
 **NuDat 3**, the file its chart is drawn from (https://www.nndc.bnl.gov/nudat3/, `data/output.json`).
 The numbers are NuDat's, unchanged.
@@ -104,10 +112,25 @@ Not loaded: the other reaction datasets, comments, and particle and Q-value reco
 | `capgam_gamma` | 79,038 | energy, primary or not, intensity as in ENSDF and per 100 captures |
 | `nist_isotope` | 3,352 | symbol, relative atomic mass, isotopic composition |
 
+**ENDF/B-VIII.1** (https://www.nndc.bnl.gov/endf-releases/?version=B-VIII.1), two of its sublibraries:
+the neutron-induced fission yields of 31 nuclides, and the decay data of 3,821 nuclides and isomers.
+The numbers are the files', unchanged: energies in eV, half-lives in seconds, yields and branchings as
+fractions. Not loaded: the neutron cross sections (another sublibrary), and the spontaneous-fission
+neutron data that 27 decay files carry.
+
+| Table | Rows | What |
+|---|---|---|
+| `endf_material` | 3,852 | one per file: the nuclide, its isomer number, the evaluators' description |
+| `endf_yield` | 64,636 | per fissioning nuclide, neutron energy and product: the independent and the cumulative yield |
+| `endf_decay` | 3,821 | half-life, mean energies per decay, spin and parity; 245 are stable |
+| `endf_decay_mode` | 5,212 | what is emitted, Q, branching, the daughter's isomer number |
+| `endf_spectrum` | 7,115 | per kind of radiation: normalization, mean energy, and for 839 a continuous spectrum |
+| `endf_line` | 224,118 | the lines of a spectrum; for β⁻ and capture they are the branches, with their endpoints |
+
 NuDat and ENSDF are occasionally an evaluation apart (¹³⁷Cs: 30.007 y in NuDat, 30.08 y in this ENSDF
 decay dataset), and 42 nuclides ENSDF has are not on NuDat's chart.
 
-The column comments are in `playground/build/nudat.py` and `playground/build/ensdf.py`.
+The column comments are in `playground/build/nudat.py`, `ensdf.py`, `capgam.py` and `endf.py`.
 
 ## Run
 

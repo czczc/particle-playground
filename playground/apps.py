@@ -1,17 +1,12 @@
-"""The apps, as listed on the home page. One that has not moved here yet is linked in the exhibition."""
+"""The apps, as listed on the home page. Each is a folder under apps/, served at /<folder>/."""
 from pathlib import Path
 
-EXHIBITION = "https://www.phy.bnl.gov/~chao/exhibition"
 HERE = Path(__file__).resolve().parent.parent / "apps"
 
 
-def is_here(folder: str) -> bool:
-    return (HERE / folder / "index.html").exists()
-
-
 def address(folder: str, root: str = "") -> str:
-    """Where an app is: under this site's own prefix, or in the exhibition."""
-    return f"{root}/{folder}/" if is_here(folder) else f"{EXHIBITION}/{folder}/"
+    """Where an app is, under this site's own prefix."""
+    return f"{root}/{folder}/"
 
 APPS = [
     # (folder, title, one line, data)
