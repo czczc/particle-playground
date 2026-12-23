@@ -55,9 +55,11 @@ Each app's own check is `node tools/check.mjs` in its folder (and `tools/check.p
 | `/particle/S010` | a particle entry of the Review of Particle Physics, by PDG identifier: Summary Table values and decay modes. `K+` and `321` lead to the same page. |
 | `/search?q=` | a nuclide, an element, a particle name, or the energy in keV of a gamma ray or a β⁻ endpoint |
 | `/api/nuclide/{name}`, `/api/particle/{name}`, `/api/gammas?energy=&tolerance=`, `/api/betas?endpoint=&tolerance=`, `/api/search?q=` | the same as JSON; `/docs` describes them |
+| `/api/suggest?q=` | what a few typed characters could become (`cs`, `137`, `cs13`, `K`, `1460.8`), each with a note and the page it leads to; the search box shows them as you type |
 | `/api/endf/decay/{name}`, `/api/endf/fission/{name}` | the full lists, in the files' own numbers: every spectrum and line of a nuclide's ENDF decay files; every yield of its fission |
 
-The pages are rendered on the server (`playground/templates/`, one stylesheet, no script). Links are
+The pages are rendered on the server (`playground/templates/`, one stylesheet). The one script,
+`static/suggest.js`, adds the suggestions to any search form marked `data-suggest`; without it the form still searches. Links are
 written with the prefix the site is served under, so it works at `/` and behind a proxy at a sub-path.
 
 ## Data

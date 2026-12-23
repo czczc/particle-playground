@@ -123,6 +123,28 @@ def test_gamma_search():
 
 
 @built
+def test_suggestions_as_you_type():
+    ask = lambda q: [(x["kind"], x["label"], x["note"], x["url"]) for x in client.get("/api/suggest", params={"q": q}).json()]
+    assert ask("cs")[:3] == [("element", "Cs", "all 42 nuclides", "/search?q=Cs"), ("nuclide", "¹³³Cs", "100 %", "/nuclide/Cs-133"),
+                             ("nuclide", "¹³⁵Cs", "1.33 × 10⁶ y", "/nuclide/Cs-135")]
+    assert ask("cs-137") == ask("Cs137") == [("nuclide", "¹³⁷Cs", "30.007 y", "/nuclide/Cs-137")]
+    assert [x[1] for x in ask("137c")] == ["¹³⁷Cs", "¹³⁷Ce"]                      # a mass number, then the start of a symbol
+    assert [x[1] for x in ask("137")][:3] == ["¹³⁷Ba", "¹³⁷La", "¹³⁷Cs"]          # the stable one first, then by half-life
+    assert ask("137")[-1][:2] == ("energy", "137 keV")
+    assert ask("Tc-99m") == [("nuclide", "⁹⁹Tc", "211100 y", "/nuclide/Tc-99")]
+    assert ask("1460.8") == [("energy", "1460.8 keV", "γ rays and β⁻ endpoints near it; 1460.820(5) keV from ⁴⁰K", "/search?q=1460.8")]
+    assert ask("K+") == [("particle", "K±", "particle", "/particle/S010")]
+    assert ask("p")[0][:2] == ("particle", "p") and ask("P")[0][:2] == ("element", "P")      # as typed: the proton, or phosphorus
+    assert [x[1] for x in ask("lam")][:2] == ["Lambda", "Lambda(1380)"]
+    assert ask("zz") == ask(" ") == ask("%") == []
+    assert len(ask("k")) == 8 and len(client.get("/api/suggest", params={"q": "k", "limit": 3}).json()) == 3
+    prefixed = TestClient(app, root_path="/twister/particle-playground")
+    assert prefixed.get("/api/suggest", params={"q": "cs137"}).json()[0]["url"] == "/twister/particle-playground/nuclide/Cs-137"
+    page = prefixed.get("/").text
+    assert 'data-suggest="/twister/particle-playground/api/suggest"' in page and 'src="/twister/particle-playground/static/suggest.js"' in page
+
+
+@built
 def test_particle_api():
     x = client.get("/api/particle/K+").json()
     assert (x["pdgid"], x["name"], x["kind"]) == ("S010", "K±", "meson")

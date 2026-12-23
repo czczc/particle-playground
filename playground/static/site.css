@@ -42,10 +42,15 @@ a:hover { text-decoration-thickness: 0.12em; }
 .site-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 2rem; padding-block: 1rem; border-block-end: 1px solid var(--rule); }
 .site-name { font: 600 1.15rem/1 var(--display); color: var(--ink); text-decoration: none; letter-spacing: 0.01em; }
 .site-name:hover { color: var(--mark); }
-.search { display: flex; gap: 0.4rem; flex: 1 1 16rem; max-inline-size: 28rem; }
+.search { display: flex; gap: 0.4rem; flex: 1 1 16rem; max-inline-size: 28rem; position: relative; }
 .search input { flex: 1; min-inline-size: 0; font: inherit; padding: 0.45rem 0.7rem; color: var(--ink); background: var(--band); border: 1px solid var(--rule); border-radius: 0.3rem; }
 .search button { font: inherit; padding: 0.45rem 0.9rem; color: var(--paper); background: var(--ink); border: 1px solid var(--ink); border-radius: 0.3rem; cursor: pointer; }
 .search button:hover { background: var(--mark); border-color: var(--mark); }
+.suggest { position: absolute; z-index: 5; inset-block-start: calc(100% + 0.3rem); inset-inline: 0; margin: 0; padding: 0.3rem 0; list-style: none; background: var(--paper); border: 1px solid var(--rule); border-radius: 0.3rem; box-shadow: 0 0.6rem 1.5rem rgb(0 0 0 / 0.18); }
+.suggest a { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; padding: 0.4rem 0.75rem; color: var(--ink); text-decoration: none; }
+.suggest a:hover, .suggest a:focus-visible { background: var(--band); }
+.suggest a:focus-visible { outline-offset: -0.16rem; }
+.suggest span + span { color: var(--muted); font-size: 0.85rem; }
 .site-footer { padding-block: 1.25rem 2rem; border-block-start: 1px solid var(--rule); color: var(--muted); font-size: 0.85rem; }
 .site-footer p { margin: 0.2rem 0; }
 

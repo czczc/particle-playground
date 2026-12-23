@@ -2,6 +2,7 @@
 import json
 import re
 import sqlite3
+from urllib.parse import quote
 
 from . import apps, fmt
 
@@ -368,4 +369,36 @@ def search(con: sqlite3.Connection, q: str) -> dict:
         out["energy"] = float(m.group(1))
         out["gammas"] = gammas(con, out["energy"])
         out["betas"] = betas(con, out["energy"])
+    return out
+
+
+def suggest(con: sqlite3.Connection, q: str, root: str = "", limit: int = 5) -> list[dict]:
+    """What a few typed characters could become: nuclides for a symbol, a mass number, or both in either order
+    (cs, 137, cs13, 137c), the best known first; and for a number, the gamma rays and beta endpoints near it."""
+    out = []
+    t = re.sub(r"^([A-Za-z]{1,2}\d{1,3})m\d?$", r"\1", re.sub(r"[\s-]", "", q))       # Tc-99m is looked up as Tc-99
+    if m := re.fullmatch(r"([A-Za-z]{1,2})(\d{0,3})|(\d{1,3})([A-Za-z]{0,2})", t):
+        sym, a = (m.group(1) or m.group(4) or "").upper(), m.group(2) or m.group(3) or ""
+        if not a:                             # letters only: the elements they begin, the one they spell first
+            for r in con.execute("""SELECT symbol, count(*) AS n FROM nuclide WHERE upper(symbol) LIKE ? GROUP BY symbol
+                                    ORDER BY upper(symbol) != ?, min(z) LIMIT 2""", (sym + "%", sym)):
+                out.append({"kind": "element", "label": r["symbol"], "note": f"all {r['n']} nuclides", "url": f"{root}/search?q={r['symbol']}"})
+        like = sym if m.group(2) else sym + "%"       # followed by a mass number, the symbol is taken as complete
+        for r in con.execute(
+            """SELECT k.symbol, k.a, k.z, l.stable, l.abundance, l.half_life, l.half_life_unit
+               FROM nuclide k LEFT JOIN level l ON l.nuclide_id = k.id AND l.idx = 0
+               WHERE upper(k.symbol) LIKE ? AND CAST(k.a AS TEXT) LIKE ?
+               ORDER BY upper(k.symbol) != ?, CAST(k.a AS TEXT) != ?, coalesce(l.stable, 0) DESC, coalesce(l.abundance, 0) DESC,
+                        coalesce(l.half_life_s, 0) DESC, k.z LIMIT ?""",
+            (like if sym else "%", a + "%", sym, a, limit - len(out)),
+        ):
+            note = (fmt.with_uncertainty(r["abundance"], None, "%") if r["abundance"] is not None else "stable") if r["stable"] \
+                else ("width " if (r["half_life_unit"] or "").endswith("eV") else "") + fmt.with_uncertainty(r["half_life"], None, r["half_life_unit"] or "")
+            out.append({"kind": "nuclide", "label": fmt.SUPER_A(r["a"]) + r["symbol"], "note": note, "url": f"{root}/nuclide/{slug(r['symbol'], r['a'])}"})
+    if m := re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:keV)?", q.strip(), re.I):
+        near = gammas(con, float(m.group(1)), limit=1)
+        energy = {"kind": "energy", "label": f"{m.group(1)} keV", "url": f"{root}/search?q={quote(m.group(1))}",
+                  "note": f"γ rays and β⁻ endpoints near it; {near[0]['energy']} keV from {fmt.SUPER_A(int(near[0]['parent']['slug'].split('-')[1]))}{near[0]['parent']['slug'].split('-')[0]}"
+                  if near else "γ rays and β⁻ endpoints near it"}
+        out = out + [energy] if out else [energy]       # a whole number is first a mass number
     return out

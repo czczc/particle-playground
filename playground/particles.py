@@ -81,3 +81,21 @@ def search(con: sqlite3.Connection, q: str, limit: int = 40) -> list[dict]:
         (q, like[1:], like, like, q, limit),
     )
     return [{"pdgid": r["pdgid"], "name": fmt.pdg_name(r["description"]), "states": r["names"]} for r in rows]
+
+
+def suggest(con: sqlite3.Connection, q: str, root: str = "", limit: int = 4) -> list[dict]:
+    """Particle entries one of whose names begins with the text, or whose identifier or Monte Carlo number it is.
+    A name typed exactly comes first and is marked `exact`."""
+    q = q.strip()
+    if not q:
+        return []
+    begins = q.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+    rows = con.execute(
+        """SELECT i.pdgid, i.description, min(CASE WHEN p.name = ? THEN 0 WHEN lower(p.name) = lower(?) THEN 1 ELSE 2 END) AS rank
+           FROM pdgparticle p JOIN pdgid i ON i.pdgid = p.pdgid
+           WHERE p.name LIKE ? ESCAPE '\\' OR i.pdgid = ? OR CAST(p.mcid AS TEXT) = ?
+           GROUP BY i.pdgid ORDER BY rank, i.sort LIMIT ?""",
+        (q, q, begins, q.upper(), q, limit),
+    )
+    return [{"kind": "particle", "label": fmt.pdg_name(r["description"]), "note": "particle", "url": f"{root}/particle/{r['pdgid']}",
+             "exact": r["rank"] == 0} for r in rows]

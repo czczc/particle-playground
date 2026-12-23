@@ -8,12 +8,13 @@
 <meta name="description" content="{% block description %}Apps and reference pages for nuclides and particles, from NNDC and Particle Data Group data.{% endblock %}">
 <link rel="icon" href="{{ root }}/static/icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="{{ root }}/static/site.css">
+<script src="{{ root }}/static/suggest.js" defer></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="site-header">
   <a class="site-name" href="{{ root }}/">Particle Playground</a>
-  <form class="search" role="search" action="{{ root }}/search">
+  <form class="search" role="search" action="{{ root }}/search" data-suggest="{{ root }}/api/suggest">
     <label class="visually-hidden" for="q">Search for a nuclide, a particle or a gamma energy</label>
     <input id="q" name="q" type="search" value="{{ q }}" placeholder="Cs-137, K+, 1460.8 keV" autocomplete="off" autocapitalize="off" spellcheck="false" required>
     <button type="submit">Search</button>

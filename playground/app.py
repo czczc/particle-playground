@@ -130,6 +130,17 @@ def api_particle(request: Request, name: str, con: sqlite3.Connection = Depends(
     return particles.particle(con, the_particle(name, con), prefix(request))
 
 
+@app.get("/api/suggest")
+def api_suggest(request: Request, q: str, limit: int = 8,
+                n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)) -> list[dict]:
+    """What a few typed characters could become, each with the page it leads to: nuclides (cs, 137, cs13),
+    particles (K, pi, 321), or an energy in keV. A particle name typed exactly comes first."""
+    root = prefix(request)
+    found = particles.suggest(p, q, root)
+    first = [x for x in found if x.pop("exact")]
+    return (first + nuclear.suggest(n, q, root) + [x for x in found if x not in first])[:limit]
+
+
 @app.get("/api/search")
 def api_search(q: str, n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)) -> dict:
     """Nuclides by name or element, gamma rays and beta-minus endpoints by energy, particles by name."""
