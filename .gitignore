@@ -1,0 +1,16 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Databases (built or downloaded, never committed)
+data/
+
+# IDE / local
+.idea/
+.claude/settings.local.json
+.DS_Store
+
+# Deployment material (server paths, hostnames, units, runbook) stays local
+deploy/
