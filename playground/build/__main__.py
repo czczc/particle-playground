@@ -9,18 +9,20 @@ import sys
 
 from playground.data import DATA, NUCLEAR
 
-from . import nudat
+from . import ensdf, nudat
 
 RAW = DATA / "raw"
 
 if sys.argv[1:] == ["fetch"]:
     nudat.fetch(RAW / "nudat")
+    ensdf.fetch(RAW / "ensdf")
 elif not sys.argv[1:]:
     tmp = NUCLEAR.with_suffix(".tmp")
     tmp.unlink(missing_ok=True)
     con = sqlite3.connect(tmp)
     con.execute("CREATE TABLE source (name TEXT PRIMARY KEY, url TEXT, version TEXT, sha256 TEXT)")
     nudat.load(con, RAW / "nudat")
+    ensdf.load(con, RAW / "ensdf")
     con.commit()
     con.execute("VACUUM")
     con.close()

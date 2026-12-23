@@ -1,5 +1,8 @@
 """The built databases against their sources. Skipped where data/ has not been built."""
+import collections
 import json
+import re
+import zipfile
 
 import pytest
 
@@ -89,6 +92,59 @@ def test_nuclear_counts_are_the_ones_the_exhibition_charts_state():
     assert one("SELECT count(*) FROM level WHERE idx = 0 AND half_life_s IS NOT NULL") == 2892
     assert one("SELECT count(*) FROM level WHERE idx = 0 AND mass_excess IS NOT NULL") == 3355
     assert one("SELECT count(*) FROM level WHERE idx = 0 AND mass_excess_systematics") == 807
+
+
+ENSDF = DATA / "raw" / "ensdf" / "ensdf_261207.zip"
+
+
+@pytest.mark.skipif(not (NUCLEAR.exists() and ENSDF.exists()), reason="data/ not built")
+def test_nuclear_has_every_ensdf_record_of_the_kinds_loaded():
+    """Count the records in the archive line by line, without the loader, and compare."""
+    want = collections.Counter()
+    z = zipfile.ZipFile(ENSDF)
+    for name in z.namelist():
+        for block in re.split(r"\n[ \t]*\n", z.read(name).decode("latin-1")):
+            lines = [line for line in block.split("\n") if line.strip()]
+            if not lines:
+                continue
+            dsid = lines[0][9:39]
+            kind = "adopted" if dsid.startswith("ADOPTED LEVELS") else "decay" if "DECAY" in dsid else "capture" if "(N,G)" in dsid else None
+            if kind is None:
+                continue
+            want[kind, "dataset"] += 1
+            for line in lines[1:]:
+                line = line.ljust(80)
+                if line[5] in " 1" and line[6] == " " and re.fullmatch(r"[LGBEA] |[PN][ 0-9]", line[7:9]):
+                    want[kind, line[7]] += 1
+    con = connect(NUCLEAR)
+    got = collections.Counter()
+    tables = {"ensdf_level": "'L'", "ensdf_gamma": "'G'", "ensdf_feeding": "t.kind", "ensdf_parent": "'P'", "ensdf_normalization": "'N'"}
+    for table, letter in tables.items():
+        for kind, record, n in con.execute(
+            f"SELECT d.kind, {letter}, count(*) FROM {table} t JOIN ensdf_dataset d ON d.id = t.dataset_id GROUP BY 1, 2"
+        ):
+            got[kind, record] = n
+    for kind, n in con.execute("SELECT kind, count(*) FROM ensdf_dataset GROUP BY 1"):
+        got[kind, "dataset"] = n
+    assert got == want
+    assert (got["adopted", "dataset"], got["adopted", "L"], got["adopted", "G"]) == (3446, 195309, 299670)
+
+
+@pytest.mark.skipif(not NUCLEAR.exists(), reason="data/ not built")
+def test_nuclear_ensdf_known_decays():
+    con = connect(NUCLEAR)
+    gammas = """SELECT g.energy, g.ri * n.nr AS per100, g.multipolarity, g.cc, l.energy_text, l.half_life, l.isomer
+                FROM ensdf_gamma g JOIN ensdf_dataset d ON d.id = g.dataset_id
+                JOIN ensdf_normalization n ON n.dataset_id = d.id AND n.idx = 0
+                JOIN ensdf_level l ON l.id = g.level_id WHERE d.dsid = ? ORDER BY g.ri DESC"""
+    co = [tuple(r) for r in con.execute(gammas, ("60CO B- DECAY (1925.28 D)",))][:2]
+    assert co == [(1332.492, 99.9826, "E2", 0.0001625, "1332.508", "0.9 PS", None),
+                  (1173.228, 99.85, "E2(+M3)", 0.0001722, "2505.748", "3.3 PS", None)]
+    cs = [tuple(r) for r in con.execute(gammas, ("137CS B- DECAY",))][0]
+    assert cs == (661.657, 85.1, "M4", 0.1124, "661.659", "2.552 M", "M")
+    feeds = con.execute("""SELECT l.energy_text, f.intensity, f.logft FROM ensdf_feeding f JOIN ensdf_dataset d ON d.id = f.dataset_id
+                           JOIN ensdf_level l ON l.id = f.level_id WHERE d.dsid = '137CS B- DECAY' ORDER BY l.idx""")
+    assert [tuple(r) for r in feeds] == [("0.0", 5.3, "12.079"), ("283.50", 0.00058, "16.61"), ("661.659", 94.7, "9.625")]
 
 
 @pytest.mark.skipif(not PDG.exists(), reason="PDG file not in data/")

@@ -18,12 +18,14 @@ Two SQLite files in `data/` (not in git), opened read-only by the app:
 - `nuclear.sqlite`: built here from NNDC's files.
 
 ```bash
-uv run python -m playground.build fetch    # downloads into data/raw/ (12 MB)
-uv run python -m playground.build          # writes data/nuclear.sqlite
+uv run python -m playground.build fetch    # downloads into data/raw/ (55 MB)
+uv run python -m playground.build          # writes data/nuclear.sqlite (89 MB, about 8 s)
 ```
 
-What `nuclear.sqlite` holds so far, all of it from the file NuDat 3 draws its chart from
-(https://www.nndc.bnl.gov/nudat3/, `data/output.json`); the numbers are NuDat's, unchanged:
+`nuclear.sqlite` so far has two sources. `source` records the address, date and checksum of each.
+
+**NuDat 3**, the file its chart is drawn from (https://www.nndc.bnl.gov/nudat3/, `data/output.json`).
+The numbers are NuDat's, unchanged.
 
 | Table | Rows | What |
 |---|---|---|
@@ -31,9 +33,25 @@ What `nuclear.sqlite` holds so far, all of it from the file NuDat 3 draws its ch
 | `level` | 4,106 | the ground state and the isomers on the chart: energy, mass excess, spin and parity, half-life, abundance |
 | `decay_mode` | 6,345 | the decay modes of each level with their shares |
 | `nuclide_value` | 71,829 | every other quantity with an uncertainty: binding and separation energies, Q values, first excited states, fission yields, deformation, thermal cross sections |
-| `source` | 1 | where each source file came from, its date and checksum |
 
-The column comments are in `playground/build/nudat.py`.
+**ENSDF**, the distribution of 7 December 2026 (https://www.nndc.bnl.gov/ensdfarchivals/): the adopted
+levels and gammas of every nuclide, every decay dataset and every (n,γ) dataset, 8,556 of the archive's
+20,138 datasets. Each field is kept as the evaluator wrote it, with a numeric copy for searching.
+Not loaded: the other reaction datasets, comments, references, and particle records.
+
+| Table | Rows | What |
+|---|---|---|
+| `ensdf_dataset` | 8,556 | 3,446 adopted, 4,490 decay, 620 capture; for a decay, the parent and the mode |
+| `ensdf_level` | 283,243 | energy, spin and parity, half-life, isomer mark |
+| `ensdf_gamma` | 518,169 | energy, intensity, multipolarity, mixing ratio, conversion coefficient, the level it leaves |
+| `ensdf_feeding` | 29,730 | β⁻, capture and β⁺, and α branches to each level, with log ft |
+| `ensdf_parent` | 4,572 | the decaying state: energy, spin and parity, half-life, Q |
+| `ensdf_normalization` | 4,616 | the factors that turn relative intensities into per 100 decays |
+
+NuDat and ENSDF are occasionally an evaluation apart (¹³⁷Cs: 30.007 y in NuDat, 30.08 y in this ENSDF
+decay dataset), and 42 nuclides ENSDF has are not on NuDat's chart.
+
+The column comments are in `playground/build/nudat.py` and `playground/build/ensdf.py`.
 
 ## Run
 
@@ -50,8 +68,8 @@ Then open http://127.0.0.1:8000/health or http://127.0.0.1:8000/docs.
 uv run pytest
 ```
 
-With `data/` built, the tests also compare every number in `nuclear.sqlite` with NuDat's file.
-Without it those tests are skipped.
+With `data/` built, the tests also compare every number in `nuclear.sqlite` with NuDat's file and
+count its ENSDF records against the archive. Without it those tests are skipped.
 
 ## Layout
 
