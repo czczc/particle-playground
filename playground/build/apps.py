@@ -1,14 +1,14 @@
 """Build each app's data bundle from the databases, with the app's own script.
 
-The bundles are written inside apps/<name>/ and are not in git. Order matters where one app reads
-another's bundle for its cross-links.
+The bundles are written inside apps/<name>/ and are not in git. What an app asks the API for as it goes
+is written as tables in data/apps.sqlite. Order matters where one app reads another's data.
 """
 import subprocess
 import sys
 import tempfile
 from pathlib import Path
 
-from playground.data import DATA, NUCLEAR, PDG
+from playground.data import APPDATA, DATA, NUCLEAR, PDG
 
 APPS = DATA.parent / "apps"
 PYTHON = [sys.executable, "-I"]
@@ -17,11 +17,11 @@ RAW = Path(tempfile.gettempdir()) / "reactor-antineutrinos-raw.json"     # betwe
 BUILDS = {
     "particle-flora": [*PYTHON, "tools/bake.py", DATA / "raw" / "particles" / "pdg_table.json", PDG],
     "particle-pins": [*PYTHON, "tools/bake.py", PDG],           # after particle-flora, which it links to
-    "pdg-history": [[*PYTHON, "tools/bake.py", PDG], ["node", "tools/stats.mjs"]],
-    "pdg-playbill": ["node", "tools/bake.mjs"],                 # from pdg-history's bundle
-    "decay-chains": [*PYTHON, "tools/bake.py", NUCLEAR],
-    "capture-skyline": [[*PYTHON, "tools/bake.py", NUCLEAR], [*PYTHON, "tools/bake_levels.py", NUCLEAR]],
-    "chart-of-nuclides": [*PYTHON, "tools/bake.py", NUCLEAR],  # after decay-chains and capture-skyline, whose bundles it reads
+    "pdg-history": [[*PYTHON, "tools/bake.py", PDG], ["node", "tools/stats.mjs"], [*PYTHON, "tools/tables.py", APPDATA]],
+    "pdg-playbill": ["node", "tools/bake.mjs"],                 # from what pdg-history's build left in data/work/
+    "decay-chains": [*PYTHON, "tools/bake.py", NUCLEAR, APPDATA],
+    "capture-skyline": [[*PYTHON, "tools/bake.py", NUCLEAR], [*PYTHON, "tools/bake_levels.py", NUCLEAR, APPDATA]],
+    "chart-of-nuclides": [*PYTHON, "tools/bake.py", NUCLEAR, APPDATA],  # after decay-chains and capture-skyline, whose data it reads
     "reactor-antineutrinos": [[*PYTHON, "tools/bake.py", NUCLEAR, RAW], ["node", "tools/fit.mjs", RAW]],
 }
 

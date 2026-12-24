@@ -41,7 +41,8 @@ comparisons, `and or not`, numbers with units (`3 d`, `1.5 MeV`, `10 My`, `5%`),
 - `core.js`: the data columns, the formula language, reactions, finding, formatting. No drawing.
 - `data.js` (1.5 MB): NuDat's chart data packed by `tools/bake.py`.
 - `tools/fetch.py` downloads NuDat's `data/output.json` (12 MB) into `tools/raw/` (not in git).
-  `tools/bake.py [date]` packs it; it also reads `../decay-chains/data.js` and `lines.js` for the γ lines, and
+  `tools/bake.py [date]` packs it; it also reads `../decay-chains/data.js` and that app's lines for the γ lines
+  (in Particle Playground the table `decay_chains_line` in `data/apps.sqlite`; in the exhibition `lines.js`), and
   `../capture-skyline/data.js` for which nuclides have a capture dataset.
   `node tools/check.mjs` checks the result.
 
@@ -63,7 +64,7 @@ distribution of 7 December 2026, as read for `decay-chains/`.
   shorter-lived isomer of the product are included once per decay that feeds it and marked (¹³⁷Cs: 661.66 keV,
   85.1). Kept: lines of at least 1 per 100 decays, or the three strongest; for datasets without a normalization the
   four strongest, marked relative. 1,760 nuclides have lines, 17,006 lines in all.
-  Known gap, inherited from `decay-chains/lines.js`: where a level below an isomer is also fed promptly, the prompt
+  Known gap, inherited from the decay-chains lines: where a level below an isomer is also fed promptly, the prompt
   part of its line can be missing (⁹⁹Mo shows 140.51 keV at 78.1 per 100 decays, all of it through ⁹⁹ᵐTc).
 - Colour scales run from the 2nd to the 98th percentile of the nuclides shown. Ramps: matplotlib's viridis and
   ColorBrewer's red–blue.

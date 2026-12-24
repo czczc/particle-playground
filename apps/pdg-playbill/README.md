@@ -20,7 +20,8 @@ Open `index.html`. It loads `data.js` (184 KB) and fonts from Google Fonts.
   it can be styled.
 - `data.js`: built by `tools/bake.mjs`; do not edit by hand.
 - `tools/bake.mjs`: `node tools/bake.mjs`. Reads the data packed for `../pdg-history`
-  (so that piece's `tools/bake.py` has to be run first on a new PDG file) and the key
+  (so that piece's `tools/bake.py` has to be run first on a new PDG file; in Particle Playground it leaves
+  them in `data/work/pdg-history-entries.json`) and the key
   `tools/technique.txt`.
 - `tools/technique.txt`: the PDG's own key to its technique codes, as downloaded from
   https://pdg.lbl.gov/rpp/encoders/technique.txt ("report generated November 17, 2014").

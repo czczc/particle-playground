@@ -1,25 +1,43 @@
 /* PDG history: the board. Drawing and controls; all numbers come from core.js. */
 (function () {
   'use strict';
-  var H = window.PDGH, STATS = window.PDG_STATS, EDS = H.editions, LAST = H.last, THIS = EDS[LAST];
+  var H = window.PDGH, STATS = null, EDS = H.editions, LAST = H.last, THIS = EDS[LAST];
   var $ = function (id) { return document.getElementById(id); };
   var S = { id: null, Q: null, si: 0, asOf: LAST, x0: null, x1: null, log: null, sel: null, tab: 'meas', listMode: 'contents', timer: null, view: 'hist', cardList: 'moves' };
   var HIT = [], GEO = null;
   var FAMILIES = [['G', 'Gauge and Higgs bosons'], ['L', 'Leptons'], ['Q', 'Quarks'], ['M', 'Mesons'], ['B', 'Baryons'], ['S', 'Other searches']];
   var CHIPS = [['S017T', 'n lifetime'], ['S043M', 'W mass'], ['S004.4', 'μ → e γ'], ['S067DM1', 'Δm²₃₂'], ['S018A-', 'Λ decay asymmetry'], ['S047T', 'Ω<sub>c</sub> lifetime'], ['M059M', 'η<sub>c</sub>(2S) mass'], ['S013T', 'K<sub>L</sub> lifetime']];
 
-  /* ---------- data ---------- */
-  var waiting = {};
-  function loadChunk(root) {
-    if (globalThis.PDG_CHUNKS[root]) return Promise.resolve(globalThis.PDG_CHUNKS[root]);
-    if (!waiting[root]) waiting[root] = new Promise(function (ok, fail) {
-      var s = document.createElement('script');
-      s.src = 'data/p/' + root + '.js';
-      s.onload = function () { ok(globalThis.PDG_CHUNKS[root]); };
-      s.onerror = function () { delete waiting[root]; fail(new Error('could not load ' + root)); };
-      document.head.appendChild(s);
+  /* ---------- data: the list of identifiers is data/index.js; the rest is asked of the site ---------- */
+  function ask(path) {
+    return fetch('../api/pdg-history/' + path, { signal: AbortSignal.timeout(30000) }).then(function (r) {
+      if (!r.ok) throw new Error(r.status + ' from ' + r.url);
+      return r.json();
     });
+  }
+  // What stands under one particle or section of the Review, asked for when it is first shown and kept.
+  var chunks = {}, waiting = {};
+  function loadChunk(root) {
+    if (chunks[root]) return Promise.resolve(chunks[root]);
+    if (!waiting[root]) waiting[root] = ask('entry/' + encodeURIComponent(root)).then(
+      function (c) { delete waiting[root]; chunks[root] = c; return c; },
+      function (e) { delete waiting[root]; throw e; });
     return waiting[root];
+  }
+  // The report card's numbers and the lists of moves, scale factors and searches, worked out over every entry when
+  // the site's data is built. Asked for as the page starts; if that fails the board still works, and the report
+  // card and the searches ask again when they are opened.
+  function loadStats() {
+    return ask('stats').then(function (s) {
+      STATS = s;
+      var cal = $('r-cal');
+      cal.max = STATS.cal.length - 1;
+      cal.value = Math.max(0, STATS.cal.findIndex(function (c) { return c.year === 1990; }));
+    });
+  }
+  function withStats(then) {
+    if (STATS) return then();
+    loadStats().then(then, function () { $('hindsight').innerHTML = '<span class="warn">The report card and the list of searches did not load: the site did not answer.</span>'; });
   }
 
   function series() { return S.Q && S.Q.series[S.si] || null; }
@@ -662,11 +680,11 @@
   }
 
   function aboutHTML() {
-    var c90 = STATS.cal.filter(function (c) { return c.year === 1990; })[0];
+    var c90 = STATS && STATS.cal.filter(function (c) { return c.year === 1990; })[0];
     return '<p>The Particle Data Group publishes the data behind its <i>Review of Particle Physics</i> as a database. Besides the current values it holds what the Summary Tables printed in every edition back to 1990, and for 128 long-known quantities back to 1958, together with the measurements of the current Listings. pdgLive, the PDG’s own browser, is where the current edition is read; this board shows how each number got there.</p>' +
       '<h3>Reading it</h3><ul><li>The white line and its band are the value and error the Review printed, edition by edition; a dot marks an edition in which it changed.</li><li>Yellow and blue marks are the measurements listed in the ' + THIS + ' edition, at their year of publication. Whether one is “used” is its status in ' + THIS + ', not at the time. Measurements the Listings have since dropped are not in the file.</li><li>Where the Review stretched an error by a scale factor S, the band has two tones: the inner one is the error before stretching.</li><li>“Ideogram” lays the measurements used for the ' + THIS + ' value side by side, with the Review’s ideogram of them underneath and each one’s share of χ² on the right. “Report card” has a list of the values printed with the largest S.</li><li>“Searches”, above the index, lists the ' + STATS.hunts.length + ' entries with ten or more published limits. A limit holds only under the assumption printed with it in the list, so two limits under one entry are often not limits on the same thing.</li><li>Move the edition slider, or press play, to see the board as it stood in an earlier year.</li><li>Scroll over the plot to zoom in time, drag to move, double-click for the whole history.</li><li>“Plain type” on the tray swaps the chalk for ordinary type on paper; the choice is remembered on this computer.</li></ul>' +
       '<h3>What was done to the numbers</h3><ul><li>Nothing is fitted or averaged here. Values, errors and the printed text are the database’s.</li><li>The one sum is in the ideogram view: χ² of the listed measurements about the book’s value, each with its own error on the side facing the book, with no correlations and none of the Review’s own cuts. It need not reproduce the printed S, and for a value that is a fit it is not the fit’s χ².</li><li>Where the file’s printed text and its stored number differ by a power of ten, the board says so and draws the stored number.</li><li>Where an entry was stored in another unit (GeV, then MeV) it is converted (' + STATS.units + ' series). Where the stored number jumps by a clean power of ten together with its error, the earlier editions are rescaled and the board says so (' + STATS.scaled + ' series).</li><li>A step is marked as a change of meaning, not a move, when each value lies more than 20 of the other’s error bars away, or when the value leaves its old error bar by more than 8 while its own error grows more than fivefold (' + STATS.broken + ' series). The rule is mine; the Listings are the authority.</li><li>Names are converted from the database’s plain notation (the Note tab and the tooltip on the name show the original).</li></ul>' +
-      '<h3>The report card</h3><p>For the ' + c90.year + ' edition: of ' + c90.n + ' Summary Table values that still exist, the ' + THIS + ' value lies within the old error bar for ' + (100 * c90.w1 / c90.n).toFixed(1) + '%, within two for ' + (100 * c90.w2 / c90.n).toFixed(1) + '% and within three for ' + (100 * c90.w3 / c90.n).toFixed(1) + '%. Only the old error is used. The later value is not the truth, the two often share data, and quantities that vanished from the tables are not counted, so the numbers describe the book, not a test of any one measurement.</p>' +
+      '<h3>The report card</h3><p>' + (!c90 ? '' : 'For the ' + c90.year + ' edition: of ' + c90.n + ' Summary Table values that still exist, the ' + THIS + ' value lies within the old error bar for ' + (100 * c90.w1 / c90.n).toFixed(1) + '%, within two for ' + (100 * c90.w2 / c90.n).toFixed(1) + '% and within three for ' + (100 * c90.w3 / c90.n).toFixed(1) + '%. ') + 'Only the old error is used. The later value is not the truth, the two often share data, and quantities that vanished from the tables are not counted, so the numbers describe the book, not a test of any one measurement.</p>' +
       '<h3>Source</h3><p>' + (H.info.citation || '') + '. Data file <code>' + H.esc(H.file) + '</code>, released ' + H.esc(H.info.data_release_timestamp || '') + ', from <a href="https://pdg.lbl.gov/2026/api/index.html" target="_blank" rel="noopener">pdg.lbl.gov/2026/api</a>, licence ' + H.esc(H.info.license || '') + '. The PDG asks that every item taken from its database be checked against the Review before it is used in a publication; the pdgLive link under each list opens the entry there. This page is not a PDG product.</p>';
   }
 
@@ -679,7 +697,7 @@
       b = ev.target.closest('button[data-root]');
       if (b) { var root = H.byId[b.dataset.root]; showContents(root); var first = root.ne || root.nm ? root : firstWithData(root); if (first) select(first.id); return; }
       if (ev.target.id === 'b-all') { showParticles(); return; }
-      if (ev.target.id === 'b-hunts') { showHunts(); return; }
+      if (ev.target.id === 'b-hunts') { withStats(showHunts); return; }
       b = ev.target.closest('#card-tabs button');
       if (b) { S.cardList = b.dataset.list; renderMoves(); return; }
       b = ev.target.closest('button[data-si]');
@@ -786,12 +804,9 @@
     }
     $('b-look').addEventListener('click', function () { setLook(!plainLook(), true); });
     window.addEventListener('storage', function (ev) { if (ev.key === 'pdg-history-look') setLook(ev.newValue === 'plain', false); });
-    $('b-card').addEventListener('click', function () { openCard(!$('card').classList.contains('down')); });
+    $('b-card').addEventListener('click', function () { if ($('card').classList.contains('down')) openCard(false); else withStats(function () { openCard(true); }); });
     $('b-card-close').addEventListener('click', function () { openCard(false); });
-    var cal = $('r-cal');
-    cal.max = STATS.cal.length - 1;
-    cal.value = Math.max(0, STATS.cal.findIndex(function (c) { return c.year === 1990; }));
-    cal.addEventListener('input', renderCard);
+    $('r-cal').addEventListener('input', renderCard);
     var about = $('about');
     $('b-about').addEventListener('click', function () { $('about-body').innerHTML = aboutHTML(); about.showModal(); });
     if (!('closedBy' in HTMLDialogElement.prototype)) about.addEventListener('click', function (event) {
@@ -824,5 +839,5 @@
   }
 
   window.PDG_APP = { S: S, select: select, setAsOf: setAsOf, buildPlot: buildPlot, buildIdeo: buildIdeo, csv: csv, openCard: openCard };
-  init();
+  loadStats().then(init, init);
 })();

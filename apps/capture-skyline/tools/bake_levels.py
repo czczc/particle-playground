@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Pack the level schemes of the same 287 datasets, read from the ENSDF archive, into ../levels.js for the cascade view.
+"""Pack the level schemes of the same 287 datasets, read from the ENSDF archive, into the playground's tables
+capture_skyline_scheme, _level and _gamma, which the cascade view asks the API for, a dataset at a time.
+
+  python tools/bake_levels.py /path/to/nuclear.sqlite /path/to/apps.sqlite      (python -m playground.build apps capture-skyline)
 
 CapGam lists gamma rays without saying which level each one leaves or reaches, so a single capture cannot be
 followed from it. ENSDF, which CapGam is built from, has that: every gamma record sits under the level it leaves.
 The level it reaches is found here as ENSDF itself defines it: the level nearest to (level energy - gamma energy -
 recoil), or the one named by FL= on a continuation record.
 
-Per dataset (key: CapGam's file name):
+Per dataset (key: CapGam's file name), as the API hands it to the page:
   A        mass number of the product
   cap      index of the capture state in lv, or -1 if the dataset has none
   gs       index of the ground state in lv, or -1
@@ -75,8 +78,47 @@ for d in export.capgam_records(CON):
         mine = {g[2] for g in gout if g[0] == cap}; theirs = {x['energy']['evaluatorInput'] for x in d['gammaRecords'] if x.get('isPrimaryGamma')}
         if mine != theirs: report.append((d['dsid'], 'primaries differ', len(mine), len(theirs), sorted(mine ^ theirs)[:4]))
     elif any(x.get('isPrimaryGamma') for x in d['gammaRecords']): report.append((d['dsid'], 'CapGam has primaries, no capture state found here'))
-js = 'window.CAPLEVELS = ' + json.dumps(out, separators=(',', ':'), ensure_ascii=False) + ';\n'
-open(os.path.join(HERE, '..', 'levels.js'), 'w', encoding='utf-8').write(js)
+OUT_DB = sqlite3.connect(sys.argv[2], isolation_level=None)
+OUT_DB.execute('BEGIN')                # the tables are replaced in one step: a running server sees the old ones or the new ones
+for t in ('scheme', 'level', 'gamma'): OUT_DB.execute(f'DROP TABLE IF EXISTS capture_skyline_{t}')
+OUT_DB.execute("""
+CREATE TABLE capture_skyline_scheme (  -- the level scheme of a CapGam dataset, from the ENSDF dataset it is made from
+    file TEXT PRIMARY KEY,             -- CapGam's name for the dataset: 2H_1H-N-G-E-THERMAL
+    a INTEGER NOT NULL,                -- mass number of the product
+    cap INTEGER NOT NULL,              -- the capture state: idx in capture_skyline_level, or -1 if the dataset has none
+    gs INTEGER NOT NULL,               -- the ground state, likewise
+    unplaced INTEGER NOT NULL,         -- gamma records that sit under no level
+    nr REAL,                           -- normalization (photons per 100 captures = RI x nr), null if ENSDF gives none
+    extra TEXT NOT NULL                -- JSON list: gamma records ENSDF has and CapGam's list does not, energies as written
+) WITHOUT ROWID""")
+OUT_DB.execute("""
+CREATE TABLE capture_skyline_level (
+    file TEXT NOT NULL REFERENCES capture_skyline_scheme,
+    idx INTEGER NOT NULL,              -- order in the ENSDF dataset
+    energy REAL,                       -- keV; for a capture state written SN (+ a neutron energy), worked out from NIST's masses
+    energy_text TEXT NOT NULL,         -- as written
+    spin_parity TEXT NOT NULL,         -- as written
+    doubtful INTEGER NOT NULL,         -- 1 if ENSDF marks the level with a question mark
+    PRIMARY KEY (file, idx)
+) WITHOUT ROWID""")
+OUT_DB.execute("""
+CREATE TABLE capture_skyline_gamma (   -- the gamma rays that sit under a level
+    file TEXT NOT NULL REFERENCES capture_skyline_scheme,
+    idx INTEGER NOT NULL,              -- order in the ENSDF dataset
+    from_level INTEGER NOT NULL,       -- idx of the level it leaves
+    to_level INTEGER NOT NULL,         -- idx of the level it reaches: the nearest to (level - gamma - recoil), or the one
+                                       -- FL= names; -1 if no level fits
+    energy_text TEXT NOT NULL,         -- energy and its uncertainty as written
+    ri REAL,                           -- relative photon intensity
+    cc REAL,                           -- total conversion coefficient
+    share REAL NOT NULL,               -- 1, or 1/n for a gamma placed under n levels with its intensity not divided
+    PRIMARY KEY (file, idx)
+) WITHOUT ROWID""")
+for file, v in out.items():
+    OUT_DB.execute('INSERT INTO capture_skyline_scheme VALUES (?, ?, ?, ?, ?, ?, ?)', (file, v['A'], v['cap'], v['gs'], v['un'], v['nr'], json.dumps(v['extra'], ensure_ascii=False)))
+    OUT_DB.executemany('INSERT INTO capture_skyline_level VALUES (?, ?, ?, ?, ?, ?)', [(file, i, *l) for i, l in enumerate(v['lv'])])
+    OUT_DB.executemany('INSERT INTO capture_skyline_gamma VALUES (?, ?, ?, ?, ?, ?, ?, ?)', [(file, i, *g) for i, g in enumerate(v['g'])])
+OUT_DB.execute('COMMIT'); OUT_DB.close()
 print('datasets', len(out), 'with a capture state', sum(1 for v in out.values() if v['cap'] >= 0), 'levels', sum(len(v['lv']) for v in out.values()),
-      'placed gammas', sum(len(v['g']) for v in out.values()), 'no final level', sum(1 for v in out.values() for g in v['g'] if g[1] < 0), 'bytes', len(js.encode()))
+      'placed gammas', sum(len(v['g']) for v in out.values()), 'no final level', sum(1 for v in out.values() for g in v['g'] if g[1] < 0))
 print('differences from CapGam flags:', len(report)); [print('  ', r) for r in report[:30]]

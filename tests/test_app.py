@@ -1,11 +1,14 @@
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 
 from playground.app import app
-from playground.data import NUCLEAR, PDG
+from playground.data import APPDATA, DATA, NUCLEAR, PDG, connect
 
 client = TestClient(app, follow_redirects=False)
 built = pytest.mark.skipif(not (NUCLEAR.exists() and PDG.exists()), reason="data/ not built")
+apps_built = pytest.mark.skipif(not (NUCLEAR.exists() and APPDATA.exists()), reason="data/apps.sqlite not built (python -m playground.build apps)")
 
 
 def test_health():
@@ -191,3 +194,130 @@ def test_page_links_to_the_apps():
     assert links["Particle Pins"] == "/particle-pins/#p=S010"
     prefixed = TestClient(app, root_path="/twister/particle-playground")
     assert prefixed.get("/api/particle/S010").json()["links"]["Particle Pins"] == "/twister/particle-playground/particle-pins/#p=S010"
+
+
+# ---- what the apps ask for as they go ----
+
+@apps_built
+def test_decay_chains_asks_for_the_lines_of_its_states():
+    """A state is Z·200+N and its place among the nuclide's states; the answer is in the shape the app keeps."""
+    lines = lambda states: client.get("/api/decay-chains/lines", params={"states": states}).json()
+    assert lines("11082.0,11281.1,16926.0") == {                       # 137Cs, 137mBa, 210Po
+        "11082.0.B-": [[283.5, 0.00058], []],                          # the 662 keV line is the isomer's, not 137Cs's
+        "11281.1.IT": [[661.66, 89.9], []],
+        "16926.0.a": [[803.04, 0.00122], [4516.6, 0.001233, 5304.3, 100.0]]}
+    assert lines("16482.0") == {} and lines("99999.9") == {}            # 208Pb is stable; no such nuclide
+    assert sorted(lines("16729.0")) == ["16729.0.B-", "16729.0.a"]     # 212Bi: every mode of a state at once
+    assert client.get("/api/decay-chains/lines").status_code == 422
+    assert client.get("/api/decay-chains/lines", params={"states": "137Cs"}).status_code == 422
+
+    # one line against the ENSDF record it was made from, by way of the site's own gamma search
+    k40 = client.get("/api/gammas", params={"energy": 1460.8}).json()[0]
+    assert (k40["parent"]["slug"], k40["energy"], k40["intensity"]) == ("K-40", "1460.820(5)", "99.46")
+    assert lines("3821.0") == {"3821.0.EC": [[1460.82, 99.46], []]}
+
+    con = connect(APPDATA)
+    count = lambda sql: con.execute(sql).fetchone()[0]
+    decays = "SELECT 1 FROM decay_chains_line {} GROUP BY z, n, state, mode"
+    assert count("SELECT count(*) FROM decay_chains_line") == 101035
+    assert count(f"SELECT count(*) FROM ({decays.format('')})") == 2987
+    assert count(f"SELECT count(*) FROM ({decays.format('WHERE NOT followed')})") == 33
+    assert count(f"SELECT count(*) FROM ({decays.format('')} HAVING min(intensity) < 0)") == 341      # relative intensities only
+    assert count("SELECT count(*) FROM decay_chains_line WHERE kind = 'a' AND intensity < 0") == 0
+
+
+@apps_built
+def test_decay_chains_searches_the_lines_by_energy():
+    near = lambda **q: client.get("/api/decay-chains/lines/near", params=q).json()
+    found = near(energy=661.66, window=0.05)
+    assert found["total"] == 7 and found["lines"][0] == [11281, 1, "IT", 661.66, 89.9]
+    assert found["lines"][3:] == [[15902, 0, "EC", 661.7, -61.54], [16113, 1, "EC", 661.7, -0.5614],       # equally near:
+                                  [12291, 0, "B-", 661.7, 0.2355], [12293, 1, "B-", 661.7, 0.126]]         # the stronger first
+    assert [x[4] for x in near(energy=661.66, window=0.05, least=1)["lines"]] == [89.9, -61.54]            # a relative one by its size
+    alphas = near(energy=5304, window=5, kind="a", limit=2)
+    assert alphas == {"total": 9, "lines": [[16926, 0, "a", 5304.3, 100.0], [19349, 0, "a", 5304.3, 5.0]]}
+    assert near(energy=1e6, window=1) == {"total": 0, "lines": []}
+    everything = near(energy=0, window=1e9, limit=0)["total"]
+    con = connect(APPDATA)
+    assert everything == con.execute("SELECT count(*) FROM decay_chains_line WHERE kind = 'g' AND followed").fetchone()[0] == 98678
+    assert client.get("/api/decay-chains/lines/near", params={"energy": 1, "window": 1, "kind": "x"}).status_code == 422
+
+
+@apps_built
+def test_capture_skyline_asks_for_a_level_scheme():
+    """Hydrogen whole: two levels, and the one gamma ray from the capture state to the ground state."""
+    assert client.get("/api/capture-skyline/levels/2H_1H-N-G-E-THERMAL").json() == {
+        "A": 2, "cap": 1, "gs": 0, "lv": [[0.0, "0.0", "1+", 0], [2224.573, "2224.5725", "0+,1+", 0]],
+        "g": [[1, 0, "2223.245 3", 100.0, None, 1.0]], "un": 0, "nr": 1.0, "extra": []}
+    ar = client.get("/api/capture-skyline/levels/41AR_40AR-N-G-POL-N-G-E-THERMAL").json()
+    assert (ar["A"], ar["cap"], ar["gs"], len(ar["lv"]), len(ar["g"]), ar["un"], ar["nr"]) == (41, 20, 0, 21, 38, 8, 0.93)
+    assert ar["lv"][ar["cap"]][:3] == [6098.9, "6098.9", "1/2+"]
+    assert [20, 4, "4745.0 8", 55.0, None, 1.0] in ar["g"] and ar["lv"][4][1] == "1353.9"        # the strongest primary: 55 × 0.93 = 51.2 per 100
+    assert client.get("/api/capture-skyline/levels/nope").status_code == 404
+
+    brief = client.get("/api/capture-skyline/levels").json()
+    assert brief["2H_1H-N-G-E-THERMAL"] == [2, 1, 0] and brief["41AR_40AR-N-G-POL-N-G-E-THERMAL"] == [21, 20, 0]
+    assert (len(brief), sum(1 for _, cap, gs in brief.values() if cap >= 0 and gs >= 0)) == (287, 246)
+    con = connect(APPDATA)
+    count = lambda sql: con.execute(sql).fetchone()[0]
+    assert sum(b[0] for b in brief.values()) == count("SELECT count(*) FROM capture_skyline_level") == 17228
+    assert (count("SELECT count(*) FROM capture_skyline_gamma"), count("SELECT count(*) FROM capture_skyline_gamma WHERE to_level < 0")) == (51186, 4)
+    # every scheme is of a CapGam dataset, and every CapGam dataset has one
+    nuclear = connect(NUCLEAR)
+    assert set(brief) == {r[0] for r in nuclear.execute("SELECT file_name FROM capgam_dataset")}
+
+
+@pytest.mark.skipif(not PDG.exists(), reason="PDG file not in data/")
+def test_pdg_history_asks_for_a_particle():
+    """The neutron: its lifetime as the 2026 Summary Table has it, and the newest measurement with its reference."""
+    n = client.get("/api/pdg-history/entry/S017").json()
+    assert (list(n), len(n["q"]), len(n["refs"])) == (["q", "refs"], 33, 166)
+    lifetime = n["q"]["S017T"]
+    assert (list(lifetime), len(lifetime["d"]), len(lifetime["m"])) == (["d", "m", "t"], 25, 30)
+    assert lifetime["d"][-1] == [[[53, 53, 0]], "AC", 1, "", 878.34745, 0.435740610729, 0.41281788864, 1.81, "s", "878.3+-0.4", 0, 0, 0, ""]
+    stored = connect(PDG).execute("SELECT value, error_positive, display_value_text FROM pdgdata WHERE pdgid = 'S017T' AND edition = '2026' AND value_type = 'AC'").fetchone()
+    assert tuple(stored) == (878.34744955067299, 0.43574061072923193, "878.3+-0.4")       # copied, rounded far below the error
+    first = lifetime["m"][0]
+    assert first == [13, "CNTR", "UCN magneto-gravit. trap", "877.82 +-0.22 +0.20-0.17", 0, 0, "s", "", 3, 877.82, 0.297321374946, 0.278028775489]
+    assert n["refs"][first[0]][:4] == ["MUSEDINOVIC 2025 ", 2025, "PR C111 045501", "10.1103/PhysRevC.111.045501"]
+    assert client.get("/api/pdg-history/entry/S017T").status_code == 404        # below a root
+    assert client.get("/api/pdg-history/entry/nope").status_code == 404
+
+
+ENTRIES = DATA / "work" / "pdg-history-entries.json"
+
+
+@pytest.mark.skipif(not (PDG.exists() and ENTRIES.exists()), reason="pdg-history not built (python -m playground.build apps)")
+def test_pdg_history_entries_hold_every_measurement_and_value_of_the_pdg():
+    """All entries, as the app's build made them with the function the API uses, recounted against the PDG's file."""
+    entries = json.loads(ENTRIES.read_text())
+    db = connect(PDG)
+    count = lambda sql: db.execute(sql).fetchone()[0]
+    nodes = [n for e in entries.values() for n in e["q"].values()]
+    assert len(entries) == 460 and all(e is not None for e in entries.values())
+    assert sum(len(n.get("m", ())) for n in nodes) == count("SELECT count(*) FROM pdgmeasurement") == 43872
+    # a run stands for the editions it spans: together they are every row of pdgdata, less the 109 rows of the file that
+    # repeat another row of the same identifier and edition column for column (69 of them in 1970, 32 in 1965)
+    rows = sum(last - first + 1 for n in nodes for run in n.get("d", ()) for first, last, _ in run[0])
+    repeats = count("""SELECT sum(c - 1) FROM (SELECT count(*) c FROM pdgdata GROUP BY pdgid, edition, value_type, in_summary_table,
+        limit_type, value, error_positive, error_negative, scale_factor, unit_text, display_value_text, display_power_of_ten,
+        display_in_percent, confidence_level, comment)""")
+    assert (rows, repeats) == (count("SELECT count(*) FROM pdgdata") - repeats, 109) and rows + repeats == 352047
+    assert sum(1 for n in nodes if "d" in n) == count("SELECT count(DISTINCT pdgid) FROM pdgdata") == 18915
+    for root in ("S017", "S003", "B130"):                                        # what the page is given is the same
+        assert client.get(f"/api/pdg-history/entry/{root}").json() == entries[root], root
+
+
+STATS = DATA / "work" / "pdg-history-stats.json"
+
+
+@pytest.mark.skipif(not (APPDATA.exists() and STATS.exists()), reason="pdg-history not built (python -m playground.build apps)")
+def test_pdg_history_asks_for_its_statistics():
+    """The tables give back what the app's engine worked out (tools/stats.mjs), whole."""
+    stats = client.get("/api/pdg-history/stats").json()
+    assert stats == json.loads(STATS.read_text())
+    assert (len(stats["cal"]), len(stats["jumps"]), len(stats["tense"]), len(stats["hunts"])) == (47, 120, 174, 158)
+    assert stats["jumps"][0] == ["M004.20", 2007, 2008, 33.6] and stats["tense"][0] == ["B130M0", 7.22, 0, 1] and stats["hunts"][0] == ["S000M", 27, 1968, 2025]
+    c = next(c for c in stats["cal"] if c["year"] == 1990)
+    assert sum(c["hist"]) + c["out"] == c["n"] and c["w1"] <= c["w2"] <= c["w3"] <= c["n"] and len(c["hist"]) == 50
+    assert {k: stats[k] for k in ("counted", "moves3", "moves5", "withS", "ideograms")} == {"counted": 7112, "moves3": 328, "moves5": 117, "withS": 1040, "ideograms": 2112}

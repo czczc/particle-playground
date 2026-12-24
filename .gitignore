@@ -19,5 +19,3 @@ deploy/
 # cross-section apps) copied from where the apps were first made
 apps/*/data.js
 apps/*/data/
-apps/decay-chains/lines.js
-apps/capture-skyline/levels.js

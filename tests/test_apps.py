@@ -2,16 +2,22 @@
 
 An app's data is checked here, in Python, against the database it was built from. An app's calculations
 are JavaScript that runs in the browser, so their checks are JavaScript too (apps/<name>/tools/check.mjs):
-each is run here with node, and has to end without a failure. A test is skipped where its app's bundle has
+each is run here with node, and has to end without a failure. Where a page asks the site's API for data, so
+does its check: a site is started for them on a port of its own. A test is skipped where its app's bundle has
 not been built, and the JavaScript checks where node is not installed. A Neutron in Matter's check is a
 simulation that takes most of a minute, so it is left out here: `node tools/check.mjs` in its folder runs it.
 """
 import collections
 import json
 import math
+import os
 import re
 import shutil
+import socket
 import subprocess
+import sys
+import time
+import urllib.request
 from pathlib import Path
 
 import pytest
@@ -37,12 +43,35 @@ def bundle(app: str, file: str = "data.js") -> dict:
 
 # ---- the calculations: each app's JavaScript checks ----
 
+@pytest.fixture(scope="session")
+def site():
+    """The address of this site, running for as long as the tests do."""
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    address = f"http://127.0.0.1:{port}"
+    server = subprocess.Popen([sys.executable, "-m", "uvicorn", "playground.app:app", "--port", str(port), "--log-level", "warning"],
+                              cwd=APPS.parent)
+    try:
+        for _ in range(100):
+            try:
+                urllib.request.urlopen(address + "/health").close()
+                break
+            except OSError:
+                time.sleep(0.1)
+        yield address
+    finally:
+        server.terminate()
+        server.wait()
+
+
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 @pytest.mark.parametrize("app", CHECKS)
-def test_the_apps_own_checks_of_its_calculations(app):
+def test_the_apps_own_checks_of_its_calculations(app, site):
     if not ((APPS / app / "data.js").exists() or (APPS / app / "data").is_dir()):
         pytest.skip(f"{app}: bundle not built")
-    run = subprocess.run([NODE, "tools/check.mjs"], cwd=APPS / app, capture_output=True, text=True, timeout=600)
+    run = subprocess.run([NODE, "tools/check.mjs"], cwd=APPS / app, capture_output=True, text=True, timeout=600,
+                         env=os.environ | {"PLAYGROUND": site})
     report = run.stdout + run.stderr
     assert run.returncode == 0 and "FAIL" not in report, report[-4000:]
     if app == "particle-flora":           # this one prints what it found and leaves the verdict to its reader

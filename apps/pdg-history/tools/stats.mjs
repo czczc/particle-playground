@@ -1,10 +1,10 @@
-// Runs the engine over every identifier and writes data/stats.js: how old error bars
-// fared against the latest edition, and the largest moves between editions.
+// Runs the engine over every identifier and works out how old error bars fared against the latest
+// edition, and the largest moves between editions. Writes pdg-history-stats.json in the playground's
+// work folder; tools/tables.py stores it in the database, where the page asks for it.
 //   node tools/stats.mjs
 import { writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
-import { H, all, chunkOf } from './load.mjs';
+import { H, all, chunkOf, work } from './load.mjs';
 const years = H.editions.filter((y) => y >= 1964 && y < H.editions[H.last]);
 const R = H.reportCard(all, years);
 const cal = years.map((y) => R.cal[y]).filter((c) => c.n >= 50);
@@ -33,7 +33,7 @@ for (const n of H.nodes) {
 }
 const hunts = found.filter((h) => !through.has(h[0]));
 const out = { cal, jumps, counted: R.counted, moves3: R.jumps.length, moves5: R.jumps.filter((j) => Math.abs(j.pull) >= 5).length, series, scaled, units, broken, tense, withS, ideograms, hunts };
-writeFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'data', 'stats.js'), 'globalThis.PDG_STATS=' + JSON.stringify(out) + ';\n');
+writeFileSync(path.join(work, 'pdg-history-stats.json'), JSON.stringify(out) + '\n');
 console.log('summary-table series with a value and an error:', R.counted, '| series', series, 'rescaled by a power of ten', scaled, 'unit converted', units, 'with a break', broken);
 for (const c of cal) if ([1970, 1980, 1990, 1994, 1998, 2002, 2006, 2010, 2014, 2018, 2022, 2025].includes(c.year))
   console.log(c.year, 'n', c.n, 'same', c.same, 'within 1,2,3:', (100 * c.w1 / c.n).toFixed(1), (100 * c.w2 / c.n).toFixed(1), (100 * c.w3 / c.n).toFixed(1), 'beyond 5:', c.over5, 'set aside (break):', c.broken);

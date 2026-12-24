@@ -1,10 +1,16 @@
 // node tools/check.mjs : checks the numbers behind the page (no browser needed)
+// The level schemes come from the site's API, as they do on the page, so the site has to be running:
+//   uv run uvicorn playground.app:app          (in the repository's folder; this script asks http://127.0.0.1:8000)
+//   PLAYGROUND=http://127.0.0.1:8765 node tools/check.mjs          for a site somewhere else
+// `uv run pytest` starts one of its own for this.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
 globalThis.window = globalThis;
-for (const f of ['data.js', 'levels.js', 'core.js', 'cascade-core.js', 'scheme2d.js']) (0, eval)(readFileSync(join(here, '..', f), 'utf8'));
+const SITE = (process.env.PLAYGROUND || 'http://127.0.0.1:8000').replace(/\/$/, '');
+globalThis.CAPTURE_API = SITE + '/api/capture-skyline/';
+for (const f of ['data.js', 'core.js', 'cascade-core.js', 'scheme2d.js']) (0, eval)(readFileSync(join(here, '..', f), 'utf8'));
 const { DS, books, findNucleus, findLines, parseMaterial, mix, fmtTok, fmtXs } = globalThis.CORE;
 let bad = 0;
 const ok = (name, cond, note = '') => { console.log((cond ? 'ok   ' : 'FAIL ') + name + (note ? '  [' + note + ']' : '')); if (!cond) bad++; };
@@ -52,9 +58,13 @@ ok('nonsense is refused', !!parseMaterial('Xx2').error && !!parseMaterial('H2O +
   ok('caption: the two lowest roofs past calcium are 208Pb (N = 126) and 136Xe (N = 82)', low.map(d => d.name + ' N=' + (d.a - d.z)).join() === '²⁰⁸Pb N=126,¹³⁶Xe N=82', low.map(d => d.sn).join());
 }
 // ---- one capture at a time (levels.js, cascade-core.js) ----
-{ const { scheme, capture, routes, grade } = globalThis.CASCADE, U = 931494.10242;
+{ const { load, brief, scheme, capture, routes, grade } = globalThis.CASCADE, U = 931494.10242;
+  ok('no scheme in brief before the first is fetched', brief(H) === null);
+  try { for (let k = 0; k < DS.length; k += 24) await Promise.all(DS.slice(k, k + 24).map(load)); }
+  catch (e) { console.log(`FAIL the site at ${SITE} did not give what was asked for (${e.cause?.code || e.message}): start it, or name it in PLAYGROUND`); process.exit(1); }
   const walkable = DS.filter(d => grade(scheme(d)).ok);
-  ok('level schemes for all 287 datasets; 246 can be walked from a capture state', Object.keys(globalThis.CAPLEVELS).length === 287 && walkable.length === 246, walkable.length);
+  ok('level schemes for all 287 datasets; 246 can be walked from a capture state', DS.length === 287 && walkable.length === 246, walkable.length);
+  ok('the list of schemes in brief says the same of every one: its levels, and whether it can be walked', DS.every(d => brief(d).levels === scheme(d).lv.length && grade(brief(d)).ok === grade(scheme(d)).ok));
   const sH = scheme(H), eH = capture(sH), rH = eH.steps[0].t.E ** 2 / (2 * 2 * U);
   ok('hydrogen: one gamma ray of 2223.245 keV plus 1.327 keV of recoil is the 2224.57 keV released', eH.steps.length === 1 && Math.abs(eH.steps[0].t.E + rH - H.sn) < 0.02, (eH.steps[0].t.E + rH).toFixed(3));
   const sAr = scheme(Ar), top = routes(sAr, 1)[0];

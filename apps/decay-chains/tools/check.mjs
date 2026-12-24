@@ -1,10 +1,16 @@
 // node tools/check.mjs : checks core.js against results known independently.
+// The lines come from the site's API, as they do on the page, so the site has to be running:
+//   uv run uvicorn playground.app:app          (in the repository's folder; this script asks http://127.0.0.1:8000)
+//   PLAYGROUND=http://127.0.0.1:8765 node tools/check.mjs          for a site somewhere else
+// `uv run pytest` starts one of its own for this.
 import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
-const ctx = { Math, Map, Set, Float64Array, String, Number, isNaN, Infinity, console }; ctx.globalThis = ctx; ctx.window = ctx;
+const SITE = (process.env.PLAYGROUND || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const ctx = { Math, Map, Set, Float64Array, String, Number, isNaN, Infinity, console, fetch, AbortSignal, URLSearchParams, EWD_API: SITE + '/api/decay-chains/' }; ctx.globalThis = ctx; ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['data.js', 'lines.js', 'core.js']) vm.runInContext(fs.readFileSync(path.join(here, '..', f), 'utf8'), ctx);
+for (const f of ['data.js', 'core.js']) vm.runInContext(fs.readFileSync(path.join(here, '..', f), 'utf8'), ctx);
 const E = ctx.EWD;
+try { await E.loadLines([E.find('238U')]); } catch (e) { console.log(`FAIL the site at ${SITE} did not give what was asked for (${e.cause?.code || e.message}): start it, or name it in PLAYGROUND`); process.exit(1); }
 let bad = 0;
 const ok = (cond, msg) => { if (!cond) { bad++; console.log('FAIL', msg); } else console.log('ok  ', msg); };
 const rel = (a, b) => Math.abs(a - b) / Math.abs(b);
@@ -44,7 +50,7 @@ ok(Math.abs(li['B-'] - 7.9) < 0.01, 'plain beta-minus of 11Li is 100 minus the d
 { const hl = E.byHalfLife(Math.log10(6.0 * 3600), Math.log10(1.1));
   console.log('     half-life 6.0 h within 10%:', hl.length, 'states, first:', hl.slice(0, 6).map(r => r.u.name + (r.iso ? 'm' : '') + ' ' + r.hl).join(' | '));
   ok(hl.some(r => r.u.name === '99Tc' && r.iso), 'the half-life search finds the 6 h isomer of 99Tc');
-  const al = E.byLine('a', 5304, 5); console.log('     alpha lines at 5304 +- 5 keV:', al.map(r => `${r.st.name} ${r.e} (${r.i})`).join(' | '));
+  const al = await E.byLine('a', 5304, 5); console.log('     alpha lines at 5304 +- 5 keV:', al.map(r => `${r.st.name} ${r.e} (${r.i})`).join(' | '));
   ok(al[0].st.name === '210Po' && al[0].e === 5304.3 && al[0].i === 100, 'the nearest measured alpha line to 5304 keV is 210Po, 5304.3 keV, 100%');
   const be = E.byDecay('beta', 18.6, 1); ok(be.some(r => r.st.name === '3H'), `beta-minus with Q near 18.6 keV: ${be.map(r => r.st.name + ' ' + E.keV(r.e)).join(', ')}`);
   const pa = E.parents(E.find('208Pb')); console.log('     208Pb is fed by:', pa.map(r => `${r.from.name} ${E.modeText(r.b.code)} ${E.percent(r.b.share)}`).join(' | '));
@@ -56,18 +62,20 @@ ok(Math.abs(li['B-'] - 7.9) < 0.01, 'plain beta-minus of 11Li is 100 minus the d
   for (const [from, to, lo, hi] of [['99Mo', '99mTc', 0.870, 0.890], ['137Cs', '137mBa', 0.940, 0.950], ['234Th', '234mPa', 0.99, 1], ['131I', '131mXe', 0.010, 0.012], ['135I', '135mXe', 0.15, 0.18], ['95Zr', '95mNb', 0.008, 0.013], ['113Sn', '113mIn', 0.999, 1]])
     ok(share(from, to) >= lo && share(from, to) <= hi, `${from} ends in ${to} in ${E.percent(share(from, to))} of its decays`);
   ok(E.find('207Bi') && !E.get(82, 125).states.some(s => s.s > 0), '207mPb (0.8 s, drops to the ground state) is folded into 207Bi decay, not a tile');
+  const u8 = E.network(E.find('238U'));
+  await E.loadLines([...u8.nodes.map(nd => nd.st), ...['208Tl', '60Co', '40K', '137mBa', '137Cs', '99mTc', '22Na'].map(E.find)]);
   const line = (name, code, e) => (E.lines(E.find(name), code) || { g: [], a: [] });
   const g = (name, code, e) => (line(name, code).g.find(l => Math.abs(l[0] - e) < 0.3) || [0, 0])[1], a = (name, e) => (line(name, 'a').a.find(l => Math.abs(l[0] - e) < 1) || [0, 0])[1];
   for (const [name, code, e, want, tol] of [['214Bi', 'B-', 609.3, 45.5, 0.6], ['214Pb', 'B-', 351.9, 35.6, 0.6], ['208Tl', 'B-', 2614.5, 99.75, 0.1], ['60Co', 'B-', 1332.5, 99.98, 0.02], ['40K', 'EC', 1460.8, 99.5, 0.6], ['137mBa', 'IT', 661.66, 89.9, 0.3], ['99mTc', 'IT', 140.5, 89, 1], ['234mPa', 'B-', 1001.0, 0.84, 0.03], ['226Ra', 'a', 186.2, 3.6, 0.2], ['22Na', 'EC', 1274.5, 99.94, 0.05]])
     ok(Math.abs(g(name, code, e) - want) <= tol, `${name}: ${e} keV, ${g(name, code, e)} photons per 100 ${code} decays`);
   ok(g('137Cs', 'B-', 661.66) === 0, 'the 662 keV line is under 137mBa, not under 137Cs');
   ok(a('210Po', 5304.3) === 100 && Math.abs(a('226Ra', 4784.3) - 93.84) < 0.3 && Math.abs(a('238U', 4198) - 79) < 2, `alpha lines: 210Po 5304.3 keV ${a('210Po', 5304.3)}%, 226Ra 4784.3 keV ${a('226Ra', 4784.3)}%, 238U 4198 keV ${a('238U', 4198)}%`);
-  const k40 = E.byLine('g', 1460.8, 1, 1).filter(r => r.i > 50).map(r => r.st.name); ok(k40.includes('40K'), `strong gamma lines within 1 keV of 1460.8: ${k40.join(', ')}`);
-  const u8 = E.network(E.find('238U')), top = E.chainLines(u8, E.evolve(u8, Infinity).gone).slice(0, 6);
+  const k40 = (await E.byLine('g', 1460.8, 1, 1)).filter(r => r.i > 50).map(r => r.st.name); ok(k40.includes('40K'), `strong gamma lines within 1 keV of 1460.8: ${k40.join(', ')}`);
+  const top = E.chainLines(u8, E.evolve(u8, Infinity).gone).slice(0, 6);
   console.log('     238U network, gamma per 100 atoms:', top.map(l => `${l.e} ${u8.nodes[l.from].st.name} ${(l.x * 100).toFixed(2)}`).join(' | '));
   ok(top[0].e === 609.32 && Math.abs(top[0].x - 0.4545 * 0.9998) < 0.002, 'the strongest line of the 238U network is 609.3 keV of 214Bi, 45.4 per 100 atoms');
-  let n = 0, lines = 0, rel = 0; for (const key in ctx.EWD_LINES) { n++; lines += (ctx.EWD_LINES[key][0].length + ctx.EWD_LINES[key][1].length) / 2; rel += ctx.EWD_LINES[key][0][1] < 0; }
-  console.log(`     lines.js: ${n} decays, ${lines} lines, ${rel} decays with relative intensities only; states followed: ${E.states.size} (${[...E.states.values()].filter(s => s.s > 0).length} isomers)`); }
+  ok(E.lines(E.find('232Th'), 'a') === null && (await E.loadLines([E.find('232Th')]), E.lines(E.find('232Th'), 'a').a.length > 0), 'a state has no lines until they are fetched');
+  console.log('     the totals of the table of lines, and what the API answers: in the site\'s tests (tests/test_app.py)'); }
 
 // 3. networks
 const th = net('232Th'), u8 = net('238U');

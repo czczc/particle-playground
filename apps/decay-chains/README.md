@@ -3,10 +3,14 @@
 > In Particle Playground this app's data is built from the site's databases:
 > `uv run python -m playground.build apps decay-chains`. Where the text below speaks of downloading
 > or of `tools/raw/`, it describes the copy in the exhibition, where the app was first made.
+>
+> The γ and α lines are not in a file of the app's any more: the page asks the site for them
+> (`/api/decay-chains/lines`, `/api/decay-chains/lines/near`), a network at a time. So this copy needs the
+> site running and does not work opened as a file from disk; the exhibition's copy still does.
 
 A tool: a nuclide's whole decay network from NuDat 3, every branch down to what no longer decays, drawn
 like a transit diagram, with a ledger of numbers beside it. Isomers are followed, and each decay carries its
-measured γ and α lines from ENSDF. Open `index.html`; it works from a file.
+measured γ and α lines from ENSDF.
 A link such as `index.html#222Rn` or `index.html#99mTc` opens on that nuclide or isomer.
 
 ## Reading the diagram
@@ -50,10 +54,14 @@ A link such as `index.html#222Rn` or `index.html#99mTc` opens on that nuclide or
 - `index.html`, `style.css`, `app.js` (the page), `core.js` (states, branches, network, time evolution, lines,
   searches, text; no drawing).
 - `data.js`: NuDat's chart data, packed, with the isomer feeding worked out from ENSDF (445 KB).
-- `lines.js`: γ and α lines from ENSDF, 101,035 lines for 2,987 decays (1.4 MB).
+- The γ and α lines from ENSDF, 101,035 lines for 2,987 decays, are the table `decay_chains_line` in the site's
+  `data/apps.sqlite`, written by `tools/bake.py`. `core.js` fetches the lines of a network's states when the network
+  is drawn and keeps them; Find's search by γ or α energy is run by the site.
 - `tools/fetch.py` downloads NuDat's `data/output.json` (12 MB) and the ENSDF distribution (42 MB) into `tools/raw/`
   (not in git); `tools/bake.py [date]` packs both, with `tools/ensdf_decay.py` reading ENSDF;
-  `node tools/check.mjs` checks the logic; the site's tests check `data.js` against NuDat.
+  `node tools/check.mjs` checks the logic, and needs the site running because it asks for the lines as the page does
+  (`uv run pytest` starts one for it); the site's tests check `data.js` against NuDat, and the lines' table and
+  the two addresses that serve it.
 
 ## What the data can and cannot say
 

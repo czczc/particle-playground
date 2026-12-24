@@ -1,15 +1,17 @@
 // Loads the baked data and the engine into Node, for tools/stats.mjs and tools/check.mjs.
-import { readFileSync, readdirSync } from 'node:fs';
+// The page asks the site for one particle or section at a time; these tools need all of them, and read them from
+// the playground's work folder, where tools/bake.py puts them (data/work/, beside the databases; not served).
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 const here = path.dirname(fileURLToPath(import.meta.url));
-const data = path.join(here, '..', 'data');
-vm.runInThisContext(readFileSync(path.join(data, 'index.js'), 'utf8'));
-export const chunks = {};
-globalThis.PDG_CHUNK = (root, c) => { chunks[root] = c; };
-for (const f of readdirSync(path.join(data, 'p'))) vm.runInThisContext(readFileSync(path.join(data, 'p', f), 'utf8'));
+export const work = path.join(process.env.PLAYGROUND_DATA || path.join(here, '..', '..', '..', 'data'), 'work');
+vm.runInThisContext(readFileSync(path.join(here, '..', 'data', 'index.js'), 'utf8'));
+export let chunks;
+try { chunks = JSON.parse(readFileSync(path.join(work, 'pdg-history-entries.json'), 'utf8')); }
+catch (e) { console.log(`FAIL ${e.message}\n     build it: uv run python -m playground.build apps pdg-history`); process.exit(1); }
 const make = createRequire(import.meta.url)('../core.js');
 export const H = make(globalThis.PDG_INDEX);
 export const chunkOf = (n) => chunks[H.nodes[n.root].id];

@@ -3,6 +3,10 @@
 > In Particle Playground this app's data is built from the site's databases:
 > `uv run python -m playground.build apps capture-skyline`. Where the text below speaks of downloading
 > or of `tools/raw/`, it describes the copy in the exhibition, where the app was first made.
+>
+> The level schemes of the second view are not in a file of the app's any more: `cascade.html` asks the site
+> for them (`/api/capture-skyline/levels`, and `/api/capture-skyline/levels/<dataset>` when a nucleus is chosen).
+> So that view needs the site running and does not work opened as a file from disk; the exhibition's copy still does.
 
 Every thermal-neutron capture gamma ray in CapGam, drawn as a city at night. Open `index.html`; nothing to build.
 
@@ -22,7 +26,8 @@ A link opens it on a nucleus: `cascade.html#n=Ar40`.
 
 CapGam cannot drive this, because it lists gamma rays without the level each one leaves. The ladders come from the
 same 287 datasets in ENSDF (the distribution of 7 December 2026), which CapGam is built from. `tools/bake_levels.py`
-finds each dataset by its name, checks its gamma rays against CapGam's list, and writes `levels.js`.
+finds each dataset by its name, checks its gamma rays against CapGam's list, and writes the tables
+`capture_skyline_scheme`, `_level` and `_gamma` in the site's `data/apps.sqlite`.
 
 - 268 datasets have exactly CapGam's gamma rays; in 19 ENSDF has a few more (kept, and listed under `extra`).
 - 246 datasets have a capture state with gamma rays under it and can be walked. In 261 of the 287, the gamma rays
@@ -82,8 +87,8 @@ intensities, or a PRIMARY and SECONDARY pair together.
 ```sh
 python3 tools/fetch.py    # downloads into tools/raw/ (one request per dataset, about two minutes, and the ENSDF archive, 42 MB)
 python3 tools/bake.py     # writes data.js
-python3 tools/bake_levels.py   # writes levels.js
-node tools/check.mjs      # checks the numbers
+python3 tools/bake_levels.py   # writes the level schemes (in Particle Playground: tables in data/apps.sqlite)
+node tools/check.mjs      # checks the numbers (in Particle Playground it asks the site for the level schemes, so the site has to be running; `uv run pytest` starts one for it)
 ```
 
 `tools/` is not part of the page and is not deployed.

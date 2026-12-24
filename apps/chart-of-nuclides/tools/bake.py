@@ -8,12 +8,13 @@ binding and separation energies, ten Q values, the first excited states, deforma
 fission yields, and the discovery record.
 
 The gamma lines are not in NuDat's chart file. They come from the ENSDF decay datasets as already read for the
-decay-chains piece (../decay-chains/lines.js and data.js, ENSDF distribution of 7 December 2026): this script only
-selects from them and rescales them to photons per 100 decays of the nuclide.
+decay-chains piece (its table decay_chains_line in the playground's apps.sqlite, and ../decay-chains/data.js; ENSDF
+distribution of 7 December 2026): this script only selects from them and rescales them to photons per 100 decays of
+the nuclide.
 Which nuclides have a tower in the capture-skyline piece (a CapGam dataset with them as the target) is read from
 ../capture-skyline/data.js, so the page offers that link only where it leads somewhere.
 
-  python tools/bake.py /path/to/nuclear.sqlite      (python -m playground.build apps chart-of-nuclides)
+  python tools/bake.py /path/to/nuclear.sqlite /path/to/apps.sqlite      (python -m playground.build apps chart-of-nuclides)
 """
 import json, math, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -177,7 +178,11 @@ def load_js(path):
     s = open(path, encoding='utf-8').read()
     s = s[s.index('=', s.index('window.')) + 1:].rstrip().rstrip(';')
     return json.loads(s)
-DCD = load_js(os.path.join(DC, 'data.js')); LINES = load_js(os.path.join(DC, 'lines.js'))
+DCD = load_js(os.path.join(DC, 'data.js'))
+LINES = {}                                    # {'Z*200+N.state.mode': [gammas, alphas]}, each a flat list energy, intensity
+for z, n, state, mode, kind, e, inten in sqlite3.connect(f'file:{sys.argv[2]}?mode=ro', uri=True).execute(
+        'SELECT z, n, state, mode, kind, energy, intensity FROM decay_chains_line ORDER BY rowid'):
+    LINES.setdefault(f'{z * 200 + n}.{state}.{mode}', [[], []])[kind == 'a'] += [e, inten]
 captured = 0
 for z, a in {(d['z'], d['a']) for d in load_js(os.path.join(HERE, '..', '..', 'capture-skyline', 'data.js'))['ds']}:
     rows[INDEX[(z, a - z)]]['lnk'] += 4; captured += 1

@@ -22,6 +22,9 @@ h1 { font: 700 3rem/0.9 var(--sans); letter-spacing: -0.045em; }
 #q.miss { background: #ffd9d6; }
 #q-note { font-size: 13px; color: var(--red); min-height: 0; }
 #q-note:empty { display: none; }
+#lines-note { font-size: 13px; color: var(--red); margin-bottom: 0.6rem; }
+#lines-note:empty { display: none; }
+#lines-note button { margin-left: 0.3rem; }
 #presets { display: flex; flex-wrap: wrap; gap: 0.3rem; }
 #presets button { padding: 0.12rem 0.4rem; font-size: 13px; }
 .ctl input { width: 100%; margin: 0.35rem 0 0.1rem; accent-color: var(--ink); }

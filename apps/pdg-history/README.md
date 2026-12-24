@@ -3,6 +3,11 @@
 > In Particle Playground this app's data is built from the site's databases:
 > `uv run python -m playground.build apps pdg-history`. Where the text below speaks of downloading
 > or of `tools/raw/`, it describes the copy in the exhibition, where the app was first made.
+>
+> Only the list of identifiers is a file of the app's now (`data/index.js`). What stands under a particle or
+> section the page asks the site for when it is first shown (`/api/pdg-history/entry/<root>`, read straight from
+> the PDG's file), and the report card's statistics as it starts (`/api/pdg-history/stats`). So this copy needs
+> the site running and does not work opened as a file from disk; the exhibition's copy still does.
 
 Every value in the Particle Data Group's *Review of Particle Physics*, edition by edition
 (1958 to 2026), drawn on a blackboard: the value and error each edition printed, the
@@ -12,8 +17,8 @@ the 2026 value side by side (with a list of the 174 values printed with a scale 
 or more on the report card), and "searches" lists the 158 entries with ten or more
 published limits.
 
-Open `index.html`. It loads `data/index.js` (the list of 21,572 identifiers), `data/stats.js`
-and, on demand, one file per particle from `data/p/`.
+It loads `data/index.js` (the list of 21,572 identifiers), and from the site the statistics and, on
+demand, what stands under one particle or section (460 of them).
 
 ## Files
 
@@ -22,15 +27,19 @@ and, on demand, one file per particle from `data/p/`.
   and the test of a printed text against its stored number.
 - `app.js`, `style.css`, `index.html`: the board. It has two looks, chalkboard (the default) and plain type on paper;
   the tray button switches, and the choice is kept in the browser's local storage as `pdg-history-look`.
-- `data/`: built by the two tools below; do not edit by hand.
-- `tools/bake.py`: packs the PDG's SQLite file. `python3 -I tools/bake.py /path/to/pdgall-2026.0.sqlite`
-- `tools/stats.mjs`: runs the engine over everything and writes `data/stats.js`. `node tools/stats.mjs`
+- `data/index.js`: built by `tools/bake.py`; do not edit by hand.
+- `tools/bake.py`: packs the PDG's SQLite file. `python3 -I tools/bake.py /path/to/pdgall-2026.0.sqlite`.
+  It writes `data/index.js`, and for the tools below every particle and section into the site's work folder
+  (`data/work/pdg-history-entries.json`, not served), made by the function the site answers the page with
+  (`playground/history.py`).
+- `tools/stats.mjs`: runs the engine over everything and writes `data/work/pdg-history-stats.json`. `node tools/stats.mjs`
+- `tools/tables.py`: stores those statistics as the tables `pdg_history_*` in the site's `data/apps.sqlite`.
 - `tools/check.mjs`: checks the engine against values read off the database. `node tools/check.mjs`
-- `tools/load.mjs`: loads data and engine into Node for the two scripts above.
+- `tools/load.mjs`: loads data and engine into Node for the scripts above.
 
 To rebuild for a new edition: download `pdgall-<year>.0.sqlite` from
 https://pdg.lbl.gov/2026/api/index.html (the "all" file is the one with earlier editions),
-then run `bake.py`, `stats.mjs` and `check.mjs` in that order. `check.mjs` has the 2026
+then run `bake.py`, `stats.mjs`, `tables.py` and `check.mjs` in that order (`uv run python -m playground.build apps pdg-history` runs the first three). `check.mjs` has the 2026
 values written in, so its expectations need the new numbers.
 
 ## What is done to the numbers

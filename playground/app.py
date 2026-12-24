@@ -3,15 +3,15 @@ import sqlite3
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
-from . import nuclear, particles
+from . import appdata, history, nuclear, particles
 from .apps import APPS, HERE as APPS_DIR, address
-from .data import NUCLEAR, PDG, connect
+from .data import APPDATA, NUCLEAR, PDG, connect
 
 HERE = Path(__file__).parent
 app = FastAPI(title="Particle Playground", description="Nuclear data from NNDC (NuDat 3, ENSDF) and particle data from the PDG.")
@@ -38,6 +38,14 @@ def nuclear_db():
 
 def pdg_db():
     con = connect(PDG)
+    try:
+        yield con
+    finally:
+        con.close()
+
+
+def app_db():
+    con = connect(APPDATA)
     try:
         yield con
     finally:
@@ -145,6 +153,66 @@ def api_suggest(request: Request, q: str, limit: int = 8,
 def api_search(q: str, n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)) -> dict:
     """Nuclides by name or element, gamma rays and beta-minus endpoints by energy, particles by name."""
     return nuclear.search(n, q) | {"particles": particles.search(p, q)}
+
+
+# ---- JSON for the apps: what each asks for as it goes ----
+
+@app.get("/api/decay-chains/lines")
+def api_chain_lines(states: str = Query(pattern=r"^\d{1,5}\.\d(,\d{1,5}\.\d)*$"), con: sqlite3.Connection = Depends(app_db)) -> dict[str, list[list[float]]]:
+    """Decay Chains: the γ and α lines ENSDF's decay datasets give for every decay mode of the states asked for.
+    A state is Z·200+N, a point, and 0 for the ground state or k for the k-th isomer NuDat lists: `18292.0,11281.1`
+    (²³⁸U and ¹³⁷ᵐBa). The answer's keys add the mode (`18292.0.a`); each value is [γ rays, α lines], a flat list of
+    energy in keV and intensity: photons per 100 decays by that mode, prompt only, or negative where ENSDF gives
+    only intensities relative to the strongest (−100); α lines per 100 α decays."""
+    return appdata.chain_lines(con, [tuple(int(x) for x in s.split(".")) for s in states.split(",")])
+
+
+@app.get("/api/decay-chains/lines/near")
+def api_chain_lines_near(energy: float, window: float, kind: str = Query("g", pattern="^[ga]$"), least: float = 0,
+                         limit: int = Query(300, ge=0, le=1000), con: sqlite3.Connection = Depends(app_db)) -> dict:
+    """Decay Chains: the γ rays (kind g) or α lines (a) within a window of an energy, both in keV, with at least an
+    intensity (its size, for a relative one), among the states the app follows. `total` counts them; `lines` are the
+    nearest, each [Z·200+N, state, mode, energy, intensity]."""
+    return appdata.chain_lines_near(con, kind, energy, window, least, limit)
+
+
+@app.get("/api/capture-skyline/levels")
+def api_capture_schemes(con: sqlite3.Connection = Depends(app_db)) -> dict[str, list[int]]:
+    """Capture Skyline: the level schemes there are, by CapGam's name for the dataset: [levels, capture state,
+    ground state], the two states by their place among the levels, −1 where the dataset has none."""
+    return appdata.capture_schemes(con)
+
+
+@app.get("/api/capture-skyline/levels/{file}")
+def api_capture_scheme(file: str, con: sqlite3.Connection = Depends(app_db)) -> dict:
+    """Capture Skyline: the level scheme of one dataset (`2H_1H-N-G-E-THERMAL`), from the ENSDF dataset CapGam is
+    made from. `lv`: levels [keV, energy as written, spin and parity, 1 if doubtful]. `g`: the γ rays under a level
+    [from, to, energy as written, RI, conversion coefficient, share], levels by their place in `lv`. `cap`, `gs`: the
+    capture state and the ground state. `nr`: photons per 100 captures = RI × nr. `un`: γ records under no level."""
+    if scheme := appdata.capture_scheme(con, file):
+        return scheme
+    raise HTTPException(404, f"No capture dataset {file!r}")
+
+
+@app.get("/api/pdg-history/entry/{root}")
+def api_history_entry(root: str, con: sqlite3.Connection = Depends(pdg_db)) -> dict:
+    """PDG History: everything the PDG's file holds under one particle or section of the Review, by the identifier
+    at the root of its tree (`S010`). `q`, by identifier: `d`, the values of every edition as runs of identical rows;
+    `m`, the measurements of the latest Listings; `t`, the Listings' header notes; `map`, for a decay mode the
+    blocks that measure it. `refs`: the references the measurements point to by their place."""
+    if (entry := history.entry(con, root)) is None:
+        raise HTTPException(404, f"No particle or section {root!r} with a value or a measurement")
+    return entry
+
+
+@app.get("/api/pdg-history/stats")
+def api_history_stats(con: sqlite3.Connection = Depends(app_db)) -> dict:
+    """PDG History: what its build worked out over every entry. `cal`: per earlier edition, where the latest value
+    lies in that edition's error bars. `jumps`: the largest moves between two editions, [identifier, from, to, in
+    error bars of the earlier]. `tense`: values printed with a scale factor of 2 or more, [identifier, S, series,
+    1 if it has an ideogram]. `hunts`: entries with ten or more published limits, [identifier, limits, first year,
+    last year]. And single counts."""
+    return appdata.history_stats(con)
 
 
 # ---- pages ----

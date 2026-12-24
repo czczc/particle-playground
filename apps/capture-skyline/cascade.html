@@ -86,7 +86,6 @@
 </dialog>
 
 <script src="data.js"></script>
-<script src="levels.js"></script>
 <script src="core.js"></script>
 <script src="cascade-core.js"></script>
 <script src="scheme2d.js"></script>
@@ -481,14 +480,29 @@ for (const card of [$('#pick'), $('#tally')]) card.querySelector('.fold').onclic
 
 function hitButton(d) {
   const li = el('li'), b = el('button'); b.type = 'button'; const n = el('span', 'n'); n.append(nuc(d.a, d.sym));
-  const ok = CAS.grade(CAS.scheme(d)).ok; b.append(n, el('span', 'w', d.element + (d.tag ? ' · ' + d.tag.toLowerCase() : '')), el('span', 'v', ok ? CAS.scheme(d).lv.length + ' levels' : 'no ladder'));
+  const s = CAS.brief(d); b.append(n, el('span', 'w', d.element + (d.tag ? ' · ' + d.tag.toLowerCase() : '')), el('span', 'v', !s ? '' : CAS.grade(s).ok ? s.levels + ' levels' : 'no ladder'));
   b.onclick = () => { $('#q').value = ''; runQ(); choose(d); }; li.append(b); return li;
 }
 function runQ() { const q = $('#q').value, list = $('#hits'); list.replaceChildren(); if (!q.trim()) return []; const f = findNucleus(q).slice(0, 12); f.forEach(d => list.append(hitButton(d))); if (!f.length) list.append(el('li', 'none', 'CapGam has no target like that.')); return f; }
 $('#q').addEventListener('input', runQ);
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { const f = runQ(); if (f.length) { $('#q').value = ''; runQ(); choose(f[0]); } } });
 const STARTERS = ['H1', 'C12', 'Cl35', 'Ar40', 'Fe56', 'Ni58', 'Gd157'];
-function choose(d) { auto = false; press($('#b-auto'), false); build(d); $('#b-scheme').disabled = !S.trans.length; [...$('#chips').children].forEach(b => press(b, b.dataset.k === String(d.k))); }
+// A nucleus's level scheme comes from the site when the nucleus is chosen; until it is here the room keeps what it shows.
+let asked = 0;
+function choose(d) {
+  const mine = ++asked, facts = $('#facts');
+  facts.replaceChildren(el('p', 'note', 'Loading the level scheme…'));
+  return CAS.load(d).then(() => {
+    if (mine !== asked) return;
+    auto = false; press($('#b-auto'), false); build(d); $('#b-scheme').disabled = !S.trans.length; [...$('#chips').children].forEach(b => press(b, b.dataset.k === String(d.k)));
+  }, () => {
+    if (mine !== asked) return;
+    const p = el('p', 'warn'), again = el('button', '', 'Try again'); again.type = 'button'; again.onclick = () => choose(d); p.setAttribute('role', 'alert');
+    p.append('The level scheme of ', nuc(d.a + 1, d.sym), ' could not be loaded: the site did not answer. ', again);
+    if (D) p.append(' The room still shows ', nuc(D.a, D.sym), ' + n.');
+    facts.replaceChildren(p);
+  });
+}
 for (const s of STARTERS) { const d = findNucleus(s)[0], b = el('button'); b.type = 'button'; b.dataset.k = d.k; b.append(nuc(d.a, d.sym)); b.onclick = () => choose(d); $('#chips').append(b); }
 
 /* ---------- go ---------- */
@@ -502,9 +516,8 @@ function start() {
   const p = new URLSearchParams(location.hash.slice(1)); let d = null;
   if (p.get('n')) { const [name, k] = p.get('n').split('.'); const f = findNucleus(name).filter(x => (x.sym + x.a).toLowerCase() === name.toLowerCase()); d = f[(+k || 1) - 1] || f[0]; }
   if (innerWidth <= 900) fold($('#tally'), true);
-  renderer.setSize(innerWidth, innerHeight, false); choose(d || findNucleus('Ar40')[0]);
+  renderer.setSize(innerWidth, innerHeight, false); choose(d || findNucleus('Ar40')[0]).then(() => { if (p.get('scheme')) openScheme(); });
   renderer.render(scene, cam); requestAnimationFrame(frame);
-  if (p.get('scheme')) openScheme();
 }
 (document.fonts && document.fonts.load ? Promise.all([document.fonts.load('600 64px "JetBrains Mono"'), document.fonts.load('500 64px Figtree')]).catch(() => {}) : Promise.resolve()).then(start);
 window.FALL = { get S() { return S; }, get count() { return count; }, events, catchOne, build, cam, ctl };

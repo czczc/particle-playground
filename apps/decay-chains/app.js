@@ -38,6 +38,7 @@
     .hi .line { stroke: ${INK}; } .hi .head { fill: ${INK}; }`;
 
   let net = null, lay = null, ev = null, sel = null;
+  let linesState = 'loading';                                         // the network's lines: 'loading', 'ready' or 'failed'
   let atomsExp = 25, showQ = false, tLog = Infinity;                  // 25 means "every route"; Infinity means "in the end"
   const N = () => atomsExp >= 25 ? Infinity : Math.pow(10, atomsExp);
   const widthOf = f => f > 0 ? Math.max(1.8, 14 * Math.pow(f, 0.28)) : 1.6;   // 100% is 14 wide, 10% about 7, 1% about 4; below 0.1% a hairline
@@ -173,7 +174,7 @@
     for (const r of edges) { const f = E.family(r.e.code).main; if (f in tally) tally[f] += r.f; if (r.e.en) mev += r.f * r.e.en.q / 1000; else noQ += r.f; }
     // the gamma rays of everything that has decayed so far, strongest first
     const gl = E.chainLines(net, ev.gone), glShown = gl.filter(l => seen(l.x)).slice(0, 14);
-    const gammaTable = !gl.length ? '' : `<h2>γ rays ${tLog === Infinity ? '' : 'so far'} <span>strongest first</span></h2>
+    const gammaTable = linesState !== 'ready' ? (linesState === 'loading' ? '<h2>γ rays</h2><p class="note">Loading the γ rays…</p>' : '') : !gl.length ? '' : `<h2>γ rays ${tLog === Infinity ? '' : 'so far'} <span>strongest first</span></h2>
        <table><thead><tr><th class="r">keV</th><th>after</th><th class="r">${n === Infinity ? 'per 100 atoms' : 'photons'}</th></tr></thead><tbody>
        ${glShown.map(l => `<tr data-n="${l.from}"><td class="r">${l.e}</td><td>${nameHTML(net.nodes[l.from].st)} ${modeCell(l.code)}</td><td class="r">${n === Infinity ? E.fig(l.x * 100, 4) : E.count(n * l.x)}</td></tr>`).join('')}
        </tbody></table>
@@ -212,6 +213,7 @@
        ${bs.map(b => `<tr><td>${b.to ? nameHTML(b.to) : b.end === 'fission' ? 'fragments' : '?'}</td><td>${modeCell(b.code)}</td><td class="r">${branchText(b)}</td><td class="r">${qText(b.en)}</td>${anyAlpha ? `<td class="r">${b.en && b.en.alpha != null ? E.keV(b.en.alpha) : ''}</td>` : ''}</tr>`).join('')}
        </tbody></table>
        <p class="note">Q is the decay energy between the two states as they stand${anyAlpha ? '; the α column is what the α carries on that transition (Q less the recoil)' : ''}.${split ? ' Where one mode is listed twice, ENSDF says how many of those decays end in the isomer.' : ''}</p>` : `<h2>${nameHTML(st)} <span>${st.lt === E.STABLE ? 'is stable' : 'has no decay listed'}</span></h2>`) +
+      (linesState === 'loading' ? '<p class="note">Loading its γ rays and α lines…</p>' : '') +
       lineTables + (lineTables ? `<p class="note">Lines are from the ENSDF decay datasets. A decay's γ rays are the prompt ones; what an isomer of the product emits later is listed under the isomer.</p>` : '') +
       `<h2>What decays into ${nameHTML(st)} <span>in all of NuDat</span></h2>` +
       (ps.length ? `<table><thead><tr><th>from</th><th>mode</th><th class="r">share</th><th class="r">Q, keV</th><th class="r">half-life</th></tr></thead><tbody>
@@ -225,6 +227,7 @@
     L.push('', ['nuclide', 'half-life', n === Infinity ? 'share here' : 'atoms here'].join('\t'));
     net.nodes.forEach((nd, k) => L.push([nd.st.name, nd.kind === 'stable' ? 'stable' : nd.st.hl || 'not given', (n === Infinity ? ev.here[k] : n * ev.here[k]).toExponential(4)].join('\t')));
     L.push('', ['gamma keV', 'after', 'mode', n === Infinity ? 'photons per starting atom' : 'photons'].join('\t'));
+    if (linesState !== 'ready') L.push('not loaded');
     for (const l of E.chainLines(net, ev.gone)) L.push([l.e, net.nodes[l.from].st.name, l.code, (n === Infinity ? l.x : n * l.x).toExponential(4)].join('\t'));
     return L.join('\n');
   }
@@ -289,12 +292,28 @@
   $('#ledger').addEventListener('keydown', e => { const g = e.target.closest('tr[data-go]'); if (g && e.key === 'Enter') go(g.dataset.go); });
 
   // ---- controls ----
+  // The lines of a network's decays come from the site after the diagram is drawn; the ledger is written again when
+  // they arrive. A failure is said in #lines-note, which offers another try.
+  function loadLines() {
+    const mine = net, note = $('#lines-note');
+    linesState = 'loading'; note.replaceChildren();
+    E.loadLines(net.nodes.map(nd => nd.st)).then(() => 'ready', () => 'failed').then(state => {
+      if (net !== mine) return;
+      linesState = state;
+      if (state === 'failed') {
+        const again = document.createElement('button'); again.type = 'button'; again.textContent = 'Try again';
+        again.addEventListener('click', () => { loadLines(); ledger(); });
+        note.append('The γ rays and α lines could not be loaded: the site did not answer. ', again);
+      }
+      ledger();
+    });
+  }
   function start(u, keepHash) {
     net = E.network(u); sel = null; $('#card').hidden = true;
     const ls = net.nodes.filter(nd => nd.kind === 'unstable').map(nd => nd.st.lt);
     const time = $('#time'); time.min = Math.floor(Math.min(...ls)) - 2; time.max = Math.ceil(Math.max(...ls)) + 2.05; time.step = 0.05; time.value = time.max; tLog = Infinity;
     $('#q').value = u.name; $('#q').classList.remove('miss');
-    draw(true); fit(); update(); legend();
+    draw(true); fit(); loadLines(); update(); legend();
     if (!keepHash) history.replaceState(null, '', '#' + u.name);
     document.title = `${u.name} decay chain`;
   }
@@ -320,8 +339,9 @@
     $('#find-out').scrollTop = 0;
   };
   $('#findbtn').addEventListener('click', () => $('#find').showModal());
+  let asked = 0;                                                      // an answer that a later search has overtaken is dropped
   $('#f-hl').addEventListener('submit', e => {
-    e.preventDefault();
+    e.preventDefault(); asked++;
     const secs = +$('#hl-v').value * +$('#hl-u').value; if (!(secs > 0)) return;
     const res = E.byHalfLife(Math.log10(secs), Math.log10(1 + +$('#hl-t').value));
     found('<th>nuclide</th><th>half-life</th><th>decays</th>', res.slice(0, 300).map(r => `<tr data-go="${esc((r.st || r.u).name)}" tabindex="0"><td>${nameHTML(r.st || r.u)}${r.iso ? ` <i>isomer at ${r.iso[0]} keV${r.st ? '' : ', not followed'}</i>` : ''}</td><td>${esc(r.hl)}</td><td>${!r.st ? '' : E.branches(r.st).filter(b => b.kind !== 'limit' && b.code !== '?').map(b => `${esc(E.modeText(b.code))} ${E.percent(b.share)}`).join(', ')}</td></tr>`), res.length, 'states');
@@ -329,9 +349,12 @@
   $('#f-dk').addEventListener('submit', e => {
     e.preventDefault();
     const kind = $('#dk-m').value, e0 = +$('#dk-e').value, win = +$('#dk-w').value;
-    if (kind === 'gamma' || kind === 'alpha') {                       // measured lines
-      const res = E.byLine(kind === 'gamma' ? 'g' : 'a', e0, win, +$('#dk-i').value);
-      found(`<th class="r">keV</th><th class="r">per 100 decays</th><th>decay</th><th class="r">half-life</th>`, res.slice(0, 300).map(r => `<tr data-go="${esc(r.st.name)}" tabindex="0"><td class="r">${r.e}</td><td class="r">${r.i < 0 ? 'rel. ' : ''}${E.fig(Math.abs(r.i), 4)}</td><td>${nameHTML(r.st)} → ${r.to && r.to !== 'fission' ? nameHTML(r.to) : '?'} ${modeCell(r.code)}</td><td class="r">${r.st.lt === null ? '' : E.timeShort(r.st.lt)}</td></tr>`), res.length, 'lines');
+    const mine = ++asked;
+    if (kind === 'gamma' || kind === 'alpha') {                       // measured lines: the site searches them
+      $('#find-out').innerHTML = '<p class="note">Searching…</p>';
+      E.byLine(kind === 'gamma' ? 'g' : 'a', e0, win, +$('#dk-i').value).then(res => {
+        if (mine === asked) found(`<th class="r">keV</th><th class="r">per 100 decays</th><th>decay</th><th class="r">half-life</th>`, res.map(r => `<tr data-go="${esc(r.st.name)}" tabindex="0"><td class="r">${r.e}</td><td class="r">${r.i < 0 ? 'rel. ' : ''}${E.fig(Math.abs(r.i), 4)}</td><td>${nameHTML(r.st)} → ${r.to && r.to !== 'fission' ? nameHTML(r.to) : '?'} ${modeCell(r.code)}</td><td class="r">${r.st.lt === null ? '' : E.timeShort(r.st.lt)}</td></tr>`), res.total, 'lines');
+      }, () => { if (mine === asked) $('#find-out').innerHTML = '<p class="note" role="alert">The lines could not be searched: the site did not answer. Find again to retry.</p>'; });
     } else {
       const res = E.byDecay(kind, e0, win);
       found(`<th>decay</th><th class="r">Q, keV</th><th class="r">share</th><th class="r">half-life</th>`, res.slice(0, 300).map(r => `<tr data-go="${esc(r.st.name)}" tabindex="0"><td>${nameHTML(r.st)} → ${nameHTML(r.b.to)} ${modeCell(r.b.code)}</td><td class="r">${r.b.en.approx ? '≈ ' : ''}${E.keV(r.e)}</td><td class="r">${branchText(r.b)}</td><td class="r">${r.st.lt === null ? '' : E.timeShort(r.st.lt)}</td></tr>`), res.length, 'decays');

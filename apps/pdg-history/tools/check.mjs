@@ -95,11 +95,11 @@ let offNow = 0;
 all((node, Q) => { for (const S of Q.series) { const p = S.pts[S.pts.length - 1]; if (S.s && p.e === H.last && H.textOff(p)) offNow++; } });
 ok('  four Summary Table values of 2026 are flagged (e, p and n electric dipole moments, ν magnetic moment)', offNow === 4 && ['S003EDM', 'S016EDM', 'S017EDM'].every((id) => { const S = Qof(id).main; return H.textOff(S.pts[S.pts.length - 1]) !== 0; }), offNow);
 
-// the two lists in data/stats.js
+// the two lists tools/stats.mjs made (the site's tests compare them with what the API gives the page)
 import { readFileSync } from 'node:fs';
-import vm from 'node:vm';
-vm.runInThisContext(readFileSync(new URL('../data/stats.js', import.meta.url), 'utf8'));
-const ST = globalThis.PDG_STATS, huntIds = ST.hunts.map((h) => h[0]);
+import path from 'node:path';
+import { work } from './load.mjs';
+const ST = JSON.parse(readFileSync(path.join(work, 'pdg-history-stats.json'), 'utf8')), huntIds = ST.hunts.map((h) => h[0]);
 ok('174 values printed with S of 2 or more, the largest 7.22 for the Ξc(2970)0 mass', ST.tense.length === 174 && ST.tense[0][0] === 'B130M0' && ST.tense[0][1] === 7.22 && ST.tense.every((t) => H.byId[t[0]] && t[1] >= 2));
 ok('158 entries with ten or more limits; μ → e γ stands for its block', ST.hunts.length === 158 && huntIds.includes('S004.4') && !huntIds.includes('S004R3') && huntIds.includes('S066MGM') && huntIds.includes('S076H0N'));
 const hg = ST.hunts.find((h) => h[0] === 'S066MGM'), mq = Qof('S066MGM');

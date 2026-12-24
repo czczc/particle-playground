@@ -1,9 +1,26 @@
 /* One capture at a time: the level scheme of a dataset and the walk down it. No drawing.
-   Reads window.CAPLEVELS (levels.js) and window.CORE (core.js); exposes window.CASCADE. Runs under node for tools/check.mjs. */
+   Reads window.CORE (core.js) and asks the site's API for the level schemes, one dataset at a time; exposes
+   window.CASCADE. Runs under node for tools/check.mjs. */
 (function (root) {
   'use strict';
-  const LV = root.CAPLEVELS, { DS } = root.CORE;
+  const { DS } = root.CORE;
   const U = 931494.10242;
+
+  // The schemes are the site's (its tables capture_skyline_*, which tools/bake_levels.py writes and describes).
+  // load(d) fetches what scheme(d) reads, and with the first one the list of all schemes in brief.
+  const API = root.CAPTURE_API || '../api/capture-skyline/';
+  const LV = {}; let BRIEF = null;               // by CapGam's file name: the schemes fetched so far, and all of them in brief
+  const ask = async path => {
+    const r = await fetch(API + path, { signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(`${r.status} from ${r.url}`);
+    return r.json();
+  };
+  async function load(d) {
+    const [brief, raw] = await Promise.all([BRIEF || ask('levels'), LV[d.file] || ask('levels/' + encodeURIComponent(d.file))]);
+    BRIEF = brief; LV[d.file] = raw;
+  }
+  // what the list of all schemes says of a dataset's, without fetching it; null until the first load
+  const brief = d => { if (!BRIEF) return null; const [levels, cap, gs] = BRIEF[d.file]; return { levels, cap, gs }; };
 
   // the scheme of one dataset: levels, and for every level the ways out with their odds
   function scheme(d) {
@@ -88,7 +105,7 @@
     return found.sort((a, b) => b.p - a.p).slice(0, max || 8);
   }
 
-  // which datasets can be walked at all, and how well
+  // which datasets can be walked at all, and how well (s: a scheme, or one in brief)
   function grade(s) {
     if (s.cap < 0) return { ok: false, why: 'This dataset does not place its gamma rays from a capture state, so a capture cannot be followed.' };
     if (s.gs < 0) return { ok: false, why: 'This dataset has no ground state among its levels.' };
@@ -97,5 +114,5 @@
 
   const cache = new Map();
   const get = d => { if (!cache.has(d.k)) cache.set(d.k, scheme(d)); return cache.get(d.k); };
-  root.CASCADE = { scheme: get, capture, routes, grade, flow };
+  root.CASCADE = { load, brief, scheme: get, capture, routes, grade, flow };
 })(typeof window !== 'undefined' ? window : globalThis);

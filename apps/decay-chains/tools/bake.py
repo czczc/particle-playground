@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Pack NuDat 3's chart data into ../data.js for the page, and ENSDF's decay lines into ../lines.js.
+"""Pack NuDat 3's chart data into ../data.js for the page, and ENSDF's decay lines into the playground's
+table decay_chains_line, which the page asks the API for.
 
 Both are read from the playground's database, which hands them over in the shapes this script was
 written for (playground/build/export.py): NuDat's records, and ENSDF's decay datasets.
@@ -9,7 +10,7 @@ spin and parity, decay modes with their shares, natural abundance, isomers with 
 the mass excess, and which of NuDat's own pages exist for the nuclide.
 Nothing is computed here beyond formatting; every number is NuDat's.
 
-  python tools/bake.py /path/to/nuclear.sqlite      (python -m playground.build apps decay-chains)
+  python tools/bake.py /path/to/nuclear.sqlite /path/to/apps.sqlite      (python -m playground.build apps decay-chains)
 """
 import json, math, os, re, sqlite3, sys, email.utils, urllib.request
 from playground.build import export
@@ -170,7 +171,7 @@ def merged(lines, digits=2):
         if out and abs(out[-1][0] - e) < 0.05 and (out[-1][1] < 0) == (x < 0): out[-1][1] += x
         else: out.append([e, x])
     return out
-LINES = {}
+LINES = []; DECAYS = 0                 # rows of decay_chains_line, in the order the decays were found
 for (pz, pn, s, code), sets in found.items():
     tot = sum(x['br'] for x in sets if x['br']) if all(x['br'] for x in sets) else 0
     w = [x['br'] / tot if tot else 1 / len(sets) for x in sets]                # capture and beta-plus are sometimes two datasets
@@ -188,16 +189,29 @@ for (pz, pn, s, code), sets in found.items():
     a = merged([(e, v * wi / wsum) for x, wi in zip(use, wu) for e, v in x['alphas']])
     sig = lambda v: float(f'{v:.4g}')
     if g or a:
-        LINES[f'{pz * 200 + pn}.{s}.{code}'] = [[t for e, v in g for t in (round(e, 2), sig(v))], [t for e, v in a for t in (round(e, 1), sig(v))]]
-        stat['lines'] += len(g) + len(a)
-open(os.path.join(HERE, '..', 'lines.js'), 'w', encoding='utf-8').write(
-    '// Gamma and alpha lines from the ENSDF decay datasets (distribution of 7 December 2026), packed by tools/bake.py.\n'
-    '// Key: (Z*200+N).state.mode, state 0 the ground state and k the k-th isomer in data.js. Value: [gammas, alphas], each\n'
-    '// a flat list energy keV, intensity. Gamma intensity is photons per 100 decays by that mode, prompt only (what an\n'
-    '// isomer of the daughter emits later is under the isomer); a negative value is relative to the strongest line (-100),\n'
-    '// for datasets without a normalization. Alpha intensity is per 100 alpha decays.\n'
-    'window.EWD_LINES=' + json.dumps(LINES, separators=(',', ':')) + ';\n')
-print('ENSDF:', stat, '| decays with lines:', len(LINES), '| lines.js', os.path.getsize(os.path.join(HERE, '..', 'lines.js')), 'bytes',
+        followed = int(s == 0 or ISO[(pz, pn)][s - 1][5] is not None)          # an isomer the page gives no tile has lines all the same
+        LINES += [(pz, pn, s, code, followed, 'g', round(e, 2), sig(v)) for e, v in g] + [(pz, pn, s, code, followed, 'a', round(e, 1), sig(v)) for e, v in a]
+        DECAYS += 1; stat['lines'] += len(g) + len(a)
+OUT_DB = sqlite3.connect(sys.argv[2], isolation_level=None)
+OUT_DB.execute('BEGIN')                # the table is replaced in one step: a running server sees the old one or the new one
+OUT_DB.execute('DROP TABLE IF EXISTS decay_chains_line')
+OUT_DB.execute("""
+CREATE TABLE decay_chains_line (       -- gamma and alpha lines from the ENSDF decay datasets, as Decay Chains shows them
+    z INTEGER NOT NULL, n INTEGER NOT NULL,    -- the nuclide that decays
+    state INTEGER NOT NULL,            -- 0 the ground state, k the k-th isomer NuDat lists for it (the order in the app's data.js)
+    mode TEXT NOT NULL,                -- B-, EC (with beta-plus), a, IT, B-n ...
+    followed INTEGER NOT NULL,         -- 1 if the app follows this state as a nuclide of its own
+    kind TEXT NOT NULL,                -- g: a gamma ray, a: an alpha line
+    energy REAL NOT NULL,              -- keV; lines within 0.05 keV of each other are one line
+    intensity REAL NOT NULL            -- g: photons per 100 decays by that mode, prompt only (what an isomer of the daughter
+                                       --    emits later is under the isomer); negative: relative to the strongest line (-100),
+                                       --    for a dataset without a normalization.  a: per 100 alpha decays
+)""")
+OUT_DB.executemany('INSERT INTO decay_chains_line VALUES (?, ?, ?, ?, ?, ?, ?, ?)', LINES)
+OUT_DB.execute('CREATE INDEX decay_chains_line_state ON decay_chains_line (z, n, state)')
+OUT_DB.execute('CREATE INDEX decay_chains_line_energy ON decay_chains_line (kind, energy)')
+OUT_DB.execute('COMMIT'); OUT_DB.close()
+print('ENSDF:', stat, '| decays with lines:', DECAYS,
       '| states with a feeding into an isomer:', sum(len(r[12]) for r in nuc), '| isomers standing on their own:', sum(1 for v in ISO.values() for i in v if i[5] is not None))
 date = email.utils.parsedate_to_datetime(CON.execute("SELECT version FROM source WHERE name = 'nudat'").fetchone()[0]).date().isoformat()
 js = json.dumps({'date': date, 'sym': [sym[z] for z in range(max(sym) + 1)], 'nuc': nuc}, ensure_ascii=False, separators=(',', ':'))

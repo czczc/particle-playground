@@ -16,11 +16,14 @@ What changed on moving here:
 
 - its data bundle is built from the databases by its own script (`apps/<folder>/tools/`), and is not in git
   (two apps are the exception, below);
+- three apps ask the API for what they show one piece at a time, and so need the site running: Decay Chains
+  its γ and α lines, Capture Skyline its level schemes, PDG History its particles and its statistics
+  (the `/api/<folder>/...` addresses below). The rest of their data, and all of the other apps', is still the bundle;
 - a small link in a free corner leads back to this site (`playground/static/home-link.css`);
 - its card for a nuclide or a particle links to that page here.
 
 ```bash
-uv run python -m playground.build apps            # all bundles, about half a minute; needs node for three of them
+uv run python -m playground.build apps            # all bundles and data/apps.sqlite, about half a minute; needs node for three of them
 uv run python -m playground.build apps decay-chains
 ```
 
@@ -28,11 +31,11 @@ uv run python -m playground.build apps decay-chains
 |---|---|---|
 | `particle-flora` | the PDG file, and the Particles app's table (`data/raw/particles/pdg_table.json`, copied by hand) | `data.js` |
 | `particle-pins` | the PDG file; reads `particle-flora`'s bundle for its links | `data.js` |
-| `pdg-history` | the PDG file | `data/` (462 files, 17 MB) |
-| `pdg-playbill` | `pdg-history`'s bundle | `data.js` |
-| `decay-chains` | `nuclear.sqlite`: NuDat and the ENSDF decay datasets | `data.js`, `lines.js` |
-| `capture-skyline` | `nuclear.sqlite`: CapGam, NIST and the ENSDF capture datasets | `data.js`, `levels.js` |
-| `chart-of-nuclides` | `nuclear.sqlite`: NuDat; reads the two bundles above for its γ lines and links | `data.js` |
+| `pdg-history` | the PDG file | `data/index.js`; the API reads the rest from the PDG file and from `apps.sqlite` |
+| `pdg-playbill` | what `pdg-history`'s build leaves in `data/work/` | `data.js` |
+| `decay-chains` | `nuclear.sqlite`: NuDat and the ENSDF decay datasets | `data.js`; its lines in `apps.sqlite` |
+| `capture-skyline` | `nuclear.sqlite`: CapGam, NIST and the ENSDF capture datasets | `data.js`; its level schemes in `apps.sqlite` |
+| `chart-of-nuclides` | `nuclear.sqlite`: NuDat; reads the data of the two above for its γ lines and links | `data.js` |
 | `reactor-antineutrinos` | `nuclear.sqlite`: ENDF/B-VIII.1 fission yields and decay data | `data.js` |
 | `neutron-in-matter` | not built here: ENDF/B-VIII.1 neutron cross sections, as Los Alamos processes them (Lib81) | `data/` (87 files, 28 MB) |
 | `s-process` | not built here: the same Lib81 tables, NuDat, and solar abundances (Lodders 2020) | `data.js` (61 kB) |
@@ -46,7 +49,9 @@ the shapes they were written for: NuDat's records, and ENSDF datasets and ENDF f
 returned them.
 `uv run pytest` checks the apps too (`tests/test_apps.py`): what four of them are handed against the
 databases, and every app's calculations. Those are JavaScript that runs in the browser, so their checks
-are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node.
+are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node. Two of them (Decay Chains, Capture
+Skyline) ask the site for data as their pages do: pytest starts a site for them; run by hand they ask
+`http://127.0.0.1:8000`, or the address in `PLAYGROUND`.
 
 ## Pages and API
 
@@ -59,6 +64,9 @@ are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node.
 | `/api/nuclide/{name}`, `/api/particle/{name}`, `/api/gammas?energy=&tolerance=`, `/api/betas?endpoint=&tolerance=`, `/api/search?q=` | the same as JSON; `/docs` describes them |
 | `/api/suggest?q=` | what a few typed characters could become (`cs`, `137`, `cs13`, `K`, `1460.8`), each with a note and the page it leads to; the search box shows them as you type |
 | `/api/endf/decay/{name}`, `/api/endf/fission/{name}` | the full lists, in the files' own numbers: every spectrum and line of a nuclide's ENDF decay files; every yield of its fission |
+| `/api/decay-chains/lines?states=`, `/api/decay-chains/lines/near?energy=&window=&kind=&least=` | for Decay Chains: the γ and α lines of the decays of the states asked for; the lines near an energy |
+| `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Capture Skyline: the level schemes there are, in brief; one of them whole |
+| `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
 
 The pages are rendered on the server (`playground/templates/`, one stylesheet). The one script,
 `static/suggest.js`, adds the suggestions to any search form marked `data-suggest`; without it the form still searches. Links are
@@ -66,11 +74,13 @@ written with the prefix the site is served under, so it works at `/` and behind 
 
 ## Data
 
-Two SQLite files in `data/` (not in git), opened read-only by the app:
+Three SQLite files in `data/` (not in git), opened read-only by the app:
 
 - `pdgall-2026.0.sqlite`: the Particle Data Group's own file, as shipped (CC BY 4.0).
   Download it from https://pdg.lbl.gov/2026/api/index.html and put it in `data/`.
 - `nuclear.sqlite`: built here from NNDC's files.
+- `apps.sqlite` (11 MB): what the apps' build scripts work out from the other two, for the parts the apps ask
+  the API for. `python -m playground.build apps` writes it; the tables are listed at the end of this section.
 
 ```bash
 uv run python -m playground.build fetch    # downloads into data/raw/ (106 MB; CapGam is 288 requests, two minutes)
@@ -137,6 +147,19 @@ decay dataset), and 42 nuclides ENSDF has are not on NuDat's chart.
 
 The column comments are in `playground/build/nudat.py`, `ensdf.py`, `capgam.py` and `endf.py`.
 
+**`apps.sqlite`**: worked out by the apps' own rules, which their READMEs give; not source data.
+
+| Table | Rows | What | Written by |
+|---|---|---|---|
+| `decay_chains_line` | 101,035 | the γ and α lines of 2,987 decays, from the ENSDF decay datasets: prompt γ rays per 100 decays by that mode, α lines per 100 α decays | `apps/decay-chains/tools/bake.py` |
+| `capture_skyline_scheme` | 287 | per CapGam dataset: the capture state, the ground state, the normalization | `apps/capture-skyline/tools/bake_levels.py` |
+| `capture_skyline_level` | 17,228 | the levels of those datasets in ENSDF | the same |
+| `capture_skyline_gamma` | 51,186 | their γ rays, each with the level it leaves and the level it reaches | the same |
+| `pdg_history_calibration`, `_jump`, `_tense`, `_hunt`, `_count` | 47, 120, 174, 158, 9 | the report card per earlier edition, the largest moves between editions, the widest scale factors, the searches, single counts | `apps/pdg-history/tools/tables.py`, from the app's engine run by `tools/stats.mjs` |
+
+The column comments are in those scripts. `data/work/` holds what one stage of an app's build hands to the next
+(PDG History's entries and statistics as JSON); it is not served.
+
 ## Run
 
 ```bash
@@ -160,8 +183,9 @@ most of a minute: `node tools/check.mjs` in its folder runs it.
 ## Layout
 
 ```
-playground/   the FastAPI app: app.py (routes), nuclear.py and particles.py (queries), fmt.py (numbers
-              as text), templates/ and static/ (pages); build/ builds the database and the apps' bundles
+playground/   the FastAPI app: app.py (routes), nuclear.py and particles.py (queries), appdata.py and
+              history.py (what the apps ask for), fmt.py (numbers as text), templates/ and static/ (pages);
+              build/ builds the database and the apps' bundles
 apps/         the apps, one folder each
 tests/        pytest
 data/         databases, built or downloaded (not in git)

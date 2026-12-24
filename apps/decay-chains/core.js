@@ -1,5 +1,5 @@
 // Decay Chains: everything that is not drawing.
-// Reads window.NUDAT (data.js) and window.EWD_LINES (lines.js). Builds the whole decay network below a nuclide or
+// Reads window.NUDAT (data.js), and asks the site's API for the lines. Builds the whole decay network below a nuclide or
 // an isomer, the share of atoms on every branch, where the atoms are after a given time, and the gamma and alpha
 // lines of each decay. Checked by tools/check.mjs.
 (function (root) {
@@ -221,23 +221,34 @@
   }
   // The gamma and alpha lines ENSDF gives for one mode of one state: { g: [[keV, per 100 decays]], a: [...] } or null.
   // A negative gamma intensity is relative to the strongest line (the dataset has no normalization).
-  const L = root.EWD_LINES || {};
+  // The lines are the site's (its table decay_chains_line, which tools/bake.py writes) and are asked for a network at a
+  // time: lines() answers from what loadLines() has fetched so far, and null for a state it has not.
+  const API = root.EWD_API || '../api/decay-chains/';
+  const ask = async path => {
+    const r = await fetch(API + path, { signal: AbortSignal.timeout(20000) });
+    if (!r.ok) throw new Error(`${r.status} from ${r.url}`);
+    return r.json();
+  };
   const pairs = flat => { const out = []; for (let k = 0; k < flat.length; k += 2) out.push([flat[k], flat[k + 1]]); return out; };
-  const lineCache = new Map();
-  function lines(st, code) {
-    const key = `${st.u.z * W + st.u.n}.${st.s}.${norm(code)}`;
-    if (!lineCache.has(key)) lineCache.set(key, L[key] ? { g: pairs(L[key][0]), a: pairs(L[key][1]) } : null);
-    return lineCache.get(key);
+  const lineCache = new Map(), fetched = new Set();                // by 'zn.state.mode', and the 'zn.state' asked for
+  const stateKey = st => `${st.u.z * W + st.u.n}.${st.s}`;
+  const lines = (st, code) => lineCache.get(`${stateKey(st)}.${norm(code)}`) || null;
+  // Fetch the lines of every mode of these states, those not fetched before. Rejects if the site does not answer.
+  async function loadLines(sts) {
+    const want = [...new Set(sts.map(stateKey))].filter(k => !fetched.has(k));
+    if (!want.length) return;
+    const got = await ask('lines?states=' + want.join(','));
+    for (const key in got) lineCache.set(key, { g: pairs(got[key][0]), a: pairs(got[key][1]) });
+    for (const k of want) fetched.add(k);
   }
-  // Measured lines of one kind ('g' or 'a') within win keV of e, with at least min per 100 decays, nearest first.
-  function byLine(kind, e, win, min = 0) {
-    const out = [];
-    for (const key in L) {
-      const [zn, s, code] = key.split('.'), u = at.get(+zn), st = u && stateOf(u, +s); if (!st) continue;
-      const flat = L[key][kind === 'g' ? 0 : 1];
-      for (let k = 0; k < flat.length; k += 2) if (Math.abs(flat[k] - e) <= win && Math.abs(flat[k + 1]) >= min) out.push({ st, code, to: product(u, code), e: flat[k], i: flat[k + 1] });
-    }
-    return out.sort((a, b) => Math.abs(a.e - e) - Math.abs(b.e - e) || Math.abs(b.i) - Math.abs(a.i));
+  // Measured lines of one kind ('g' or 'a') within win keV of e, with at least min per 100 decays, nearest first and
+  // the stronger first of two equally near: the site searches them. Resolves to the nearest 300, with .total the
+  // number found.
+  async function byLine(kind, e, win, min = 0) {
+    const got = await ask('lines/near?' + new URLSearchParams({ kind, energy: e, window: win, least: min }));
+    const out = got.lines.map(([zn, s, code, e, i]) => { const u = at.get(zn); return { st: stateOf(u, s), code, to: product(u, code), e, i }; });
+    out.total = got.total;
+    return out;
   }
   // The lines a whole network gives off: for every decay mode that has happened (gone[k] is the share of starting atoms
   // that have left node k), its lines times how often it happened. Strongest first; x is per starting atom.
@@ -314,5 +325,5 @@
     return null;
   }
 
-  root.EWD = { nuc, get, find, states, stateOf, lines, byLine, chainLines, norm, STABLE, YEAR_S, AVOGADRO, date: D.date, product, family, modeText, energy, keV, branches, network, evolve, parents, byHalfLife, byDecay, specificActivity, sup, pretty, fig, timeShort, percent, count, massText };
+  root.EWD = { nuc, get, find, states, stateOf, lines, loadLines, byLine, chainLines, norm, STABLE, YEAR_S, AVOGADRO, date: D.date, product, family, modeText, energy, keV, branches, network, evolve, parents, byHalfLife, byDecay, specificActivity, sup, pretty, fig, timeShort, percent, count, massText };
 })(typeof window !== 'undefined' ? window : globalThis);

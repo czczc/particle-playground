@@ -63,6 +63,8 @@ dt { color: var(--dim); font-size: 14.5px; }
 dd { margin: 0; font: 400 14.5px var(--mono); text-align: right; }
 .note { font-size: 14.5px; color: var(--dim); margin: 8px 0 0; }
 .warn { font-size: 14.5px; color: #7a3b12; background: #fbe9cf; border-radius: 8px; padding: 8px 10px; margin: 8px 0 0; }
+.warn button { padding: 2px 10px; border-radius: 8px; border: 1px solid var(--edge); background: #fff; font-weight: 500; }
+.warn button:hover { background: #f1eadb; }
 
 .big { font: 600 26px var(--serif); margin: 4px 0 0; }
 .mult { display: flex; align-items: flex-end; gap: 5px; height: 74px; border-bottom: 1px solid var(--edge); }
