@@ -191,6 +191,17 @@ def test_links_carry_the_prefix_the_site_is_served_under():
     assert prefixed.get("/nuclide/cs137").headers["location"] == "/twister/particle-playground/nuclide/Cs-137"
 
 
+def test_a_redirect_to_a_page_of_this_site_names_no_host():
+    # behind two proxies the host this server is asked under is not the one the reader asked
+    under = "/twister/particle-playground"          # as uvicorn's --root-path hands it on: in the path as well
+    prefixed = TestClient(app, root_path=under, follow_redirects=False)
+    for asked, to in [("/chart-of-nuclides", "/chart-of-nuclides/"), ("/nuclide/U-238/", "/nuclide/U-238"),
+                      ("/search/?q=x", "/search?q=x"), ("/static", "/static/")]:
+        r = prefixed.get(under + asked)
+        assert (r.status_code, r.headers["location"]) == (307, under + to), asked
+    assert client.get("/s-process").headers["location"] == "/s-process/"
+
+
 def test_apps_are_served_here():
     from playground.apps import APPS
     for folder, *_ in APPS:

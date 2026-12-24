@@ -49,6 +49,20 @@ async def not_modified(request: Request, call_next):
     return response
 
 
+# ---- redirects to this site's own pages name no host ----
+# The framework sends an address without its last slash (/s-process) on to the one with it, and the other way for a
+# page, as a full address made from the host this server was asked under. Behind two proxies that is the server's own
+# name and not the one the reader asked, so the host is taken off and the browser keeps the one it has.
+
+@app.middleware("http")
+async def no_host(request: Request, call_next):
+    response = await call_next(request)
+    here = f"{request.url.scheme}://{request.url.netloc}"
+    if response.headers.get("location", "").startswith(here + "/"):
+        response.headers["location"] = response.headers["location"].removeprefix(here)
+    return response
+
+
 def nuclide_html(name: str) -> Markup:
     """137Cs with the mass number raised."""
     m = re.fullmatch(r"(\d+)(.+)", name)
