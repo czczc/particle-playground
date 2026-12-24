@@ -27,7 +27,7 @@ from playground.data import APPDATA, NUCLEAR, PDG, connect
 APPS = Path(__file__).resolve().parent.parent / "apps"
 NODE = shutil.which("node")
 SLOW = {"neutron-in-matter": "takes most of a minute; run node tools/check.mjs in its folder"}
-NO_BUNDLE = {"particle-pins"}          # all of its data is asked of the API
+NO_BUNDLE = {"particle-pins", "chart-of-nuclides", "decay-chains"}          # all of their data is asked of the API
 CHECKS = [pytest.param(name, marks=pytest.mark.skip(reason=SLOW[name])) if name in SLOW else name
           for name in sorted(p.parent.parent.name for p in APPS.glob("*/tools/check.mjs"))]
 
@@ -100,7 +100,7 @@ def ground_states(con) -> dict:
 
 @pytest.mark.skipif(not NUCLEAR.exists(), reason="data/ not built")
 def test_decay_chains_has_every_decay_mode_of_nudat():
-    rows = {(r[0], r[1]): r for r in bundle("decay-chains")["nuc"]}
+    rows = {(r[0], r[1]): r for r in asked("/api/decay-chains/nuclides")["nuc"]}
     con = connect(NUCLEAR)
     assert len(rows) == con.execute("SELECT count(*) FROM nuclide").fetchone()[0] == 3614
     modes = collections.defaultdict(list)
@@ -119,7 +119,7 @@ def test_decay_chains_has_every_decay_mode_of_nudat():
 @pytest.mark.skipif(not NUCLEAR.exists(), reason="data/ not built")
 def test_chart_of_nuclides_has_nudats_numbers():
     """Half-life, mass excess and eight columns of every nuclide, as the chart's check compared them with NuDat's file."""
-    chart = bundle("chart-of-nuclides")
+    chart = asked("/api/chart-of-nuclides/chart")
     count = len(chart["cols"]["z"])
     column = lambda key: (lambda c: [math.nan if c[i] is None else c[i] for i in range(count)] if isinstance(c, list)
                           else [c.get(str(i), math.nan) for i in range(count)])(chart["cols"][key])

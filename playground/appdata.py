@@ -74,3 +74,34 @@ def pins(con: sqlite3.Connection) -> dict:
     info = dict(con.execute("SELECT name, value FROM particle_pins_info"))
     return {"info": {k: info[k] for k in ("citation", "license", "data_release_timestamp") if k in info}, "file": info["file"], "hbar": info["hbar"],
             "p": out, "left": [list(r) for r in con.execute("SELECT pdgid, name, why FROM particle_pins_left ORDER BY idx")]}
+
+
+def chart(con: sqlite3.Connection) -> dict:
+    """The Chart of Nuclides whole, in the shape the page reads: {date, ensdf, sym, names, cols, rows}. cols: one number
+    per nuclide and column, in the order of Z and N; a column that is mostly empty is {index: value}. rows: per nuclide
+    [half-life as stated, half-life short, spin and parity, decay modes, 1 if the mass is from systematics, isomers,
+    where discovered, page flags, gamma lines]."""
+    cur = con.execute("SELECT * FROM chart_of_nuclides_nuclide ORDER BY idx")
+    names = [d[0] for d in cur.description]
+    first = names.index("hl")                          # the numbers stand before it, after idx; then the row
+    table = cur.fetchall()
+    cols = {}
+    for k in range(1, first):
+        col = [r[k] for r in table]
+        filled = sum(v is not None for v in col)
+        cols[names[k]] = col if filled * 2 > len(col) else {str(i): v for i, v in enumerate(col) if v is not None}
+    rows = [[r["hl"], r["hs"], r["jp"], json.loads(r["md"]), r["sys"], json.loads(r["iso"]), r["lab"], r["lnk"], json.loads(r["g"])] for r in table]
+    elements = con.execute("SELECT symbol, name FROM chart_of_nuclides_element ORDER BY z").fetchall()
+    return dict(con.execute("SELECT name, value FROM chart_of_nuclides_info")) | {
+        "sym": [e["symbol"] for e in elements], "names": [e["name"] for e in elements], "cols": cols, "rows": rows}
+
+
+def chains(con: sqlite3.Connection) -> dict:
+    """Decay Chains' nuclides whole, in the shape the page reads: {date, sym, nuc}. Each of nuc: [Z, N, log10 of the
+    half-life in s (99 stable, null none), half-life as stated, spin and parity, [mode, percent, qualifier] ...,
+    abundance %, [Q(beta-), Q(alpha), Q(EC)] keV, isomers, mass excess keV, 1 if that is from systematics, NuDat page
+    flags, {"state:mode": [[isomer of the product, share], ...]}]."""
+    info = dict(con.execute("SELECT name, value FROM decay_chains_info"))
+    nuc = [[r["z"], r["n"], r["lt"], r["hl"], r["jp"], json.loads(r["modes"]), r["ab"], [r["qb"], r["qa"], r["qec"]], json.loads(r["iso"]),
+            r["me"], r["me_syst"], r["pages"], json.loads(r["feeds"])] for r in con.execute("SELECT * FROM decay_chains_nuclide ORDER BY idx")]
+    return {"date": info["date"], "sym": json.loads(info["sym"]), "nuc": nuc}

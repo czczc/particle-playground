@@ -93,9 +93,24 @@
   <form method="dialog"><button>Close</button></form>
 </dialog>
 
-<script src="data.js"></script>
-<script src="core.js"></script>
-<script src="app.js"></script>
+<script type="module">
+// The nuclides are the site's (its table decay_chains_nuclide, which tools/bake.py writes). core.js and app.js read
+// them as they load, so they are loaded once they are here. Without them there is no network: the ledger says so.
+const ledger = document.querySelector('#ledger');
+ledger.innerHTML = '<p class="note">Loading the nuclides…</p>';
+try {
+  const answer = await fetch('../api/decay-chains/nuclides', { signal: AbortSignal.timeout(30000) });
+  if (!answer.ok) throw new Error(`${answer.status} from ${answer.url}`);
+  window.NUDAT = await answer.json();
+} catch (e) {
+  const p = document.createElement('p'), again = document.createElement('button');
+  p.className = 'note'; p.setAttribute('role', 'alert'); again.type = 'button'; again.textContent = 'Try again'; again.onclick = () => location.reload();
+  p.append('The nuclides could not be loaded: the site did not answer. ', again);
+  ledger.replaceChildren(p);
+  throw e;
+}
+for (const src of ['core.js', 'app.js']) await new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.body.append(s); });
+</script>
 <script src="../static/suggest.js" defer></script>
 </body>
 </html>

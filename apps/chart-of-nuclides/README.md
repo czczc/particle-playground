@@ -4,11 +4,15 @@
 > `uv run python -m playground.build apps chart-of-nuclides`. Where the text below speaks of downloading
 > or of `tools/raw/`, it describes the copy in the exhibition, where the app was first made.
 >
+> The chart's data is not a file of the app's any more: the page asks the site for it as it starts
+> (`/api/chart-of-nuclides/chart`), and `tools/bake.py` writes it as the tables `chart_of_nuclides_nuclide`,
+> `_element` and `_info` in the site's `data/apps.sqlite`. So this copy needs the site running and does not work
+> opened as a file from disk; the exhibition's copy still does.
+>
 > Find suggests nuclides as you type. The names come from the site (`/api/suggest?kind=nuclide`, shown by the
 > site's `static/suggest.js`); the page keeps those it can open and writes each with its own half-life.
-> Opened as a file from disk the box works as before, without the suggestions.
 
-The chart of nuclides as one journal figure whose caption is the controls. Open `index.html`; it works from a file.
+The chart of nuclides as one journal figure whose caption is the controls.
 A link remembers the figure: `index.html#c=Eth(nu,e-)&w=abund>0&p=71Ga`.
 
 ## What is on the page
@@ -43,12 +47,14 @@ comparisons, `and or not`, numbers with units (`3 d`, `1.5 MeV`, `10 My`, `5%`),
 
 - `index.html`, `style.css`, `app.js` (drawing and controls).
 - `core.js`: the data columns, the formula language, reactions, finding, formatting. No drawing.
-- `data.js` (1.5 MB): NuDat's chart data packed by `tools/bake.py`.
+- The data (1.5 MB as the page receives it): NuDat's chart data packed by `tools/bake.py`; in the exhibition the file
+  `data.js`, here the tables above.
 - `tools/fetch.py` downloads NuDat's `data/output.json` (12 MB) into `tools/raw/` (not in git).
   `tools/bake.py [date]` packs it; it also reads `../decay-chains/data.js` and that app's lines for the γ lines
   (in Particle Playground the table `decay_chains_line` in `data/apps.sqlite`; in the exhibition `lines.js`), and
   `../capture-skyline/data.js` for which nuclides have a capture dataset.
-  `node tools/check.mjs` checks the result.
+  `node tools/check.mjs` checks the result; here it asks the site for the data as the page does, so the site has to
+  be running (`uv run pytest` starts one for it).
 
 ## Sources and what is worked out here
 

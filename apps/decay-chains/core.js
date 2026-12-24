@@ -1,5 +1,5 @@
 // Decay Chains: everything that is not drawing.
-// Reads window.NUDAT (data.js), and asks the site's API for the lines. Builds the whole decay network below a nuclide or
+// Reads window.NUDAT (the site's /api/decay-chains/nuclides), and asks the site's API for the lines. Builds the whole decay network below a nuclide or
 // an isomer, the share of atoms on every branch, where the atoms are after a given time, and the gamma and alpha
 // lines of each decay. Checked by tools/check.mjs.
 (function (root) {

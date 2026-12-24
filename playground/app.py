@@ -1,4 +1,5 @@
 import hashlib
+import json
 import re
 import sqlite3
 from functools import lru_cache
@@ -189,6 +190,15 @@ def api_search(q: str, n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.C
 
 # ---- JSON for the apps: what each asks for as it goes ----
 
+@app.get("/api/decay-chains/nuclides")
+def api_chains(con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """Decay Chains: every nuclide of NuDat as the app has it. Each of `nuc`: [Z, N, log10 of the half-life in seconds
+    (99 stable, null none given), the half-life as stated, spin and parity, decay modes, abundance in %, [Q(β⁻), Q(α),
+    Q(ε)] in keV, isomers, mass excess in keV, 1 if that is from systematics, NuDat page flags, and from ENSDF how
+    much of each decay ends in an isomer of the product]. `sym`: the elements' symbols by Z."""
+    return Response(json.dumps(appdata.chains(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+
+
 @app.get("/api/decay-chains/lines")
 def api_chain_lines(states: str = Query(pattern=r"^\d{1,5}\.\d(,\d{1,5}\.\d)*$"), con: sqlite3.Connection = Depends(app_db)) -> dict[str, list[list[float]]]:
     """Decay Chains: the γ and α lines ENSDF's decay datasets give for every decay mode of the states asked for.
@@ -253,6 +263,16 @@ def api_pins(con: sqlite3.Connection = Depends(app_db)) -> dict:
     width or lifetime (`w`; `k` says which) in MeV and seconds with the text the Review prints, quantum numbers,
     charges, quark content. `left`: the entries without a pin, and why."""
     return appdata.pins(con)
+
+
+@app.get("/api/chart-of-nuclides/chart")
+def api_chart(con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """Chart of Nuclides: every nuclide of NuDat as the chart has it. `cols`: one number per nuclide and column (lt the
+    log10 of the half-life in seconds, 99 stable; ab abundance in %; me mass excess in keV; energies in keV, cross
+    sections in barns, fission yields per fission), in the order of Z and N; a column that is mostly empty is {index:
+    value}. `rows`: per nuclide [half-life as stated, short, spin and parity, decay modes, 1 if the mass is from
+    systematics, isomers, where discovered, page flags, γ lines]. `sym`, `names`: the elements."""
+    return Response(json.dumps(appdata.chart(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")     # 1.5 MB: written once, as it is
 
 
 # ---- pages ----

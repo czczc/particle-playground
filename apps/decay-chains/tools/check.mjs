@@ -1,5 +1,5 @@
 // node tools/check.mjs : checks core.js against results known independently.
-// The lines come from the site's API, as they do on the page, so the site has to be running:
+// The nuclides and the lines come from the site's API, as they do on the page, so the site has to be running:
 //   uv run uvicorn playground.app:app          (in the repository's folder; this script asks http://127.0.0.1:8000)
 //   PLAYGROUND=http://127.0.0.1:8765 node tools/check.mjs          for a site somewhere else
 // `uv run pytest` starts one of its own for this.
@@ -8,9 +8,13 @@ const here = path.dirname(fileURLToPath(import.meta.url));
 const SITE = (process.env.PLAYGROUND || 'http://127.0.0.1:8000').replace(/\/$/, '');
 const ctx = { Math, Map, Set, Float64Array, String, Number, isNaN, Infinity, console, fetch, AbortSignal, URLSearchParams, EWD_API: SITE + '/api/decay-chains/' }; ctx.globalThis = ctx; ctx.window = ctx;
 vm.createContext(ctx);
-for (const f of ['data.js', 'core.js']) vm.runInContext(fs.readFileSync(path.join(here, '..', f), 'utf8'), ctx);
-const E = ctx.EWD;
-try { await E.loadLines([E.find('238U')]); } catch (e) { console.log(`FAIL the site at ${SITE} did not give what was asked for (${e.cause?.code || e.message}): start it, or name it in PLAYGROUND`); process.exit(1); }
+let E;
+try {
+  const answer = await fetch(SITE + '/api/decay-chains/nuclides'); if (!answer.ok) throw new Error(answer.status + ' from ' + answer.url);
+  ctx.NUDAT = await answer.json();
+  vm.runInContext(fs.readFileSync(path.join(here, '..', 'core.js'), 'utf8'), ctx); E = ctx.EWD;
+  await E.loadLines([E.find('238U')]);
+} catch (e) { console.log(`FAIL the site at ${SITE} did not give what was asked for (${e.cause?.code || e.message}): start it, or name it in PLAYGROUND`); process.exit(1); }
 let bad = 0;
 const ok = (cond, msg) => { if (!cond) { bad++; console.log('FAIL', msg); } else console.log('ok  ', msg); };
 const rel = (a, b) => Math.abs(a - b) / Math.abs(b);

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Pack NuDat 3's chart data into ../data.js for the page. The records are read from the playground's
+"""Pack NuDat 3's chart data into the playground's tables chart_of_nuclides_nuclide, _element and _info, which the page
+asks the API for (/api/chart-of-nuclides/chart). The records are read from the playground's
 database, which hands them over as NuDat's file had them (playground/build/export.py).
 
 Every number is NuDat's, as it stands in the file the NuDat chart itself is drawn from. Kept per nuclide:
@@ -8,7 +9,7 @@ binding and separation energies, ten Q values, the first excited states, deforma
 fission yields, and the discovery record.
 
 The gamma lines are not in NuDat's chart file. They come from the ENSDF decay datasets as already read for the
-decay-chains piece (its table decay_chains_line in the playground's apps.sqlite, and ../decay-chains/data.js; ENSDF
+decay-chains piece (its tables decay_chains_line and decay_chains_nuclide in the playground's apps.sqlite; ENSDF
 distribution of 7 December 2026): this script only selects from them and rescales them to photons per 100 decays of
 the nuclide.
 Which nuclides have a tower in the capture-skyline piece (a CapGam dataset with them as the target) is read from
@@ -20,9 +21,9 @@ import json, math, os, re, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 import sqlite3, email.utils
 from playground.build import export
+from playground import appdata
 CON = sqlite3.connect(f'file:{sys.argv[1]}?mode=ro', uri=True); CON.row_factory = sqlite3.Row
 DC = os.path.join(HERE, '..', '..', 'decay-chains')
-OUT = os.path.join(HERE, '..', 'data.js')
 SUP = str.maketrans('-0123456789', '⁻⁰¹²³⁴⁵⁶⁷⁸⁹')
 UNIT = {'us': 'µs', 'm': 'min'}
 
@@ -178,9 +179,10 @@ def load_js(path):
     s = open(path, encoding='utf-8').read()
     s = s[s.index('=', s.index('window.')) + 1:].rstrip().rstrip(';')
     return json.loads(s)
-DCD = load_js(os.path.join(DC, 'data.js'))
+APPS_DB = sqlite3.connect(f'file:{sys.argv[2]}?mode=ro', uri=True); APPS_DB.row_factory = sqlite3.Row
+DCD = appdata.chains(APPS_DB)                 # decay-chains' nuclides, as that page is given them
 LINES = {}                                    # {'Z*200+N.state.mode': [gammas, alphas]}, each a flat list energy, intensity
-for z, n, state, mode, kind, e, inten in sqlite3.connect(f'file:{sys.argv[2]}?mode=ro', uri=True).execute(
+for z, n, state, mode, kind, e, inten in APPS_DB.execute(
         'SELECT z, n, state, mode, kind, energy, intensity FROM decay_chains_line ORDER BY rowid'):
     LINES.setdefault(f'{z * 200 + n}.{state}.{mode}', [[], []])[kind == 'a'] += [e, inten]
 captured = 0
@@ -242,28 +244,40 @@ NAMES = ('neutron hydrogen helium lithium beryllium boron carbon nitrogen oxygen
          'copernicium nihonium flerovium moscovium livermorium tennessine oganesson').split()
 assert len(NAMES) == 119 and NAMES[55] == 'caesium' and NAMES[92] == 'uranium' and NAMES[118] == 'oganesson'
 
-def pack(col):
-    """a column as a full list, or as {index: value} when most of it is empty"""
-    filled = sum(v is not None for v in col)
-    return col if filled * 2 > len(col) else {str(i): v for i, v in enumerate(col) if v is not None}
-
 date = email.utils.parsedate_to_datetime(CON.execute("SELECT version FROM source WHERE name = 'nudat'").fetchone()[0]).date().isoformat()
-data = {'date': date, 'ensdf': '2026-12-07', 'sym': [sym[z] for z in range(max(sym) + 1)], 'names': NAMES,
-        'cols': {k: pack(v) for k, v in cols.items()}, 'rows': [[r['hl'], r['hs'], r['jp'], r['md'], r['sys'], r['iso'], r['lab'], r['lnk'], r['g']] for r in rows]}
-js = json.dumps(data, ensure_ascii=False, separators=(',', ':'))
-open(OUT, 'w', encoding='utf-8').write(
-    '// NuDat 3 chart data (National Nuclear Data Center, Brookhaven), packed by tools/bake.py. NuDat file dated ' + date + '.\n'
-    '// cols: one value per nuclide, in the order of z and n; a column that is mostly empty is {index: value}.\n'
-    '//   lt log10(half-life in s), 99 stable; ab abundance %; me mass excess keV and dme its uncertainty; yr year of discovery;\n'
-    '//   energies in keV, cross sections in barns, fission yields per fission (fy independent, cfy cumulative).\n'
-    '// rows: [half-life as stated, half-life short, J-pi, [[mode, percent, qualifier]], 1 if the mass is from systematics,\n'
-    '//   isomers [[keV, half-life, J-pi, log10 s, modes, half-life short]], where discovered,\n'
-    '//   page flags (1 NuDat levels, 2 NuDat decay radiation, 4 a tower in ../capture-skyline),\n'
-    '//   gamma lines [[keV, photons per 100 decays, 0 prompt | 1 from a shorter-lived isomer of the product | 2 relative only]]].\n'
-    '// The gamma lines are from the ENSDF decay datasets (distribution of 7 December 2026).\n'
-    'window.CHART=' + js + ';\n')
+# ---- the playground's tables: the page asks the site for the chart (/api/chart-of-nuclides/chart)
+ROW = ('hl', 'hs', 'jp', 'md', 'sys', 'iso', 'lab', 'lnk', 'g')
+NOTE = {'z': 'INTEGER NOT NULL', 'n': 'INTEGER NOT NULL', 'lt': 'REAL,    -- log10 of the half-life in seconds; 99 stable', 'ab': 'REAL,    -- abundance, %',
+        'me': 'REAL,    -- mass excess, keV', 'dme': 'REAL,   -- its uncertainty', 'yr': 'INTEGER, -- year of discovery'}
+db = sqlite3.connect(sys.argv[2], isolation_level=None)
+db.execute('BEGIN')                    # the tables are replaced in one step: a running server sees the old ones or the new ones
+for t in ('nuclide', 'element', 'info'): db.execute(f'DROP TABLE IF EXISTS chart_of_nuclides_{t}')
+db.execute('CREATE TABLE chart_of_nuclides_nuclide (   -- one row per nuclide of NuDat, as the Chart of Nuclides has it\n'
+           '    idx INTEGER PRIMARY KEY,           -- in the order of Z, then N\n'
+           '    -- one number per nuclide, in the page\'s order of columns: energies in keV, cross sections in barns, fission yields\n'
+           '    -- per fission (fy independent, cfy cumulative), each to seven figures\n'
+           + ''.join(f"    {k} REAL,    -- NuDat's {'.'.join(COLS[k])}\n" if k in COLS else f'    {k} {NOTE[k]}{"," if k in ("z", "n") else ""}\n' for k in cols) +
+           """    hl TEXT,                           -- the ground state's half-life as NuDat states it, and
+    hs TEXT,                           -- short
+    jp TEXT NOT NULL,                  -- spin and parity
+    md TEXT NOT NULL,                  -- JSON: decay modes [[mode, percent, qualifier], ...]
+    sys INTEGER NOT NULL,              -- 1 if the mass is from systematics
+    iso TEXT NOT NULL,                 -- JSON: isomers [[keV, half-life, spin and parity, log10 s, modes, half-life short], ...]
+    lab TEXT NOT NULL,                 -- where it was discovered
+    lnk INTEGER NOT NULL,              -- pages there are: 1 NuDat levels, 2 NuDat decay radiation, 4 a tower in Capture Skyline
+    g TEXT NOT NULL                    -- JSON: gamma lines [[keV, photons per 100 decays, 0 prompt | 1 from a shorter-lived isomer
+                                       -- of the product | 2 relative only], ...], from Decay Chains' lines
+)""")
+db.execute('CREATE TABLE chart_of_nuclides_element (z INTEGER PRIMARY KEY, symbol TEXT NOT NULL, name TEXT NOT NULL)')
+db.execute('CREATE TABLE chart_of_nuclides_info (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID    -- the dates of the NuDat file and the ENSDF distribution')
+text = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))
+db.executemany(f"INSERT INTO chart_of_nuclides_nuclide VALUES ({', '.join('?' * (1 + len(cols) + len(ROW)))})",
+               [(i, *(cols[k][i] for k in cols), r['hl'], r['hs'], r['jp'], text(r['md']), r['sys'], text(r['iso']), r['lab'], r['lnk'], text(r['g'])) for i, r in enumerate(rows)])
+db.executemany('INSERT INTO chart_of_nuclides_element VALUES (?, ?, ?)', [(z, sym[z], NAMES[z]) for z in range(max(sym) + 1)])
+db.executemany('INSERT INTO chart_of_nuclides_info VALUES (?, ?)', [('date', date), ('ensdf', '2026-12-07')])
+db.execute('COMMIT'); db.close()
 print(len(rows), 'nuclides;', sum(1 for v in cols['lt'] if v == 99), 'stable;', sum(1 for v in cols['lt'] if v not in (None, 99)), 'with a half-life;',
-      sum(1 for v in cols['me'] if v is not None), 'with a mass;', captured, 'capture targets;', with_lines, 'with gamma lines,', nlines, 'lines;', os.path.getsize(OUT), 'bytes')
+      sum(1 for v in cols['me'] if v is not None), 'with a mass;', captured, 'capture targets;', with_lines, 'with gamma lines,', nlines, 'lines')
 for key in ((55, 82), (19, 21), (42, 57), (92, 146), (27, 33)):
     i = INDEX[key]
     print(key, rows[i]['hl'], '|', rows[i]['hs'], rows[i]['jp'], rows[i]['md'], cols['me'][i], rows[i]['g'][:6], rows[i]['iso'][:2])

@@ -373,3 +373,32 @@ def test_particle_pins_asks_for_its_pins():
     assert pins["left"][:2] == [["S000", "gamma", "mass is a limit"], ["G021", "g", "no mass"]]
     assert sum(1 for p in pins["p"] if "w" in p) == sum(1 for p in pins["p"] if "k" in p) == 360
     assert "Particle Data Group" in pins["info"]["citation"] and pins["info"]["license"] == "CC BY 4.0"
+
+
+@apps_built
+def test_chart_of_nuclides_asks_for_its_chart():
+    chart = client.get("/api/chart-of-nuclides/chart").json()
+    assert (list(chart), chart["date"], chart["ensdf"], len(chart["sym"]), len(chart["rows"])) == (["date", "ensdf", "sym", "names", "cols", "rows"], "2026-11-23", "2026-12-07", 119, 3614)
+    assert (chart["sym"][55], chart["names"][55], chart["names"][0], chart["sym"][118]) == ("Cs", "caesium", "neutron", "Og")
+    cols = chart["cols"]
+    assert len(cols) == 45 and list(cols)[:3] == ["bea", "ldm", "gap"] and list(cols)[-7:] == ["z", "n", "lt", "ab", "me", "dme", "yr"]
+    # a column that is mostly empty comes by index, the others whole
+    assert sorted(k for k, v in cols.items() if isinstance(v, dict)) == sorted(
+        ["e0", "e2", "e22", "e3", "e4", "r42", "beta2", "be42", "sng", "snf", "ab"] + [f + y for f in ("fy", "cfy") for y in ("235", "238", "239", "241", "252")])
+    assert all(len(v) == 3614 for v in cols.values() if isinstance(v, list)) and len(cols["ab"]) == 287
+    i = next(i for i in range(3614) if (cols["z"][i], cols["n"][i]) == (55, 82))                # 137Cs
+    assert (cols["me"][i], cols["dme"][i], cols["qb"][i], cols["yr"][i]) == (-86545.772, 0.302, 1175.629, 1951)      # NuDat's Q is 1175.6285: seven figures
+    assert chart["rows"][i] == ["30.007 ± 0.023 y", "30.01 y", "7/2+", [["B-", 100, ""]], 0, [], "Argonne, USA", 3, [[661.66, 85.1, 1]]]   # 662 keV, by way of 137mBa
+    con = connect(APPDATA)
+    assert con.execute("SELECT count(*), sum(lt = 99) FROM chart_of_nuclides_nuclide").fetchone()[:] == (3614, 253)
+
+
+@apps_built
+def test_decay_chains_asks_for_its_nuclides():
+    chains = client.get("/api/decay-chains/nuclides").json()
+    assert (list(chains), chains["date"], len(chains["sym"]), chains["sym"][0], chains["sym"][55], len(chains["nuc"])) == (["date", "sym", "nuc"], "2026-11-23", 119, "n", "Cs", 3614)
+    cs = next(r for r in chains["nuc"] if r[:2] == [55, 82])
+    assert cs == [55, 82, 8.976327, "30.007 ± 0.023 y", "7/2+", [["B-", 100, ""]], None, [1175.6, -3113.4, -4162.4], [], -86545.772, 0, 3, {"0:B-": [[1, 0.947]]}]
+    con = connect(APPDATA)
+    assert con.execute("SELECT count(*), sum(lt = 99), sum(feeds != '{}') FROM decay_chains_nuclide").fetchone()[:] == (3614, 253, 209)
+    assert sum(len(r[12]) for r in chains["nuc"]) == 235                          # decays that feed an isomer, among 209 nuclides

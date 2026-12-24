@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Pack NuDat 3's chart data into ../data.js for the page, and ENSDF's decay lines into the playground's
-table decay_chains_line, which the page asks the API for.
+"""Pack NuDat 3's chart data into the playground's tables decay_chains_nuclide and _info, and ENSDF's decay lines into
+its table decay_chains_line: the page asks the API for all of them.
 
 Both are read from the playground's database, which hands them over in the shapes this script was
 written for (playground/build/export.py): NuDat's records, and ENSDF's decay datasets.
@@ -16,7 +16,6 @@ import json, math, os, re, sqlite3, sys, email.utils, urllib.request
 from playground.build import export
 HERE = os.path.dirname(os.path.abspath(__file__))
 CON = sqlite3.connect(f'file:{sys.argv[1]}?mode=ro', uri=True); CON.row_factory = sqlite3.Row
-OUT = os.path.join(HERE, '..', 'data.js')
 SUP = str.maketrans('-0123456789', '⁻⁰¹²³⁴⁵⁶⁷⁸⁹')
 UNIT = {'us': 'µs', 'm': 'min'}
 
@@ -214,16 +213,33 @@ OUT_DB.execute('COMMIT'); OUT_DB.close()
 print('ENSDF:', stat, '| decays with lines:', DECAYS,
       '| states with a feeding into an isomer:', sum(len(r[12]) for r in nuc), '| isomers standing on their own:', sum(1 for v in ISO.values() for i in v if i[5] is not None))
 date = email.utils.parsedate_to_datetime(CON.execute("SELECT version FROM source WHERE name = 'nudat'").fetchone()[0]).date().isoformat()
-js = json.dumps({'date': date, 'sym': [sym[z] for z in range(max(sym) + 1)], 'nuc': nuc}, ensure_ascii=False, separators=(',', ':'))
-open(OUT, 'w', encoding='utf-8').write(
-    '// NuDat 3 chart data (National Nuclear Data Center, Brookhaven), packed by tools/bake.py. File dated ' + date + '.\n'
-    '// Each row: Z, N, log10(half-life in s) (99 stable, null none), half-life as stated, J-pi, [mode, percent, qualifier],\n'
-    '// abundance %, [Q(beta-), Q(alpha), Q(EC)] in keV as NuDat lists them, isomers [keV, half-life, J-pi, log10 s],\n'
-    '// mass excess in keV, 1 if that is from systematics, NuDat page flags (1 levels, 2 decay radiation),\n'
-    '// and from ENSDF {"state:mode": [[isomer of the product, share of those decays that end in it], ...]}.\n'
-    '// An isomer is [keV, half-life, J-pi, log10 s, modes or null]; with modes it stands in the network on its own.\n'
-    'window.NUDAT=' + js + ';\n')
+text = lambda v: json.dumps(v, ensure_ascii=False, separators=(',', ':'))
+OUT_DB = sqlite3.connect(sys.argv[2], isolation_level=None)
+OUT_DB.execute('BEGIN')
+for t in ('nuclide', 'info'): OUT_DB.execute(f'DROP TABLE IF EXISTS decay_chains_{t}')
+OUT_DB.execute("""
+CREATE TABLE decay_chains_nuclide (    -- NuDat 3's chart data as Decay Chains has it, with the isomer feeding worked out from ENSDF
+    idx INTEGER PRIMARY KEY,           -- in the order of Z, then N
+    z INTEGER NOT NULL, n INTEGER NOT NULL,
+    lt REAL,                           -- log10 of the ground state's half-life in seconds; 99 stable, null none given
+    hl TEXT,                           -- the half-life as NuDat states it
+    jp TEXT NOT NULL,                  -- spin and parity
+    modes TEXT NOT NULL,               -- JSON: decay modes [[mode, percent, qualifier], ...]
+    ab REAL,                           -- abundance, %
+    qb REAL, qa REAL, qec REAL,        -- Q(beta-), Q(alpha), Q(EC) in keV as NuDat lists them
+    iso TEXT NOT NULL,                 -- JSON: isomers [[keV, half-life, spin and parity, log10 s, modes or null], ...]; with modes
+                                       -- an isomer stands in the network on its own
+    me REAL,                           -- mass excess, keV
+    me_syst INTEGER NOT NULL,          -- 1 if that is from systematics
+    pages INTEGER NOT NULL,            -- NuDat's pages there are: 1 levels, 2 decay radiation
+    feeds TEXT NOT NULL                -- JSON, from ENSDF: {"state:mode": [[isomer of the product, share of those decays that end in it], ...]}
+)""")
+OUT_DB.execute("CREATE TABLE decay_chains_info (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID    -- date: of NuDat's file; sym: JSON list, the elements' symbols by Z")
+OUT_DB.executemany('INSERT INTO decay_chains_nuclide VALUES (' + ', '.join('?' * 16) + ')',
+                   [(i, r[0], r[1], r[2], r[3], r[4], text(r[5]), r[6], *r[7], text(r[8]), r[9], r[10], r[11], text(r[12])) for i, r in enumerate(nuc)])
+OUT_DB.executemany('INSERT INTO decay_chains_info VALUES (?, ?)', [('date', date), ('sym', text([sym[z] for z in range(max(sym) + 1)]))])
+OUT_DB.execute('COMMIT'); OUT_DB.close()
 print(len(nuc), 'nuclides;', sum(1 for r in nuc if r[2] == 99), 'stable;', sum(1 for r in nuc if r[2] not in (None, 99)), 'with a half-life;',
-      sum(1 for r in nuc if r[2] is None), 'without;', os.path.getsize(OUT), 'bytes')
+      sum(1 for r in nuc if r[2] is None), 'without')
 for name in ((90, 144), (91, 143), (42, 57), (55, 82)):
     print([r for r in nuc if (r[0], r[1]) == name][0])

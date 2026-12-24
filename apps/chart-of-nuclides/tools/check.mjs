@@ -1,18 +1,23 @@
 // Checks of core.js against NuDat's own columns and known values.
 //   node tools/check.mjs
-import { readFileSync } from 'node:fs';
+// The chart's data comes from the site's API, as it does on the page, so the site has to be running:
+//   uv run uvicorn playground.app:app          (in the repository's folder; this script asks http://127.0.0.1:8000)
+//   PLAYGROUND=http://127.0.0.1:8765 node tools/check.mjs          for a site somewhere else
+// `uv run pytest` starts one of its own for this.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
-const window = {}; new Function('window', readFileSync(join(here, '..', 'data.js'), 'utf8'))(window);
+const SITE = (process.env.PLAYGROUND || 'http://127.0.0.1:8000').replace(/\/$/, ''), window = {};
+try { const answer = await fetch(SITE + '/api/chart-of-nuclides/chart'); if (!answer.ok) throw new Error(answer.status + ' from ' + answer.url); window.CHART = await answer.json(); }
+catch (e) { console.log(`FAIL the site at ${SITE} did not give what was asked for (${e.cause?.code || e.message}): start it, or name it in PLAYGROUND`); process.exit(1); }
 const E = createRequire(import.meta.url)(join(here, '..', 'core.js'))(window.CHART);
 let fail = 0; const ok = (c, msg) => { if (!c) { fail++; console.log('FAIL', msg); } };
 const at = (s) => E.find(s).i;
 const val = (f, s) => { const c = E.compile(f); if (!c.ok) throw new Error(f + ': ' + c.err); return c.f(at(s)); };
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
 
-// 1. data.js against NuDat, nuclide by nuclide: in the site's tests (tests/test_apps.py)
+// 1. the chart's data against NuDat, nuclide by nuclide: in the site's tests (tests/test_apps.py)
 
 // 2. reactions worked out from the mass excesses, against the columns NuDat lists itself
 {
