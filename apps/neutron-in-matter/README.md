@@ -1,8 +1,20 @@
 # A Neutron in Matter
 
-> In Particle Playground this app's data is not built from the site's databases, which do not hold ENDF.
-> Its bundle (`data/`) is the one built in the exhibition, where the app was first made, copied here; it
-> is not in git. The sources and the steps that built it are below, as they were written there.
+> In Particle Playground this app's data is built here: `uv run python -m playground.build apps neutron-in-matter`,
+> after `uv run python -m playground.build fetch lib81` has fetched Los Alamos's tables (22 GB read as they
+> arrive, 6 GB kept in `data/raw/lib81/`) and after the Chart of Nuclides is built, whose element names it takes.
+>
+> The app has no data files of its own here: the page asks the site for the list of elements as it starts
+> (`/api/neutron-in-matter/index`), for an element when a medium needs it (`/api/neutron-in-matter/element/Ar`) and
+> for bound hydrogen (`/api/neutron-in-matter/bound/h2o`). `tools/bake.py` works them out and stores them as the
+> tables `neutron_in_matter_*` in the site's `data/apps.sqlite`. So this copy needs the site running and does
+> not work opened as a file from disk; the exhibition's copy still does. Where the text below speaks of `data/`,
+> or of `../capture-skyline/data.js`, it describes that copy: here NIST's abundances come from the nuclear database.
+>
+> Against the exhibition's bundle, built from the same release: 83 of the 84 elements come out the same byte for
+> byte. Tantalum differs: the table of ¹⁸⁰ᵐTa is now the one of Los Alamos's erratum of 2026-06-15 (Pt-Ta-Lib81),
+> whose energy grid has 13,335 points where the first table had 13,339, and whose cross sections differ from it
+> by up to 0.11% (near 0.6 eV). The erratum's platinum tables have the cross sections of the first ones.
 
 Release neutrons in a material and see each one's whole life as a thread drawn to scale in a
 white room: where it flew, how its energy fell (the colour), where and on which nucleus it ended.
@@ -33,7 +45,8 @@ Open `index.html`. It needs the network for three.js and the two typefaces; the 
   `data/<Element>.js`: loaded when a material needs that element. `data/sab-h2o.js`,
   `data/sab-poly.js`: hydrogen bound in water and in polyethylene. 28 MB in all; argon is 0.2 MB,
   uranium, the largest, 1.7 MB.
-- `tools/ace.py`, `tools/bake.py`: build `data/` from the library. `tools/check.mjs`: the checks.
+- `tools/bake.py`: builds the tables from the library, with the site's reader of the library's format
+  (`playground/build/ace.py`). `tools/check.mjs`: the checks; it asks a running site for the cross sections.
 
 ## Sources
 
@@ -52,11 +65,11 @@ Open `index.html`. It needs the network for three.js and the two typefaces; the 
 ## Rebuilding the data
 
 ```sh
-# the two archives are large; only the 293.6 K tables are needed
-curl -s https://nucleardata.lanl.gov/lib/Lib81.tgz | tar -xzf - --include '*.10c'
-curl -s https://nucleardata.lanl.gov/lib/ENDF81SaB.tgz | tar -xzf - --include '*h-h2o.70t' --include '*h-poly.70t'
-python3 -I tools/bake.py Lib81/Lib81 ENDF81SaB/ENDF81SaB
-node tools/check.mjs
+# in the repository's folder; the archives are large, and only the 293.6 K tables are kept
+uv run python -m playground.build fetch lib81
+uv run python -m playground.build apps chart-of-nuclides neutron-in-matter
+uv run uvicorn playground.app:app &          # the checks ask the site
+node apps/neutron-in-matter/tools/check.mjs
 ```
 
 `bake.py` says at its top what it keeps and how; in short, the library's own energy grid thinned

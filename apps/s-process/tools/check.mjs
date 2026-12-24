@@ -1,12 +1,14 @@
 // Checks of the engine (core.js) against closed formulas and published numbers.  node tools/check.mjs
+// The nuclides come from the site's API, as they do on the page, so the site has to be running:
+//   uv run uvicorn playground.app:app          (in the repository's folder; this script asks http://127.0.0.1:8000)
+//   PLAYGROUND=http://127.0.0.1:8765 node tools/check.mjs          for a site somewhere else
+// `uv run pytest` starts one of its own for this.
 import { createRequire } from 'node:module';
-import { fileURLToPath } from 'node:url';
-import path from 'node:path';
 const require = createRequire(import.meta.url);
-const here = path.dirname(fileURLToPath(import.meta.url));
-globalThis.window = {};
-require(path.join(here, '..', 'data.js'));
-const SP = require(path.join(here, '..', 'core.js'))(window.SP_DATA);
+const SITE = (process.env.PLAYGROUND || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const answer = await fetch(SITE + '/api/s-process/nuclides').catch(e => ({ status: e.cause?.code || e.message }));
+if (!answer.ok) { console.log(`FAIL the site at ${SITE} did not give the nuclides (${answer.status}): start it, or name it in PLAYGROUND`); process.exit(1); }
+const SP = require('../core.js')(await answer.json());
 
 let bad = 0;
 function ok(cond, text) { console.log((cond ? '  ok   ' : '  FAIL ') + text); if (!cond) bad++; }

@@ -26,6 +26,7 @@
     <header>
       <h1>The s-process</h1>
       <p class="sub">Iron to lead, one neutron at a time</p>
+      <p class="hint" id="wait"></p>
     </header>
     <div id="jacket-body" class="jbody">
       <div class="jA">
@@ -124,8 +125,12 @@
   <div id="about-body"></div>
 </dialog>
 
-<script src="data.js"></script>
-<script src="core.js"></script>
-<script src="app.js"></script>
+<script type="module">
+import { ask, scripts } from '../static/app-data.js';
+const wait = document.querySelector('#wait');
+window.SP_DATA = await ask('../api/s-process/nuclides', wait, 'the nuclides');
+wait.remove();
+await scripts('core.js', 'app.js');
+</script>
 </body>
 </html>

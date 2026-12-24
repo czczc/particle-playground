@@ -90,7 +90,7 @@ def about() -> dict:
     version = dict(n.execute("SELECT name, version FROM source"))
     info = dict(p.execute("SELECT name, value FROM pdginfo"))
     out = {
-        "nudat": version["nudat"][5:16], "ensdf": version["ensdf"][5:16], "endf": version["endf-decay"],
+        "nudat": version["nudat"][5:16], "ensdf": version["ensdf"][5:16], "endf": version["endf-decay"], "lib81": version["lib81"],
         "pdg_citation": re.sub(r"<[^>]+>", "", info["citation"]), "pdg_license": info["license"],
         "nuclides": count(n, "SELECT count(*) FROM nuclide"),
         "levels": count(n, "SELECT count(*) FROM ensdf_level l JOIN ensdf_dataset d ON d.id = l.dataset_id WHERE d.kind = 'adopted'"),
@@ -160,6 +160,25 @@ def api_endf_decay(name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> 
 def api_endf_fission(name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> list[dict]:
     """Every ENDF/B-VIII.1 yield of a nuclide's neutron-induced fission, per neutron energy (eV): per fission."""
     return nuclear.endf_fission(con, the_nuclide(name, con)["id"])
+
+
+@app.get("/api/lib81/{name}")
+def api_lib81(name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> list[dict]:
+    """A nuclide's neutron cross sections in ENDF/B-VIII.1, as Los Alamos processed the library for 293.6 K (Lib81): its
+    tables (the ground state, an isomer) and the reactions each has, by ENDF reaction number `mt`. In the tables' own
+    numbers, MeV and barns: `q` the energy released, `from` and `to` the energies a curve runs between, `thermal` the
+    cross section at 2.53e-08 MeV. `summed`: not in the table, added up here from its parts."""
+    return nuclear.lib81(con, the_nuclide(name, con)["id"])
+
+
+@app.get("/api/lib81/{name}/{mt}")
+def api_lib81_curve(name: str, mt: int, state: int = 0, con: sqlite3.Connection = Depends(nuclear_db)) -> Response:
+    """One reaction's cross section against the neutron's energy: `energy` in MeV, `sigma` in barns. The table's points,
+    thinned: a straight line in log-log between two neighbours here is within 1% of every point left out. `state`: 0
+    for the ground state as the target, 1 for its first isomer."""
+    if curve := nuclear.lib81_curve(con, the_nuclide(name, con)["id"], mt, state):
+        return Response(json.dumps(curve, separators=(",", ":")), media_type="application/json")
+    raise HTTPException(404, f"No reaction {mt} for {name!r} in state {state}")
 
 
 @app.get("/api/particle/{name:path}")
@@ -323,6 +342,54 @@ def api_reactor(con: sqlite3.Connection = Depends(app_db)) -> Response:
     product, Q in keV], `b` its β⁻ branches [endpoint in keV, per decay, kind], with `f` 1 where they are fitted to
     the library's continuous electron spectrum."""
     return Response(json.dumps(appdata.reactor(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+
+
+@app.get("/api/neutron-in-matter/index")
+def api_neutron_index(con: sqlite3.Connection = Depends(app_db)) -> dict:
+    """A Neutron in Matter: the elements it has cross sections for (ENDF/B-VIII.1 at 293.6 K, from Los Alamos's Lib81).
+    `el`, per element symbol: `z`, `name`, `sum` of the natural abundances in percent, `iso` [A, abundance in percent,
+    atomic mass in u] and `w` the atomic weight that follows. `cap`: the nuclides Capture Skyline has γ rays for.
+    `angE`: the energies in eV of the elastic angle tables. `tol`: how closely the thinned curves follow the library."""
+    return appdata.neutron_index(con)
+
+
+@app.get("/api/neutron-in-matter/element/{symbol}")
+def api_neutron_element(symbol: str, con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """A Neutron in Matter: the natural isotopes of one element (`Ar`; `H` has tritium too), each on its own thinned
+    energy grid of `np` points. Arrays are base64 of little-endian bytes. `E`: energies in eV, 4-byte floats. `el`
+    elastic, `g` capture, `x` other reactions with no neutron out (`xl` names the largest), `f` fission, `n` every other
+    reaction with a neutron out: two bytes a point, 3200 × (log10 of barns + 12), 0 for none. `ang`: 32 equally likely
+    cosines of elastic scattering, × 127 in signed bytes, at each of the index's `angE`. `nn`: for `n`, at energies `e`
+    the mean number of neutrons out `y` and 16 equally likely bins of E_out/E (`r` edges, `rm` means, × 50000 in two
+    bytes) with the mean laboratory cosine of each (`mu`, × 127)."""
+    if element := appdata.neutron_element(con, symbol):
+        return Response(json.dumps(element, ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+    raise HTTPException(404, f"No element {symbol!r} here")
+
+
+@app.get("/api/neutron-in-matter/bound/{name}")
+def api_neutron_bound(name: str, con: sqlite3.Connection = Depends(app_db)) -> dict:
+    """A Neutron in Matter: hydrogen bound in water (`h2o`) or in polyethylene (`poly`), from the library's thermal
+    scattering tables at 293.6 K. Arrays are base64 as for an element. `E`: `ne` incident energies in eV; `s` the
+    inelastic cross section at each; `eo`, `em`: per incident energy 17 edges of 16 equally likely bins of the outgoing
+    energy and the mean in each, eV, 4-byte floats; `mu` the mean cosine of each bin, × 127. Polyethylene has
+    incoherent elastic scattering as well: `Ee`, `se`, and `nc` equally likely cosines per energy in `emu`."""
+    if bound := appdata.neutron_bound(con, name):
+        return bound
+    raise HTTPException(404, f"No bound hydrogen called {name!r}")
+
+
+@app.get("/api/s-process/nuclides")
+def api_sprocess(con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """The s-process: the nuclides from iron to polonium that slow neutron capture can reach from ⁵⁶Fe, and the stable
+    ones beside them. `kT`: thermal energies in keV. `el`: symbol → [Z, solar abundance (Si = 10⁶), its 1σ] (Lodders
+    2020). Each of `nuc`: [Z, A, half-life in seconds (null: stable, or longer than 10¹² y), the half-life as NuDat
+    prints it, the decays followed [dZ, dA, share], the Maxwellian-averaged (n,γ) cross section in mb at each `kT`
+    (ENDF/B-VIII.1 at 293.6 K; null: no evaluation), its solar abundance, 1 if the path can reach it, its isomers
+    living over an hour, KADoNiS at 30 keV [mb, uncertainty, T theoretical or C calculated], 1 if Capture Skyline
+    has a tower for it]."""
+    return Response(json.dumps(appdata.sprocess(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+
 
 
 # ---- pages ----

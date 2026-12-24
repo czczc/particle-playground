@@ -1,10 +1,11 @@
 /* A Neutron in Matter: everything that is not drawing.
-   Reads window.NIM_INDEX (data/index.js) and loads data/<Element>.js when a material needs it.
-   Also runs under node for tools/check.mjs:  const C = require('./core.js')(index, loader). */
+   Reads window.NIM_INDEX (the site's /api/neutron-in-matter/index) and asks the API for an element, or for bound
+   hydrogen, when a material needs it: load('element/Ar'), load('bound/h2o').
+   Also runs under node for tools/check.mjs:  const C = require('./core.js')(index, load). */
 (function (root) {
   'use strict';
 
-  function make(IDX, loadFile) {
+  function make(IDX, load) {
     const NA = 0.602214076;                    // atoms per barn-cm, for 1 mol/cm3
     const KB = 8.617333262e-5;                 // eV per kelvin
     const V1 = 2.99792458e10 * Math.sqrt(2 / 939565420.52);   // speed of a 1 eV neutron, cm/s
@@ -53,12 +54,11 @@
       if (d.Ee) { const Ee = f32(d.Ee); o.el = { lnE: Float64Array.from(Ee, Math.log), s: lnSigma(d.se), nc: d.nc, mu: i8(d.emu) }; }
       sabs.set(d.id, o);
     }
-    root.NIM_PUT = put; root.NIM_SAB = putSab;
     const pending = new Map();
-    function need(file, have) {
+    function need(piece, have, take) {
       if (have()) return Promise.resolve();
-      if (!pending.has(file)) pending.set(file, loadFile(file));
-      return pending.get(file);
+      if (!pending.has(piece)) pending.set(piece, load(piece).then(take, e => { pending.delete(piece); throw e; }));   // asked again next time
+      return pending.get(piece);
     }
 
     /* ---------- looking a cross section up ---------- */
@@ -190,7 +190,7 @@
       const syms = [...new Set([...dens.keys()].map(k => k.split('-')[0]))];
       const hasH1 = [...dens.keys()].some(k => k === 'H' || k === 'H-1');
       const hb = hasH1 && def.hb && def.hb !== 'free' ? def.hb : null;
-      await Promise.all(syms.map(s => need('data/' + s + '.js', () => elements.has(s))).concat(hb ? [need('data/sab-' + hb + '.js', () => sabs.has(hb))] : []));
+      await Promise.all(syms.map(s => need('element/' + s, () => elements.has(s), put)).concat(hb ? [need('bound/' + hb, () => sabs.has(hb), putSab)] : []));
       const T = hb ? T0 : (def.T > 0 ? def.T : T0);
       const mat = { def, name: def.name || def.f, rho: def.rho, T, kT: KB * T, sab: hb ? sabs.get(hb) : null, parts: [], cache: null };
       const merged = new Map();
@@ -497,10 +497,10 @@
 
   if (typeof module !== 'undefined' && module.exports) module.exports = make;
   else {
-    root.NIM = make(root.NIM_INDEX, file => new Promise((ok, bad) => {
-      const s = document.createElement('script');
-      s.src = file; s.onload = ok; s.onerror = () => bad(new Error('Could not load ' + file));
-      document.head.appendChild(s);
-    }));
+    root.NIM = make(root.NIM_INDEX, async piece => {
+      const answer = await fetch('../api/neutron-in-matter/' + piece, { signal: AbortSignal.timeout(30000) }).catch(() => null);
+      if (!answer || !answer.ok) throw new Error('The cross sections could not be loaded: the site did not answer. Choose the medium again to try again.');
+      return answer.json();
+    });
   }
 })(typeof window !== 'undefined' ? window : globalThis);

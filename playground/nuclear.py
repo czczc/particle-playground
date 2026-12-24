@@ -2,6 +2,7 @@
 import json
 import re
 import sqlite3
+import struct
 from urllib.parse import quote
 
 from . import apps, fmt
@@ -189,6 +190,7 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
         }
 
     out["endf"] = endf(con, nid, z, a)
+    out["cross_sections"] = cross_sections(con, nid)
 
     plain = f"{a}{sym.upper()}"
     out["links"] = {
@@ -199,6 +201,60 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
         "NuDat: levels and gammas": f"{NUDAT}/getdataset.jsp?nucleus={plain}&unc=NDS" if "canGetLH" in links else None,
         "NuDat: decay radiation": f"{NUDAT}/decaysearchdirect.jsp?nuc={plain}&unc=NDS" if "canGetDI" in links else None,
     }
+    return out
+
+
+DRAWN = (1, 2, 102, 18, 4, 16, 103, 107)       # the reactions the page gives a colour of their own, in this order
+
+
+def lib81(con: sqlite3.Connection, nid: int) -> list[dict]:
+    """The Lib81 tables of a nuclide (ground state, isomers) and the reactions each has, in the tables' own numbers:
+    MeV and barns. `from` and `to`: the energies a reaction's curve runs between. `thermal`: barns at 2.53e-08 MeV."""
+    energy = lambda b: struct.unpack("<d", b)[0]
+    return [{
+        "file": t["file"], "archive": t["archive"], "zaid": t["zaid"], "state": STATE[t["state"]], "awr": t["awr"], "kt": t["kt"],
+        "processed": t["processed"], "points": t["points"],
+        "reactions": [{
+            "mt": r["mt"], "reaction": fmt.reaction(r["mt"]), "q": r["q"], "summed": bool(r["summed"]), "thermal": r["thermal"],
+            "points": r["points"], "from": energy(r["first"]), "to": energy(r["last"]),
+        } for r in con.execute("""SELECT mt, q, summed, thermal, points, substr(energy, 1, 8) AS first, substr(energy, -8) AS last
+                                  FROM lib81_reaction WHERE table_id = ? ORDER BY mt""", (t["id"],))],
+    } for t in con.execute("SELECT * FROM lib81_table WHERE nuclide_id = ? ORDER BY state", (nid,))]
+
+
+def lib81_curve(con: sqlite3.Connection, nid: int, mt: int, state: int = 0) -> dict | None:
+    """One reaction's cross section against the neutron's energy: MeV and barns, the kept points of the table."""
+    r = con.execute("""SELECT t.file, r.points, r.energy, r.sigma FROM lib81_reaction r JOIN lib81_table t ON t.id = r.table_id
+                       WHERE t.nuclide_id = ? AND t.state = ? AND r.mt = ?""", (nid, state, mt)).fetchone()
+    if r is None:
+        return None
+    numbers = lambda b: list(struct.unpack(f"<{r['points']}d", b))
+    return {"file": r["file"], "mt": mt, "reaction": fmt.reaction(mt), "energy": numbers(r["energy"]), "sigma": numbers(r["sigma"])}
+
+
+def mev(e: float) -> str:
+    return fmt.plain(e) + " MeV" if e >= 1 else fmt.plain(e * 1e3) + " keV" if e >= 1e-3 else fmt.plain(e * 1e6) + " eV"
+
+
+def cross_sections(con: sqlite3.Connection, nid: int) -> list[dict]:
+    """The same for the page, as text: per table its reactions, those the plot opens with marked."""
+    out = []
+    for k, t in enumerate(lib81(con, nid)):
+        month, day, year = t["processed"].split("/")
+        lowest = min(r["from"] for r in t["reactions"])
+        have = {r["mt"] for r in t["reactions"]}
+        out.append({
+            "state": t["state"], "state_number": STATE.index(t["state"]), "file": t["file"], "erratum": t["archive"] != "Lib81.tgz",
+            "made": f"20{year}-{month}-{day}", "points": t["points"], "top": mev(max(r["to"] for r in t["reactions"])),
+            "reactions": [{
+                "mt": r["mt"], "reaction": r["reaction"], "summed": r["summed"], "points": r["points"],
+                "q": "" if r["q"] is None else fmt.plain(r["q"]),
+                "starts": "" if r["from"] == lowest else mev(r["from"]),
+                "thermal": "" if r["thermal"] is None else fmt.number(float(f"{r['thermal']:.6g}")),
+                "slot": DRAWN.index(r["mt"]) + 1 if r["mt"] in DRAWN else 0,
+                "open": r["mt"] in (1, 2, 102, 18),
+            } for r in sorted(t["reactions"], key=lambda r: (DRAWN.index(r["mt"]) if r["mt"] in DRAWN else len(DRAWN), r["mt"]))],
+        })
     return out
 
 

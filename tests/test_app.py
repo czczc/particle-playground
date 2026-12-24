@@ -491,3 +491,119 @@ def test_reactor_antineutrinos_asks_for_its_nuclides():
     # 1,324 nuclides; 734 with beta-minus branches, 273 of them fitted to the library's continuous spectrum
     assert (len(nuc), sum("b" in n for n in nuc), sum(n.get("f", 0) for n in nuc), sum(len(n.get("b", ())) for n in nuc)) == (1324, 734, 273, 17308)
     assert (sum(n["l"] for n in nuc), sum(n["s"] for n in nuc), sum(n["m"] > 0 for n in nuc)) == (1156, 137, 201)
+
+
+@built
+def test_neutron_cross_sections_of_a_nuclide():
+    """40Ar in Lib81: the table, its reactions, one curve, and the page's section. Numbers are the table's own."""
+    tables = client.get("/api/lib81/Ar-40").json()
+    assert [{k: v for k, v in t.items() if k != "reactions"} for t in tables] == [{
+        "file": "18040.10c", "archive": "Lib81.tgz", "zaid": "18040.10c", "state": "ground state", "awr": 39.6191, "kt": 2.53e-08,
+        "processed": "10/10/24", "points": 23581}]
+    by = {r["mt"]: r for r in tables[0]["reactions"]}
+    assert len(by) == 38 and 444 not in by and 18 not in by
+    assert by[102] == {"mt": 102, "reaction": "capture (n,γ)", "q": 6.099042, "summed": False, "thermal": 0.660019, "points": 9362, "from": 1e-11, "to": 20.0}
+    assert by[16] == {"mt": 16, "reaction": "(n,2n)", "q": -9.869134, "summed": False, "thermal": None, "points": 17, "from": 10.11824, "to": 20.0}
+    assert by[4] == {"mt": 4, "reaction": "inelastic scattering (n,n′)", "q": None, "summed": True, "thermal": None, "points": 45, "from": 1.497739, "to": 20.0}
+    assert by[4]["from"] == by[51]["from"] and by[1]["thermal"] == 1.315197
+
+    curve = client.get("/api/lib81/Ar-40/102").json()
+    assert {k: v for k, v in curve.items() if k not in ("energy", "sigma")} == {"file": "18040.10c", "mt": 102, "reaction": "capture (n,γ)"}
+    assert len(curve["energy"]) == len(curve["sigma"]) == 9362 and curve["energy"] == sorted(curve["energy"])
+    assert (curve["energy"][:2], curve["energy"][-1], curve["sigma"][:2], curve["sigma"][-1]) == ([1e-11, 5.3125e-06], 20.0, [33.20043, 0.04509216], 1.881076e-05)
+    assert client.get("/api/lib81/Ar-40/18").status_code == 404 and client.get("/api/lib81/Ar-40/102?state=1").status_code == 404
+    assert client.get("/api/lib81/Cs-111").json() == [] and client.get("/api/lib81/Nope").status_code == 404
+
+    # hydrogen's capture at 0.0253 eV; 240U's fission is given only by its parts and is added up here
+    h = {r["mt"]: r for r in client.get("/api/lib81/H-1").json()[0]["reactions"]}
+    assert (h[102]["thermal"], h[102]["q"], h[2]["thermal"]) == (0.3326076, 2.224648, 30.08117)
+    assert [(r["mt"], r["summed"]) for r in client.get("/api/lib81/U-240").json()[0]["reactions"] if r["summed"]] == [(4, True), (18, True)]
+    # an isomer as the target: 180mTa, from the erratum
+    ta = client.get("/api/lib81/Ta-180").json()
+    assert [(t["file"], t["archive"], t["state"], t["processed"], t["points"]) for t in ta] == [
+        ("73180.10c", "Lib81.tgz", "ground state", "10/10/24", 591), ("1073180.10c", "Pt-Ta-Lib81.tar.gz", "first isomer", "01/12/26", 13335)]
+    assert client.get("/api/lib81/Ta-180/102?state=1").json()["file"] == "1073180.10c"
+
+    x = client.get("/api/nuclide/Ar-40").json()["cross_sections"][0]
+    assert {k: v for k, v in x.items() if k != "reactions"} == {"state": "ground state", "state_number": 0, "file": "18040.10c", "erratum": False,
+                                                              "made": "2024-10-10", "points": 23581, "top": "20 MeV"}
+    assert [(r["mt"], r["slot"], r["open"]) for r in x["reactions"][:8]] == [
+        (1, 1, True), (2, 2, True), (102, 3, True), (4, 5, False), (16, 6, False), (103, 7, False), (107, 8, False), (17, 0, False)]
+    assert x["reactions"][2] == {"mt": 102, "reaction": "capture (n,γ)", "summed": False, "points": 9362, "q": "6.099042", "starts": "", "thermal": "0.660019", "slot": 3, "open": True}
+    assert x["reactions"][4]["starts"] == "10.11824 MeV"
+    page = client.get("/nuclide/Ar-40").text
+    assert 'data-curves="/api/lib81/Ar-40" data-state="0"' in page and page.count('type="checkbox"') == 38 and "static/cross-sections.js" in page
+    assert 'value="102" data-name="capture (n,γ)" data-slot="3" checked' in page
+    assert "On the first isomer" in client.get("/nuclide/Ag-110").text              # the library has 110mAg and not 110Ag
+    bare = client.get("/nuclide/Cs-111").text
+    assert 'id="neutrons"' not in bare and "cross-sections.js" not in bare and 'id="neutrons"' in page
+
+
+@built
+def test_every_reaction_number_of_lib81_has_a_name():
+    from playground import fmt
+    con = connect(NUCLEAR)
+    assert con.execute("SELECT count(*), count(DISTINCT nuclide_id), sum(points) FROM lib81_table").fetchone()[:] == (558, 546, 6178742)
+    assert con.execute("SELECT count(*), sum(points), sum(length(energy) = 8 * points AND length(sigma) = 8 * points) FROM lib81_reaction").fetchone()[:] == (32769, 7375643, 32769)
+    numbers = [r[0] for r in con.execute("SELECT DISTINCT mt FROM lib81_reaction")]
+    assert len(numbers) == 343 and not [mt for mt in numbers if fmt.reaction(mt) == f"reaction {mt}"]
+    assert (fmt.reaction(53), fmt.reaction(91), fmt.reaction(600), fmt.reaction(849), fmt.reaction(28)) == (
+        "(n,n′) to level 3", "(n,n′) to the continuum", "(n,p) to the ground state", "(n,α) to the continuum", "(n,np)")
+
+
+@apps_built
+def test_a_neutron_in_matter_asks_for_its_elements():
+    import base64
+    import struct
+    index = client.get("/api/neutron-in-matter/index").json()
+    assert {k: v for k, v in index.items() if k not in ("el", "cap", "angE")} == {
+        "library": "ENDF/B-VIII.1", "ace": "Lib81 (LANL, released 2025-09-11; Pt and 180mTa from its erratum of 2026-06-15)",
+        "kT": 0.0253, "T": 293.6, "tol": 0.01, "emax": 20000000.0}
+    assert (len(index["el"]), len(index["cap"]), len(index["angE"])) == (84, 260, 44)
+    assert index["el"]["Ar"] == {"z": 18, "name": "argon", "sum": 100.0, "iso": [[36, 0.3336, 35.967478], [38, 0.0629, 37.962718], [40, 99.6035, 39.962396]], "w": 39.94781}
+    assert index["el"]["H"]["iso"][2] == [3, 0.0, 3.015501]                         # tritium, which is not in nature
+    con = connect(NUCLEAR)                                                          # the abundances are NIST's
+    assert [[a, ab] for a, ab, _ in index["el"]["Ar"]["iso"]] == [[r["a"], round(r["abundance"] * 100, 8)] for r in con.execute(
+        "SELECT a, abundance FROM nist_isotope WHERE z = 18 AND abundance IS NOT NULL ORDER BY a")]
+
+    argon = client.get("/api/neutron-in-matter/element/Ar").json()
+    assert (argon["sym"], argon["z"]) == ("Ar", 18)
+    assert [(n["a"], n["ab"], n["awr"], n["m"], n["np"]) for n in argon["iso"]] == [
+        (36, 0.3336, 35.6585, 35.967478, 185), (38, 0.0629, 37.6366, 37.962718, 220), (40, 99.6035, 39.6191, 39.962396, 12061)]
+    assert all(set(n) == {"a", "ab", "awr", "m", "np", "E", "el", "g", "x", "xl", "ang", "n", "nn"} for n in argon["iso"])
+    first = argon["iso"][0]
+    energies = struct.unpack("<185f", base64.b64decode(first["E"]))
+    assert (energies[0], energies[-1]) == (struct.unpack("<f", struct.pack("<f", 1e-5))[0], 2e7) and list(energies) == sorted(energies)
+    assert (len(base64.b64decode(first["el"])), len(base64.b64decode(first["ang"]))) == (2 * 185, 33 * 44)
+    assert [(n["a"], n["np"]) for n in client.get("/api/neutron-in-matter/element/H").json()["iso"]] == [(1, 34), (2, 43), (3, 41)]
+    assert sum(len(e["iso"]) for e in index["el"].values()) == 289
+    assert sum(n["np"] for s in index["el"] for n in client.get(f"/api/neutron-in-matter/element/{s}").json()["iso"]) == 1673459
+
+    water = client.get("/api/neutron-in-matter/bound/h2o").json()
+    assert (water["id"], water["title"], water["emax"], water["ne"]) == ("h2o", "H in H2O - ENDF/B-VIII.1 - 293.6 K - October 13, 2024", 10.0, 118)
+    assert set(water) == {"id", "title", "emax", "ne", "E", "s", "eo", "em", "mu"} and len(base64.b64decode(water["eo"])) == 118 * 17 * 4
+    poly = client.get("/api/neutron-in-matter/bound/poly").json()
+    assert (poly["ne"], poly["nc"]) == (109, 20) and set(poly) == set(water) | {"Ee", "se", "nc", "emu"}
+    assert client.get("/api/neutron-in-matter/element/Tc").status_code == 404 and client.get("/api/neutron-in-matter/bound/d2o").status_code == 404
+    assert 'href="/neutron-in-matter/"' in client.get("/").text
+
+
+@apps_built
+def test_the_s_process_asks_for_its_nuclides():
+    s = client.get("/api/s-process/nuclides").json()
+    assert {k: v for k, v in s.items() if k not in ("nuc", "sym", "names", "el")} == {
+        "library": "ENDF/B-VIII.1", "ace": "10/10/24", "temperature": 293.6, "nudat": "2026-11-23",
+        "solar": "Lodders 2020, arXiv:1912.00844, Tables 8 and 9 (Si = 1e6, 4.567 Ga ago)",
+        "kT": [5, 8, 10, 15, 20, 23, 25, 30, 40, 50, 60, 80, 90, 100], "seed": [26, 56]}
+    assert (len(s["nuc"]), len(s["sym"]), len(s["names"]), len(s["el"])) == (399, 85, 85, 56)
+    assert (s["sym"][26], s["names"][79], s["el"]["Fe"], s["el"]["Au"]) == ("Fe", "gold", [26, 872000.0, 38000.0], [79, 0.195, 0.016])
+    rows = {(r[0], r[1]): r for r in s["nuc"]}
+    assert rows[79, 197] == [79, 197, None, None, [], [2095.87, 1475.37, 1256.29, 950.48, 788.96, 723.44, 687.82, 617.98, 526.92, 469.2, 428.43, 372.46, 351.67, 333.84],
+                             0.195, 1, [], [582.0, 9.0, ""], 1]
+    assert rows[36, 85][2:5] == [338613290.4423299, "10.73 y", [[1, 0, 1.0]]] and rows[36, 85][8:] == [[[304.9, "4.48 h", 78.8]], [55.0, 45.0, "T"], 0]
+    assert rows[26, 59][3:6] == ["44.49 d", [[1, 0, 1.0]], None]                    # on the path, and the library has no evaluation of it
+    assert (sum(r[7] for r in s["nuc"]), sum(r[5] is not None for r in s["nuc"]), sum(r[9] is not None for r in s["nuc"])) == (363, 325, 267)
+    # a half-life is NuDat's, as the chart has it
+    chart = client.get("/api/chart-of-nuclides/chart").json()
+    k = next(i for i, (z, n) in enumerate(zip(chart["cols"]["z"], chart["cols"]["n"])) if (z, n) == (36, 49))
+    assert rows[36, 85][2] == 10 ** chart["cols"]["lt"][k] and rows[36, 85][3] == chart["rows"][k][1]

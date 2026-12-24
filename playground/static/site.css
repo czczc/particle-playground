@@ -91,6 +91,52 @@ summary { cursor: pointer; color: var(--link); inline-size: fit-content; }
 .key dt { font-family: var(--figures); font-weight: 600; }
 .key dd { margin: 0; }
 
+/* ---- the cross-section plot (static/cross-sections.js) ---- */
+.xs, .xs-table {
+  --s0: var(--muted);
+  --s1: light-dark(#257de0, #338ced); --s2: light-dark(#f47230, #e76624); --s3: light-dark(#00b894, #00a888); --s4: light-dark(#f2a600, #d28e05);
+  --s5: light-dark(#ee7fac, #e24d8b); --s6: light-dark(#008a17, #0aac23); --s7: light-dark(#6a4ce2, #9887ef); --s8: light-dark(#ec4647, #eb6263);
+}
+.s0 { --c: var(--s0); } .s1 { --c: var(--s1); } .s2 { --c: var(--s2); } .s3 { --c: var(--s3); } .s4 { --c: var(--s4); }
+.s5 { --c: var(--s5); } .s6 { --c: var(--s6); } .s7 { --c: var(--s7); } .s8 { --c: var(--s8); }
+.xs { margin: 1rem 0 0.75rem; }
+.xs-range { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 0.9rem; font-size: 0.9rem; }
+.xs-range input { font: 0.9em var(--figures); padding: 0.3rem 0.45rem; color: var(--ink); background: var(--band); border: 1px solid var(--rule); border-radius: 0.3rem; }
+.xs-range button, .xs-note button { font: inherit; padding: 0.3rem 0.7rem; color: var(--ink); background: var(--band); border: 1px solid var(--muted); border-radius: 0.3rem; cursor: pointer; }
+.xs-range button:hover, .xs-note button:hover { border-color: var(--mark); color: var(--mark); }
+.xs-at { margin: 0.7rem 0 0.2rem; font-size: 0.9rem; color: var(--muted); max-inline-size: none; }
+.xs-legend { display: flex; flex-wrap: wrap; gap: 0.15rem 1.4rem; list-style: none; margin: 0 0 0.4rem; padding: 0; font-size: 0.9rem; min-block-size: 1.5em; }
+.xs-legend li { display: flex; align-items: center; gap: 0.45rem; }
+.xs-legend b { font-weight: 600; }
+.xs-key { display: inline-block; inline-size: 1.3rem; block-size: 0; border-block-start: 2px solid var(--c); vertical-align: middle; }
+.xs-key.d1 { border-block-start-style: dashed; } .xs-key.d2 { border-block-start-style: dotted; }
+.xs-plot { border-radius: 0.2rem; }
+.xs-plot svg { display: block; inline-size: 100%; block-size: clamp(17rem, 46vw, 27rem); touch-action: pan-y; cursor: crosshair; user-select: none; -webkit-user-select: none; }
+.xs-plot svg * { pointer-events: none; }        /* the plot itself takes every press: a mark redrawn under the pointer would swallow a double click */
+.xs-grid line { stroke: var(--rule); stroke-width: 1; }
+.xs-frame { fill: none; stroke: var(--muted); stroke-width: 1; }
+.xs-text text { fill: var(--muted); font: 12px var(--text); font-variant-numeric: tabular-nums; }
+.xs-curve { fill: none; stroke: var(--c); stroke-width: 1.5; stroke-linejoin: round; stroke-linecap: round; }
+.xs-curve.d1 { stroke-dasharray: 7 4; } .xs-curve.d2 { stroke-dasharray: 1.5 4; }      /* a reaction without a colour of its own: grey, in one of three strokes */
+.xs-hair line { stroke: var(--ink); stroke-width: 1; }
+.xs-hair circle { fill: var(--c); stroke: var(--paper); stroke-width: 2; }
+.xs-band { fill: var(--ink); opacity: 0.12; }
+.xs-note { margin: 0.2rem 0 0; font-size: 0.9rem; }
+.xs-note:empty { display: none; }
+.xs figcaption { color: var(--muted); font-size: 0.85rem; }
+.xs-table input { display: none; margin: 0 0.3rem 0 0; }
+.xs-table.xs-live input { display: inline-block; }
+.xs-table label { cursor: pointer; }
+@media (forced-colors: active) {
+  .s0, .s1, .s2, .s3, .s4, .s5, .s6, .s7, .s8 { --c: CanvasText; }
+  /* one colour for all, so stroke and weight tell the eight apart; a key is drawn the same way */
+  .xs-curve.s2, .xs-curve.s5, .xs-curve.s8 { stroke-dasharray: 7 4; } .xs-curve.s3, .xs-curve.s6 { stroke-dasharray: 1.5 4; }
+  .xs-curve.s4, .xs-curve.s5, .xs-curve.s6 { stroke-width: 3; } .xs-curve.s7, .xs-curve.s8 { stroke-width: 5; }
+  .xs-key.s2, .xs-key.s5, .xs-key.s8 { border-block-start-style: dashed; } .xs-key.s3, .xs-key.s6 { border-block-start-style: dotted; }
+  .xs-key.s4, .xs-key.s5, .xs-key.s6 { border-block-start-width: 3px; } .xs-key.s7, .xs-key.s8 { border-block-start-width: 5px; }
+  .xs-grid line, .xs-frame { stroke: GrayText; } .xs-text text { fill: CanvasText; }
+}
+
 /* ---- home and search ---- */
 .hero { padding-block: 2.5rem 1rem; }
 .try { color: var(--muted); }

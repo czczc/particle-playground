@@ -1,6 +1,6 @@
 """A reader for continuous-energy neutron ACE tables (ASCII, type 1), as LANL distributes Lib81.
 
-Only what bake.py needs: the principal cross sections, each reaction's cross section, Q value and
+Only what the site's loader (lib81.py) and the two cross-section apps' builds need: the principal cross sections, each reaction's cross section, Q value and
 neutron yield, the angular distributions, and the outgoing-energy laws 3, 4, 7, 9, 44, 61 and 66.
 Energies are converted to eV on reading; cross sections are in barns.
 """

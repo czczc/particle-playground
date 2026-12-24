@@ -182,3 +182,41 @@ def mode(m: str | None) -> str:
         rest = out[head.end():]
         out = head.group(0) + {"A": "α"}.get(rest, rest.lower())
     return out
+
+
+# ENDF's reaction numbers (MT) for a neutron, by what comes out: appendix B of the ENDF-6 formats manual
+OUT = {
+    11: "2nd", 16: "2n", 17: "3n", 22: "nα", 23: "n3α", 24: "2nα", 25: "3nα", 28: "np", 29: "n2α", 30: "2n2α", 32: "nd",
+    33: "nt", 34: "n³He", 35: "nd2α", 36: "nt2α", 37: "4n", 41: "2np", 42: "3np", 44: "n2p", 45: "npα", 102: "γ",
+    103: "p", 104: "d", 105: "t", 106: "³He", 107: "α", 108: "2α", 109: "3α", 111: "2p", 112: "pα", 113: "t2α",
+    114: "d2α", 115: "pd", 116: "pt", 117: "dα", 152: "5n", 153: "6n", 154: "2nt", 155: "tα", 156: "4np", 157: "3nd",
+    158: "ndα", 159: "2npα", 160: "7n", 161: "8n", 162: "5np", 163: "6np", 164: "7np", 165: "4nα", 166: "5nα",
+    167: "6nα", 168: "7nα", 169: "4nd", 170: "5nd", 171: "6nd", 172: "3nt", 173: "4nt", 174: "5nt", 175: "6nt",
+    176: "2n³He", 177: "3n³He", 178: "4n³He", 179: "3n2p", 180: "3n2α", 181: "3npα", 182: "dt", 183: "npd",
+    184: "npt", 185: "ndt", 186: "np³He", 187: "nd³He", 188: "nt³He", 189: "ntα", 190: "2n2p", 191: "p³He",
+    192: "d³He", 193: "³Heα", 194: "4n2p", 195: "4n2α", 196: "4npα", 197: "3p", 198: "n3p", 199: "3n2pα", 200: "5n2p",
+}
+WHOLE = {
+    1: "total", 2: "elastic scattering", 3: "everything but elastic scattering", 4: "inelastic scattering (n,n′)",
+    5: "reactions not listed separately", 18: "fission", 19: "fission at once (n,f)", 20: "fission after a neutron (n,nf)",
+    21: "fission after two neutrons (n,2nf)", 38: "fission after three neutrons (n,3nf)",
+    101: "absorption: no neutron out, no fission", 102: "capture (n,γ)",
+    203: "protons made, by any reaction", 204: "deuterons made, by any reaction", 205: "tritons made, by any reaction",
+    206: "³He made, by any reaction", 207: "α particles made, by any reaction",
+}
+TO_LEVELS = {50: "n′", 600: "p", 650: "d", 700: "t", 750: "³He", 800: "α"}         # 50 + k, 600 + k ...: leaving level k
+
+
+def reaction(mt: int) -> str:
+    """An ENDF reaction number in words and symbols: 102 is capture (n,γ), 16 (n,2n), 53 (n,n′) to level 3,
+    600 (n,p) to the ground state, 849 (n,α) to the continuum."""
+    if mt in WHOLE:
+        return WHOLE[mt]
+    if mt in OUT:
+        return f"(n,{OUT[mt]})"
+    for base, particle in TO_LEVELS.items():
+        if base <= mt <= base + 49 and mt != 50:
+            k = mt - base
+            where = "the continuum" if k == (41 if base == 50 else 49) else "the ground state" if k == 0 else f"level {k}"
+            return f"(n,{particle}) to {where}"
+    return f"reaction {mt}"

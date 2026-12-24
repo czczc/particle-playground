@@ -1,10 +1,18 @@
 # The s-process: iron to lead, one neutron at a time
 
-> In Particle Playground this app's data is not built from the site's databases, which do not hold ENDF.
-> Its bundle (`data.js`) is the one built in the exhibition, where the app was first made, copied here; it
-> is not in git. The sources and the steps that built it are below, as they were written there.
+> In Particle Playground this app's data is built here: `uv run python -m playground.build apps s-process`, after
+> `uv run python -m playground.build fetch lib81 arxiv` has fetched Los Alamos's tables and the two papers, and
+> after the Chart of Nuclides is built, whose half-lives and decay modes (NuDat's) it takes.
+>
+> The app has no data file of its own here: the page asks the site for the nuclides as it starts
+> (`/api/s-process/nuclides`; `tools/bake.py` works them out and stores them as the tables `s_process_*` in the
+> site's `data/apps.sqlite`). So this copy needs the site running and does not work opened as a file from disk;
+> the exhibition's copy still does. Where the text below speaks of `data.js`, it describes that copy.
+>
+> Against the exhibition's `data.js`: every one of the 399 nuclides comes out the same, and so does the
+> comparison with the published 30 keV values.
 
-Open `index.html` in a browser. Nothing to build and nothing to serve; it needs the network only for its three typefaces.
+It needs the network for its three typefaces.
 
 The slow neutron-capture process, run in the page from a nuclear data library and laid beside the solar system. The picture is a photographic plate (a negative) of the chart of nuclides from iron to polonium: the more nuclei at a nuclide, the larger and blacker its image. Three exposures:
 
@@ -20,8 +28,7 @@ The page opens on the unexposed plate: nothing is released until asked.
 |---|---|
 | `index.html`, `style.css`, `app.js` | the page: the plate, the paper jacket with the controls, the rules card, the trace |
 | `core.js` | the engine, free of drawing: network, rates, the one-pass solution for a mixture, time stepping for one exposure, the walker, the fit |
-| `data.js` | 399 nuclides from Fe to Po: Maxwellian-averaged (n,γ) cross sections at 14 thermal energies, half-lives, decay modes, solar abundances (61 kB) |
-| `tools/bake.py` | builds `data.js` |
+| `tools/bake.py` | builds the tables: 399 nuclides from Fe to Po with Maxwellian-averaged (n,γ) cross sections at 14 thermal energies, half-lives, decay modes, solar abundances |
 | `tools/check.mjs` | checks of the engine: `node tools/check.mjs` |
 
 `tools/` and this file are not deployed.
@@ -36,13 +43,14 @@ The page opens on the unexposed plate: nothing is released until asked.
 ## Rebuilding the data
 
 ```sh
-pdftotext -layout lodders-2020.pdf lodders.txt          # arXiv:1912.00844
-pdftotext -layout pritychenko-2012.pdf pritychenko.txt  # arXiv:1208.2879
-python3 -I tools/bake.py <Lib81 directory> lodders.txt pritychenko.txt
-node tools/check.mjs
+# in the repository's folder; pdftotext (poppler) turns the two papers into text
+uv run python -m playground.build fetch lib81 arxiv     # arXiv:1912.00844v1 and arXiv:1208.2879v3
+uv run python -m playground.build apps chart-of-nuclides s-process
+uv run uvicorn playground.app:app &                     # the checks ask the site
+node apps/s-process/tools/check.mjs
 ```
 
-`bake.py` prints which unstable nuclides on the path have no evaluation, and writes `tools/bake-report.json` (not kept in git) with a nuclide-by-nuclide comparison against the published 30 keV values.
+`bake.py` prints which unstable nuclides on the path have no evaluation, and writes `data/work/s-process-report.json` (not in git) with a nuclide-by-nuclide comparison against the published 30 keV values.
 
 ## What the model is and is not
 

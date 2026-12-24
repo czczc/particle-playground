@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}{{ x.symbol }}-{{ x.a }} · {% endblock %}
-{% block description %}{{ x.symbol }}-{{ x.a }}: half-life, decay modes, masses and Q values from NuDat 3, with its decay gamma rays and adopted levels from ENSDF, and its decay data and fission yields from ENDF/B-VIII.1.{% endblock %}
+{% block description %}{{ x.symbol }}-{{ x.a }}: half-life, decay modes, masses and Q values from NuDat 3, with its decay gamma rays and adopted levels from ENSDF, and its decay data, fission yields and neutron cross sections from ENDF/B-VIII.1.{% endblock %}
 {% macro nuc(n) %}<a href="{{ root }}/nuclide/{{ n.slug }}">{{ n.name|nuclide }}</a>{% endmacro %}
 {% block main %}
 <header class="entity">
@@ -53,6 +53,48 @@
   </table>
   </div>
 </section>
+{% endif %}
+
+{% if x.cross_sections %}
+<section aria-labelledby="neutrons">
+  <h2 id="neutrons">Neutron cross sections</h2>
+  <p class="facts">How likely each reaction of a neutron with {{ x.name|nuclide }} is, against the neutron's energy: ENDF/B-VIII.1 in the tables Los Alamos makes of it for transport codes (<a href="https://nucleardata.lanl.gov/ace/lib81">Lib81</a>), in which the thermal motion of the target at 293.6 K is folded in. The curves are thinned: a straight line between two kept points, on logarithmic scales, is within 1% of every point of the table left out between them. The values at 0.0253 eV are from the table's own points.</p>
+  {% for t in x.cross_sections %}
+  {% set k = loop.index %}
+  <article class="decay">
+    {% if x.cross_sections|length > 1 or t.state_number %}<h3>On the {{ t.state }}</h3>{% endif %}
+    <figure class="xs" data-curves="{{ root }}/api/lib81/{{ x.slug }}" data-state="{{ t.state_number }}" data-table="xs-{{ k }}" hidden>
+      <form class="xs-range" novalidate>
+        <label>From <input name="lo" inputmode="decimal" autocomplete="off" size="9" required> eV</label>
+        <label>to <input name="hi" inputmode="decimal" autocomplete="off" size="9" required> eV</label>
+        <button type="submit">Show</button>
+        <button type="button" class="xs-all">Whole range</button>
+      </form>
+      <p class="xs-at"></p>
+      <ul class="xs-legend"></ul>
+      <div class="xs-plot" tabindex="0" role="group" aria-label="The plot. Left and right arrows move a reading line, plus and minus look closer and wider, Escape shows the whole range.">
+        <svg role="img" aria-label="Cross sections against the neutron's energy"></svg>
+      </div>
+      <p class="xs-note"></p>
+      <p class="visually-hidden xs-said" aria-live="polite"></p>
+      <figcaption>Drag across the plot to look closer at a range of energies; double-click for the whole range. Tick a reaction in the table to draw it.</figcaption>
+    </figure>
+    <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-xs-{{ k }}">
+    <table id="xs-{{ k }}" class="xs-table">
+      <caption id="c-xs-{{ k }}">The {{ t.reactions|length }} reactions of table {{ t.file }}</caption>
+      <thead><tr><th>Reaction</th><th>Energy released, MeV</th><th>Starts at</th><th>At 0.0253 eV, barns</th><th>Points kept</th></tr></thead>
+      <tbody>
+      {% for r in t.reactions %}
+      <tr><th><label><input type="checkbox" value="{{ r.mt }}" data-name="{{ r.reaction }}" data-slot="{{ r.slot }}"{% if r.open %} checked{% endif %}> <span class="xs-key s{{ r.slot }}{% if not r.slot %} d{{ r.mt % 3 }}{% endif %}"></span> {{ r.reaction }}</label>{% if r.summed %} (added up here from its parts){% endif %}</th><td class="num">{{ r.q }}</td><td class="num">{{ r.starts }}</td><td class="num">{{ r.thermal }}</td><td class="num">{{ "{:,}".format(r.points) }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    <p class="facts">Table {{ t.file }} was made on {{ t.made }}{% if t.erratum %} and is the one of the library's erratum of 2026-06-15{% endif %}; its grid has {{ "{:,}".format(t.points) }} energies up to {{ t.top }}. The numbers behind a curve: <a href="{{ root }}/api/lib81/{{ x.slug }}/1?state={{ t.state_number }}">{{ root }}/api/lib81/{{ x.slug }}/1?state={{ t.state_number }}</a> is the total, in MeV and barns; put another reaction's number in place of the 1 (<a href="{{ root }}/api/lib81/{{ x.slug }}">the list</a>).</p>
+  </article>
+  {% endfor %}
+</section>
+<script type="module" src="{{ root }}/static/cross-sections.js"></script>
 {% endif %}
 
 {% if x.decays %}

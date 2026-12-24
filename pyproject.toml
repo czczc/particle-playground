@@ -20,5 +20,6 @@ packages = ["playground"]
 [dependency-groups]
 dev = [
     "httpx2",
+    "numpy>=2.5.5",
     "pytest",
 ]

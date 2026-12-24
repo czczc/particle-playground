@@ -1,22 +1,23 @@
-"""Build data.js for the s-process piece.
+"""Build the playground's tables s_process_info, _element and _nuclide, which the page asks the API for
+(/api/s-process/nuclides).
 
-    python3 -I tools/bake.py <Lib81 dir> <lodders-2020.txt> [<pritychenko-2012.txt>]
+    python3 -I tools/bake.py <Lib81 dir> <apps.sqlite> <lodders.txt> [<pritychenko.txt>]
+    (python -m playground.build apps s-process)
 
-  <Lib81 dir>   LANL's ACE tables of ENDF/B-VIII.1 (the *.10c files, 293.6 K), as used by ../neutron-in-matter
+  <Lib81 dir>   LANL's ACE tables of ENDF/B-VIII.1 (the *.10c files, 293.6 K), as used by ../neutron-in-matter:
+                the folder `python -m playground.build fetch lib81` fills
   <lodders>     `pdftotext -layout` of K. Lodders, "Solar Elemental Abundances" (2020), arXiv:1912.00844
   <pritychenko> optional, `pdftotext -layout` of Pritychenko & Mughabghab, Nucl. Data Sheets 113 (2012) 3120,
                 arXiv:1208.2879: its 30 keV table is only compared with, never copied into the page
+                (both texts are what `python -m playground.build fetch arxiv` leaves in data/raw/arxiv/)
 
-Half-lives and decay modes are NuDat's, read from ../chart-of-nuclides/data.js.
-Writes ../data.js and tools/bake-report.json.
+Half-lives and decay modes are NuDat's, as the Chart of Nuclides has them in the apps' database, so that app is
+built first. Also writes data/work/s-process-report.json.
 """
-import json, math, os, re, sys
+import json, math, os, re, sqlite3, sys
 import numpy as np
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.dirname(HERE)
-sys.path.insert(0, os.path.join(ROOT, '..', 'neutron-in-matter', 'tools'))
-from ace import Ace                                                     # noqa: E402
+from playground import appdata
+from playground.build.ace import Ace
 
 KT = [5, 8, 10, 15, 20, 23, 25, 30, 40, 50, 60, 80, 90, 100]            # keV
 ZMIN, ZMAX = 26, 84
@@ -36,9 +37,8 @@ def macs(E, sig, awr, kT):
     return 2.0 / math.sqrt(math.pi) * (a / kT) ** 2 * np.trapezoid(s * w, x)
 
 
-def read_nudat():
-    txt = open(os.path.join(ROOT, '..', 'chart-of-nuclides', 'data.js')).read()
-    C = json.loads(txt[txt.index('window.CHART=') + 13:].rstrip().rstrip(';'))
+def read_nudat(db):
+    C = appdata.chart(db)
     out = {}
     for i, (z, n) in enumerate(zip(C['cols']['z'], C['cols']['n'])):
         row = C['rows'][i]
@@ -106,8 +106,10 @@ def kad_row(r):
 
 
 def main():
-    lib, lod = sys.argv[1], sys.argv[2]
-    nud, sym, names, nudat_date = read_nudat()
+    lib, lod = sys.argv[1], sys.argv[3]
+    db = sqlite3.connect(sys.argv[2], isolation_level=None)
+    db.row_factory = sqlite3.Row
+    nud, sym, names, nudat_date = read_nudat(db)
     iso, el = read_lodders(lod)
 
     # ---- the solar table has to add up: isotopes to elements, percentages to 100
@@ -184,7 +186,7 @@ def main():
                 todo.append((k[0] + dz, k[1] + da))
     keys = sorted(set(net) | {k for k in iso if ZMIN <= k[0] <= 83})
 
-    ref = read_pritychenko(sys.argv[3]) if len(sys.argv) > 3 else {}
+    ref = read_pritychenko(sys.argv[4]) if len(sys.argv) > 4 else {}
     rows, missing = [], []
     for k in keys:
         z, a = k
@@ -206,27 +208,46 @@ def main():
                      kad_row(ref.get(k)),
                      nud[k]['tower']])
 
-    elements = {sym[z]: [z, names[z], el[z][0], el[z][1]] for z in el}
-    data = dict(
-        library='ENDF/B-VIII.1', ace=lib_date, temperature=293.6, nudat=nudat_date,
-        solar='Lodders 2020, arXiv:1912.00844, Tables 8 and 9 (Si = 1e6, 4.567 Ga ago)',
-        kT=KT, seed=list(SEED), sym=sym[:ZMAX + 1], names=names[:ZMAX + 1],
-        el={s: [v[0], v[2], v[3]] for s, v in elements.items()},
-        nuc=rows)
-    head = ('// The s-process piece: data packed by tools/bake.py.\n'
-            '//   kT: thermal energies, keV. el: symbol -> [Z, solar abundance (Si = 1e6), its 1 sigma].\n'
-            '//   nuc rows: [Z, A, half-life in s (null stable or longer than 1e12 y), half-life as NuDat prints it,\n'
-            '//     decays followed [[dZ, dA, share]], Maxwellian-averaged (n,gamma) cross section in mb at each kT\n'
-            '//     (null: the library has no evaluation), solar abundance of the nuclide (Si = 1e6), 1 if the path\n'
-            '//     from 56Fe can reach it, isomers living over an hour [[keV, half-life, % of its decays that are not to the ground state]]\n'
-            '//     (isomers are not followed),\n'
-            '//     KADoNiS at 30 keV [mb, its uncertainty, T theoretical | C calculated] or null: the column printed\n'
-            '//     beside the ENDF values in Pritychenko and Mughabghab, Nucl. Data Sheets 113 (2012) 3120, Table XI\n'
-            '//     (KADoNiS as downloaded on 7 April 2010), 1 if ../capture-skyline has a tower for it].\n'
-            '// Cross sections: ENDF/B-VIII.1 as processed by LANL (Lib81, 293.6 K), averaged here over a Maxwellian.\n'
-            '// Half-lives and decay modes: NuDat 3. Solar abundances: Lodders 2020.\n')
-    with open(os.path.join(ROOT, 'data.js'), 'w') as f:
-        f.write(head + 'window.SP_DATA=' + json.dumps(data, separators=(',', ':')) + ';\n')
+    text = lambda v: None if v is None else json.dumps(v, separators=(',', ':'))
+    info = dict(library='ENDF/B-VIII.1', ace=lib_date, temperature=293.6, nudat=nudat_date,
+                solar='Lodders 2020, arXiv:1912.00844, Tables 8 and 9 (Si = 1e6, 4.567 Ga ago)', kT=KT, seed=list(SEED))
+    db.execute('BEGIN')                    # the tables are replaced in one step: a running server sees the old ones or the new ones
+    for t in ('info', 'element', 'nuclide'):
+        db.execute('DROP TABLE IF EXISTS s_process_' + t)
+    db.execute("""
+CREATE TABLE s_process_info (name TEXT PRIMARY KEY, value TEXT NOT NULL    -- JSON: library, ace (the day the tables were made),
+                                       -- temperature of the tables in K, nudat (the chart file's day), solar (the source),
+                                       -- kT (the thermal energies below, keV), seed (Z, A where the path starts)
+)""")
+    db.execute("""
+CREATE TABLE s_process_element (
+    z INTEGER PRIMARY KEY, sym TEXT NOT NULL, name TEXT NOT NULL,
+    solar REAL, sigma REAL             -- solar abundance (Si = 1e6) and its 1 sigma, Lodders' Table 8; NULL outside iron to bismuth
+)""")
+    db.execute("""
+CREATE TABLE s_process_nuclide (
+    idx INTEGER PRIMARY KEY,           -- in the order of Z and A
+    z INTEGER NOT NULL, a INTEGER NOT NULL,
+    half_life REAL,                    -- seconds; NULL where stable or longer than 1e12 y
+    half_life_text TEXT,               -- as NuDat prints it
+    decays TEXT NOT NULL,              -- JSON: the decays followed [[dZ, dA, share], ...]
+    macs TEXT,                         -- JSON: the Maxwellian-averaged (n,gamma) cross section in mb at each kT; NULL where the
+                                       -- library has no evaluation
+    solar REAL,                        -- solar abundance of the nuclide (Si = 1e6), Lodders' Table 9
+    reachable INTEGER NOT NULL,        -- 1 if the path from 56Fe can reach it
+    isomers TEXT NOT NULL,             -- JSON: isomers living over an hour [[keV, half-life, % of its decays that are not to the
+                                       -- ground state], ...]; they are not followed
+    kadonis TEXT,                      -- JSON: KADoNiS at 30 keV [mb, its uncertainty, T theoretical | C calculated], the column
+                                       -- printed beside the ENDF values in Pritychenko and Mughabghab, Nucl. Data Sheets 113
+                                       -- (2012) 3120, Table XI (KADoNiS as downloaded on 7 April 2010)
+    tower INTEGER NOT NULL             -- 1 if Capture Skyline has a tower for it
+)""")
+    db.executemany('INSERT INTO s_process_info VALUES (?, ?)', [(k, text(v)) for k, v in info.items()])
+    db.executemany('INSERT INTO s_process_element VALUES (?, ?, ?, ?, ?)',
+                   [(z, sym[z], names[z], *(el[z][:2] if z in el else (None, None))) for z in range(ZMAX + 1)])
+    db.executemany('INSERT INTO s_process_nuclide VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                   [(i, r[0], r[1], r[2], r[3], text(r[4]), text(r[5]), r[6], r[7], text(r[8]), text(r[9]), r[10]) for i, r in enumerate(rows)])
+    db.execute('COMMIT')
 
     report = dict(nuclides=len(rows), in_network=sum(r[7] for r in rows), with_macs=len(macs_of),
                   no_evaluation_but_lives_over_a_day=missing, solar_rows_filled_in=filled, solar_checks=solar_checks)
@@ -245,7 +266,9 @@ def main():
                                          rows=cmp_)
         print('against ENDF/B-VII.1 at 30 keV:', len(cmp_), 'nuclides, median ratio', np.median(r),
               ', within 2%:', int((abs(r - 1) < 0.02).sum()), ', within 10%:', int((abs(r - 1) < 0.10).sum()))
-    with open(os.path.join(HERE, 'bake-report.json'), 'w') as f:
+    work = os.path.join(os.path.dirname(os.path.abspath(sys.argv[2])), 'work')
+    os.makedirs(work, exist_ok=True)
+    with open(os.path.join(work, 's-process-report.json'), 'w') as f:
         json.dump(report, f, indent=1)
     print(len(rows), 'nuclides written,', report['in_network'], 'reachable from the seed')
     print('reachable, lives over a day, no evaluation:', missing)

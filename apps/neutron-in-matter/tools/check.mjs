@@ -1,15 +1,17 @@
 // node tools/check.mjs   : checks core.js against numbers that are known independently.
+// The cross sections come from the site's API, as they do on the page, so the site has to be running:
+//   uv run uvicorn playground.app:app          (in the repository's folder; this script asks http://127.0.0.1:8000)
+//   PLAYGROUND=http://127.0.0.1:8765 node tools/check.mjs          for a site somewhere else
 import { createRequire } from 'module';
-import { readFileSync } from 'fs';
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
 const require = createRequire(import.meta.url);
-const here = join(dirname(fileURLToPath(import.meta.url)), '..');
-const window = {};
-new Function('window', readFileSync(join(here, 'data/index.js'), 'utf8'))(window);
-const C = require('../core.js')(window.NIM_INDEX, async file => {
-  new Function('NIM_PUT', 'NIM_SAB', readFileSync(join(here, file), 'utf8'))(globalThis.NIM_PUT, globalThis.NIM_SAB);
-});
+const SITE = (process.env.PLAYGROUND || 'http://127.0.0.1:8000').replace(/\/$/, '');
+const ask = async piece => {
+  const get = () => fetch(SITE + '/api/neutron-in-matter/' + piece);
+  const answer = await get().catch(get).catch(e => ({ status: e.cause?.code || e.message }));     // once more: an idle connection may have been closed
+  if (!answer.ok) { console.log(`FAIL the site at ${SITE} did not give ${piece} (${answer.status}): start it, or name it in PLAYGROUND`); process.exit(1); }
+  return answer.json();
+};
+const C = require('../core.js')(await ask('index'), ask);
 let bad = 0;
 const ok = (name, got, want, tol, unit = '') => {
   const good = Math.abs(got - want) <= tol * Math.abs(want);

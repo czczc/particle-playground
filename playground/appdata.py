@@ -1,4 +1,5 @@
 """What the apps ask the API for as they go: the tables their build scripts wrote in apps.sqlite."""
+import base64
 import json
 import sqlite3
 
@@ -164,3 +165,58 @@ def reactor(con: sqlite3.Connection) -> dict:
         n |= {k: json.loads(r[k]) if k in ("b", "mb") else r[k] for k in ("b", "f", "mnu", "src", "mb") if r[k] is not None}
         nuc.append(n)
     return {"fuels": fuels, "nuc": nuc}
+
+
+def packed(v: bytes | None) -> str | None:
+    return None if v is None else base64.b64encode(v).decode()
+
+
+def neutron_index(con: sqlite3.Connection) -> dict:
+    """A Neutron in Matter's list, in the shape the page reads: {library, ace, kT, T, tol, emax, cap, angE, el}. el, per
+    element symbol: z, name, sum of the natural abundances in percent, iso [[A, abundance %, atomic mass u], ...] and
+    w the atomic weight that follows from them."""
+    out = {k: json.loads(v) for k, v in con.execute("SELECT name, value FROM neutron_in_matter_info")}
+    iso = {}
+    for r in con.execute("SELECT z, a, ab, m FROM neutron_in_matter_nuclide ORDER BY z, a"):
+        iso.setdefault(r["z"], []).append([r["a"], r["ab"], r["m"]])
+    out["el"] = {e["sym"]: {"z": e["z"], "name": e["name"], "sum": e["sum"], "iso": iso[e["z"]], "w": e["w"]}
+                 for e in con.execute("SELECT * FROM neutron_in_matter_element ORDER BY z")}
+    return out
+
+
+def neutron_element(con: sqlite3.Connection, sym: str) -> dict | None:
+    """One element's nuclides, in the shape the page reads: {sym, z, iso}; the packed arrays in base64."""
+    e = con.execute("SELECT z FROM neutron_in_matter_element WHERE sym = ?", (sym,)).fetchone()
+    if e is None:
+        return None
+    iso = []
+    for r in con.execute("SELECT * FROM neutron_in_matter_nuclide WHERE z = ? ORDER BY a", (e["z"],)):
+        d = {k: r[k] for k in ("a", "ab", "awr", "m", "np")}
+        d |= {k: r[k] if k in ("xl", "a0") else packed(r[k]) for k in ("E", "el", "g", "x", "xl", "f", "ang", "a0", "n") if r[k] is not None}
+        if r["nn_e"] is not None:
+            d["nn"] = {"e": json.loads(r["nn_e"]), "y": json.loads(r["nn_y"]), "r": packed(r["nn_r"]), "rm": packed(r["nn_rm"]), "mu": packed(r["nn_mu"])}
+        iso.append(d)
+    return {"sym": sym, "z": e["z"], "iso": iso}
+
+
+def neutron_bound(con: sqlite3.Connection, name: str) -> dict | None:
+    """Hydrogen bound in water (h2o) or polyethylene (poly), in the shape the page reads; the packed arrays in base64."""
+    r = con.execute("SELECT * FROM neutron_in_matter_bound WHERE id = ?", (name,)).fetchone()
+    return r and {k: packed(r[k]) if isinstance(r[k], bytes) else r[k] for k in r.keys() if r[k] is not None}
+
+
+def sprocess(con: sqlite3.Connection) -> dict:
+    """The s-process whole, in the shape the page reads: {library, ace, temperature, nudat, solar, kT, seed, sym, names,
+    el, nuc}. el: symbol -> [Z, solar abundance (Si = 1e6), its 1 sigma]. A nuc row: [Z, A, half-life in s or null,
+    half-life as NuDat prints it, decays followed [[dZ, dA, share]], Maxwellian-averaged (n,gamma) cross section in mb
+    at each kT or null, solar abundance, 1 if the path from 56Fe can reach it, isomers living over an hour, KADoNiS at
+    30 keV [mb, uncertainty, flag] or null, 1 if Capture Skyline has a tower for it]."""
+    out = {k: json.loads(v) for k, v in con.execute("SELECT name, value FROM s_process_info")}
+    elements = con.execute("SELECT * FROM s_process_element ORDER BY z").fetchall()
+    load = lambda v: None if v is None else json.loads(v)
+    return out | {
+        "sym": [e["sym"] for e in elements], "names": [e["name"] for e in elements],
+        "el": {e["sym"]: [e["z"], e["solar"], e["sigma"]] for e in elements if e["solar"] is not None},
+        "nuc": [[r["z"], r["a"], r["half_life"], r["half_life_text"], json.loads(r["decays"]), load(r["macs"]), r["solar"], r["reachable"],
+                 json.loads(r["isomers"]), load(r["kadonis"]), r["tower"]] for r in con.execute("SELECT * FROM s_process_nuclide ORDER BY idx")],
+    }

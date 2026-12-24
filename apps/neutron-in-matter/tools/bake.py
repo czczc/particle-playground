@@ -1,14 +1,17 @@
 #!/usr/bin/env python3
-"""Builds data/index.js and data/<Element>.js from LANL's Lib81 (ENDF/B-VIII.1 neutron sublibrary in ACE form).
+"""Builds the playground's tables neutron_in_matter_info, _element, _nuclide and _bound, which the page asks the
+API for (/api/neutron-in-matter/...), from LANL's Lib81 (ENDF/B-VIII.1 neutron sublibrary in ACE form).
 
-  python3 -I tools/bake.py /path/to/Lib81/Lib81 /path/to/ENDF81SaB/ENDF81SaB
-  (the folders holding 18040.10c and the rest, and h-h2o.70t and h-poly.70t)
+  python3 -I tools/bake.py /path/to/data/raw/lib81 /path/to/nuclear.sqlite /path/to/apps.sqlite
+  (python -m playground.build apps neutron-in-matter; the folder is the one `fetch lib81` fills, holding
+  18040.10c and the rest, and h-h2o.70t and h-poly.70t)
 
 Sources: https://nucleardata.lanl.gov/ace/lib81 and https://nucleardata.lanl.gov/ace/endf81sab
-(both released 2025-09-11; tables ending .10c and .70t are at 293.6 K).
-Which nuclides: every one in NIST's table of isotopic compositions (as packed in
-../capture-skyline/data.js, with its abundances; element names from ../chart-of-nuclides/data.js),
-plus tritium. NuDat's own abundances were not used: its chart file has 8.84% for 126Te (NIST 18.84%)
+(both released 2025-09-11; tables ending .10c and .70t are at 293.6 K). The tables of the platinum isotopes
+and of 180mTa are those of the erratum Pt-Ta-Lib81 (2026-06-15).
+Which nuclides: every one in NIST's table of isotopic compositions (as Capture Skyline has it from the
+nuclear database, with its abundances; element names as the Chart of Nuclides has them in the apps'
+database, so that app is built first), plus tritium. NuDat's own abundances were not used: its chart file has 8.84% for 126Te (NIST 18.84%)
 and none for 148Sm. 180Ta in nature is the isomer, Lib81's 1073180. For each, on a thinned copy of the library's own energy grid (1e-5 eV to 20 MeV):
 
   el   elastic scattering
@@ -32,22 +35,17 @@ Two summaries replace the library's distributions:
        neutrons out, 16 equally likely bins of E_out/E in the laboratory with the mean of E_out/E
        and the mean laboratory cosine in each, from a sampling of the library's laws 3, 4, 7, 9, 44, 61 and 66.
 
-data/sab-h2o.js and data/sab-poly.js: hydrogen bound in water and in polyethylene. The inelastic
+neutron_in_matter_bound, h2o and poly: hydrogen bound in water and in polyethylene. The inelastic
 cross section on the table's own incident energies, and for each of them 16 equally likely bins of
 the outgoing energy with the mean energy and the mean cosine in each; for polyethylene also the incoherent elastic
 cross section and its 20 equally likely cosines.
 """
-import base64, json, math, os, re, sys
+import json, math, os, sqlite3, sys
 from multiprocessing import Pool
 import numpy as np
+from playground import capture
+from playground.build.ace import Ace
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from ace import Ace
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, '..', 'data')
-CHART = os.path.join(HERE, '..', '..', 'chart-of-nuclides', 'data.js')
-CAPGAM = os.path.join(HERE, '..', '..', 'capture-skyline', 'data.js')
 EMAX = 2.0e7
 TOL = 0.01
 M_N = 1.00866491595            # neutron mass in u (CODATA 2018)
@@ -58,7 +56,8 @@ N_SAMPLE = 6000
 
 
 def b64(a):
-    return base64.b64encode(np.ascontiguousarray(a).tobytes()).decode()
+    """The bytes of an array; the API hands them on in base64."""
+    return np.ascontiguousarray(a).tobytes()
 
 
 def q16(s):
@@ -366,65 +365,119 @@ def bake_sab(path, name):
         nc = nxs[6] + 1
         d['nc'] = nc
         d['emu'] = b64(np.rint(X[jxs[6]:jxs[6] + nel * nc] * 127).astype('i1'))
-    with open(os.path.join(OUT, 'sab-%s.js' % name), 'w') as f:
-        f.write('NIM_SAB(' + json.dumps(d, separators=(',', ':')) + ');\n')
-    print('sab-%s: %s; %d incident energies up to %.3g eV; %.1f b at 0.0253 eV%s' % (
+    print('bound in %s: %s; %d incident energies up to %.3g eV; %.1f b at 0.0253 eV%s' % (
         name, d['title'], ne, e[-1], float(np.interp(0.0253, e, sig)), ' (+ elastic)' if jxs[4] else ''))
+    return d
+
+
+NUCLIDE = ('ab', 'awr', 'm', 'np', 'E', 'el', 'g', 'x', 'xl', 'f', 'ang', 'a0', 'n')
+BOUND = ('id', 'title', 'emax', 'ne', 'E', 's', 'eo', 'em', 'mu', 'Ee', 'se', 'nc', 'emu')
+SCHEMA = """
+CREATE TABLE neutron_in_matter_info (name TEXT PRIMARY KEY, value TEXT NOT NULL      -- JSON
+);
+CREATE TABLE neutron_in_matter_element (
+    z INTEGER PRIMARY KEY, sym TEXT NOT NULL UNIQUE, name TEXT NOT NULL,
+    sum REAL NOT NULL,                 -- of the natural abundances below, percent
+    w REAL                             -- the atomic weight that follows from them, u
+);
+CREATE TABLE neutron_in_matter_nuclide (   -- a nuclide of NIST's table of isotopic compositions, or tritium, at 293.6 K
+    z INTEGER NOT NULL, a INTEGER NOT NULL,
+    ab REAL NOT NULL,                  -- natural abundance, percent; 0 for tritium
+    awr REAL NOT NULL,                 -- its mass in neutron masses, as the library has it
+    m REAL NOT NULL,                   -- that in u
+    np INTEGER NOT NULL,               -- points kept of the library's energy grid
+    E BLOB NOT NULL,                   -- their energies, eV: 4-byte floats, little-endian
+    el BLOB NOT NULL,                  -- elastic scattering at those energies. A cross section is two bytes, little-endian:
+                                       -- 3200 (log10 of barns + 12), rounded; 0 where there is none
+    g BLOB NOT NULL,                   -- radiative capture
+    x BLOB,                            -- other reactions with no neutron out
+    xl TEXT,                           -- the largest of them: (n,α)
+    f BLOB,                            -- fission
+    ang BLOB,                          -- elastic scattering angle: 32 equally likely cosines (times 127, one signed byte each)
+                                       -- at each of the info table's angE energies
+    a0 INTEGER,                        -- 1: the library is anisotropic below 1 keV as well
+    n BLOB,                            -- every other reaction with a neutron out, as one
+    nn_e TEXT, nn_y TEXT,              -- of that one: JSON, its energies in eV and the mean number of neutrons out at each
+    nn_r BLOB, nn_rm BLOB,             -- per energy 17 edges of 16 equally likely bins of E_out/E, and the mean in each bin:
+                                       -- two bytes each, 50000 times the ratio
+    nn_mu BLOB,                        -- per energy and bin the mean laboratory cosine: one signed byte, 127 times it
+    PRIMARY KEY (z, a)
+) WITHOUT ROWID;
+CREATE TABLE neutron_in_matter_bound (     -- hydrogen bound in a molecule: the library's thermal scattering table
+    id TEXT PRIMARY KEY,               -- h2o, poly
+    title TEXT NOT NULL,               -- the table's own
+    emax REAL NOT NULL,                -- eV: above it hydrogen is taken as free
+    ne INTEGER NOT NULL,               -- incident energies
+    E BLOB NOT NULL,                   -- those, eV: 4-byte floats
+    s BLOB NOT NULL,                   -- the inelastic cross section at each, two bytes as above
+    eo BLOB NOT NULL, em BLOB NOT NULL,    -- per incident energy 17 edges of 16 equally likely bins of the outgoing energy, and
+                                       -- the mean in each bin, eV: 4-byte floats
+    mu BLOB NOT NULL,                  -- the mean cosine in each bin: one signed byte, 127 times it
+    Ee BLOB, se BLOB,                  -- polyethylene: incoherent elastic scattering, its energies and cross section
+    nc INTEGER, emu BLOB               -- and per energy nc equally likely cosines
+);
+"""
 
 
 def main():
     lib = sys.argv[1]
-    txt = open(CHART, encoding='utf-8').read()
-    chart = json.loads(txt[txt.index('window.CHART=') + 13:txt.rindex(';')])
-    txt = open(CAPGAM, encoding='utf-8').read()
-    i = txt.index('"nat":') + 6
-    nat = json.JSONDecoder().raw_decode(txt[i:])[0]
-    cap = sorted(set(m.group(2) + m.group(1) for m in re.finditer(r'"z":\d+,"a":(\d+),"sym":"([A-Z][a-z]?)"', txt)))
+    nuclear = sqlite3.connect(sys.argv[2])
+    nuclear.row_factory = sqlite3.Row
+    sky = capture.skyline(nuclear)
+    nat = sky['nat']
+    cap = sorted(set(d['sym'] + str(d['a']) for d in sky['ds']))
+    db = sqlite3.connect(sys.argv[3], isolation_level=None)
+    sym, names = zip(*db.execute('SELECT symbol, name FROM chart_of_nuclides_element ORDER BY z'))
     jobs, missing = [], []
     for z, lst in sorted(((int(z), v) for z, v in nat.items())):
         for A, frac, _ in lst:
             za = z * 1000 + A + (1000000 if (z, A) == (73, 180) else 0)
             p = os.path.join(lib, '%d.10c' % za)
-            (jobs if os.path.exists(p) else missing).append((p, z, A, chart['sym'][z], round(frac * 100, 8)))
+            (jobs if os.path.exists(p) else missing).append((p, z, A, sym[z], round(frac * 100, 8)))
     jobs.append((os.path.join(lib, '1003.10c'), 1, 3, 'H', 0))
     print('%d nuclides in NIST\'s table; missing from Lib81: %s' % (len(jobs) - 1, [(m[3], m[2]) for m in missing]))
     with Pool(8) as pool:
         res = pool.map(bake_one, jobs, chunksize=1)
     by = {}
-    for z, sym, d, info in res:
-        by.setdefault((z, sym), []).append((d, info))
-    os.makedirs(OUT, exist_ok=True)
-    index, report = {}, []
-    for (z, sym), lst in sorted(by.items()):
+    for z, s, d, info in res:
+        by.setdefault((z, s), []).append((d, info))
+    meta = {'library': 'ENDF/B-VIII.1', 'ace': 'Lib81 (LANL, released 2025-09-11; Pt and 180mTa from its erratum of 2026-06-15)',
+            'kT': 0.0253, 'T': 293.6, 'tol': TOL, 'emax': EMAX, 'cap': cap, 'angE': [float('%.5g' % v) for v in ANG_E]}
+    text = lambda v: json.dumps(v, separators=(',', ':'), ensure_ascii=False)
+    db.execute('BEGIN')                    # the tables are replaced in one step: a running server sees the old ones or the new ones
+    for t in ('info', 'element', 'nuclide', 'bound'):
+        db.execute('DROP TABLE IF EXISTS neutron_in_matter_' + t)
+    for statement in SCHEMA.split(';\n'):
+        db.execute(statement)
+    db.executemany('INSERT INTO neutron_in_matter_info VALUES (?, ?)', [(k, text(v)) for k, v in meta.items()])
+    sums, report = {}, []
+    for (z, s), lst in sorted(by.items()):
         lst.sort(key=lambda t: t[0]['a'])
         isos = [t[0] for t in lst]
-        s = sum(i['ab'] for i in isos)
-        js = json.dumps({'sym': sym, 'z': z, 'iso': isos}, separators=(',', ':'), ensure_ascii=False)
-        with open(os.path.join(OUT, sym + '.js'), 'w', encoding='utf-8') as f:
-            f.write('NIM_PUT(' + js + ');\n')
-        index[sym] = {'z': z, 'name': chart['names'][z], 'sum': round(s, 4),
-                      'iso': [[i['a'], i['ab'], i['m']] for i in isos], 'kb': round(len(js) / 1024)}
-        index[sym]['w'] = round(sum(i['ab'] * i['m'] for i in isos) / s, 5) if s else None
+        tot = sum(i['ab'] for i in isos)
+        sums[s] = round(tot, 4)
+        db.execute('INSERT INTO neutron_in_matter_element VALUES (?, ?, ?, ?, ?)',
+                   (z, s, names[z], sums[s], round(sum(i['ab'] * i['m'] for i in isos) / tot, 5) if tot else None))
+        for d in isos:
+            assert set(d) <= set(NUCLIDE) | {'a', 'nn'}, set(d)
+            nn = d.get('nn') or {}
+            db.execute('INSERT INTO neutron_in_matter_nuclide VALUES (%s)' % ', '.join('?' * 20),
+                       (z, d['a'], *(d.get(k) for k in NUCLIDE), text(nn['e']) if nn else None, text(nn['y']) if nn else None, nn.get('r'), nn.get('rm'), nn.get('mu')))
         report += [t[1] for t in lst]
-    meta = {'library': 'ENDF/B-VIII.1', 'ace': 'Lib81 (LANL, released 2025-09-11)', 'kT': 0.0253, 'T': 293.6,
-            'tol': TOL, 'emax': EMAX, 'cap': cap, 'angE': [float('%.5g' % v) for v in ANG_E], 'el': index}
-    with open(os.path.join(OUT, 'index.js'), 'w', encoding='utf-8') as f:
-        f.write('// Built by tools/bake.py from LANL Lib81 (ENDF/B-VIII.1 at 293.6 K). One entry per element:\n'
-                '// z, name, sum of the natural abundances in percent, isotopes [A, abundance %, atomic mass u], file size in kB,\n// w the atomic weight that follows from them.\n'
-                'window.NIM_INDEX=' + json.dumps(meta, separators=(',', ':'), ensure_ascii=False) + ';\n')
-    with open(os.path.join(HERE, 'bake-report.json'), 'w') as f:
+    for name in ('h2o', 'poly'):
+        d = bake_sab(os.path.join(lib, 'h-%s.70t' % name), name)
+        assert set(d) <= set(BOUND), set(d)
+        db.execute('INSERT INTO neutron_in_matter_bound VALUES (%s)' % ', '.join('?' * 13), [d.get(k) for k in BOUND])
+    db.execute('COMMIT')
+    work = os.path.join(os.path.dirname(os.path.abspath(sys.argv[3])), 'work')
+    os.makedirs(work, exist_ok=True)
+    with open(os.path.join(work, 'neutron-in-matter-report.json'), 'w') as f:
         json.dump({'missing': [(m[3], m[2]) for m in missing], 'nuclides': report}, f, indent=0)
-    for name in sys.argv[2:] and ('h2o', 'poly'):
-        bake_sab(os.path.join(sys.argv[2], 'h-%s.70t' % name), name)
-    tot = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT))
-    print('%d elements, %d nuclides, %d points kept of %d, %.1f MB in data/' % (
-        len(index), len(report), sum(r['kept'] for r in report), sum(r['full'] for r in report), tot / 1e6))
+    print('%d elements, %d nuclides, %d points kept of %d' % (
+        len(sums), len(report), sum(r['kept'] for r in report), sum(r['full'] for r in report)))
     print('largest total mismatch against the library\'s own total: %.2e' % max(r['resid'] for r in report))
     print('largest |mean cosine| of elastic scattering below 1 keV: %.4f' % max(r.get('mu_below', 0) for r in report))
-    big = sorted(index.items(), key=lambda t: -t[1]['kb'])[:8]
-    print('largest files:', [(k, v['kb']) for k, v in big])
-    off = [(k, v['sum']) for k, v in index.items() if abs(v['sum'] - 100) > 0.02]
-    print('abundance sums away from 100%:', off)
+    print('abundance sums away from 100%:', [(k, v) for k, v in sums.items() if abs(v - 100) > 0.02])
 
 
 if __name__ == '__main__':

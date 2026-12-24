@@ -1,7 +1,6 @@
-"""Build each app's data bundle from the databases, with the app's own script.
+"""Build what each app asks the API for, with the app's own script: tables in data/apps.sqlite.
 
-The bundles are written inside apps/<name>/ and are not in git. What an app asks the API for as it goes
-is written as tables in data/apps.sqlite. Order matters where one app reads another's data.
+Order matters where one app reads another's tables.
 """
 import subprocess
 import sys
@@ -23,6 +22,9 @@ BUILDS = {
     "capture-skyline": [*PYTHON, "tools/bake_levels.py", NUCLEAR, APPDATA],
     "chart-of-nuclides": [*PYTHON, "tools/bake.py", NUCLEAR, APPDATA],  # after decay-chains and capture-skyline, whose data it reads
     "reactor-antineutrinos": [[*PYTHON, "tools/bake.py", NUCLEAR, RAW], ["node", "tools/fit.mjs", RAW], [*PYTHON, "tools/tables.py", APPDATA]],
+    # the two cross-section apps read Los Alamos's tables themselves (`fetch lib81`), and the chart's tables for names
+    "neutron-in-matter": [*PYTHON, "tools/bake.py", DATA / "raw" / "lib81", NUCLEAR, APPDATA],
+    "s-process": [*PYTHON, "tools/bake.py", DATA / "raw" / "lib81", APPDATA, DATA / "raw" / "arxiv" / "lodders.txt", DATA / "raw" / "arxiv" / "pritychenko.txt"],
 }
 
 

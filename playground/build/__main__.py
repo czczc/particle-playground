@@ -1,6 +1,6 @@
 """Build data/nuclear.sqlite from the sources under data/raw/.
 
-    python -m playground.build fetch [name]   download the sources, or one: nudat, ensdf, capgam, endf
+    python -m playground.build fetch [name]   download the sources, or one: nudat, ensdf, capgam, endf, lib81, arxiv
     python -m playground.build                build the database
     python -m playground.build apps [name]    build the apps' data bundles from the databases
 """
@@ -10,11 +10,11 @@ import sys
 
 from playground.data import DATA, NUCLEAR
 
-from . import apps, capgam, endf, ensdf, nudat
+from . import apps, arxiv, capgam, endf, ensdf, lib81, nudat
 
 RAW = DATA / "raw"
 
-FETCH = {"nudat": (nudat, RAW / "nudat"), "ensdf": (ensdf, RAW / "ensdf"), "capgam": (capgam, RAW), "endf": (endf, RAW / "endf")}
+FETCH = {"nudat": (nudat, RAW / "nudat"), "ensdf": (ensdf, RAW / "ensdf"), "capgam": (capgam, RAW), "endf": (endf, RAW / "endf"), "lib81": (lib81, RAW / "lib81"), "arxiv": (arxiv, RAW / "arxiv")}
 
 if sys.argv[1:2] == ["fetch"]:
     for name in sys.argv[2:] or FETCH:
@@ -31,6 +31,7 @@ elif not sys.argv[1:]:
     ensdf.load(con, RAW / "ensdf")
     capgam.load(con, RAW)
     endf.load(con, RAW / "endf")
+    lib81.load(con, RAW / "lib81")
     con.commit()
     con.execute("VACUUM")
     con.close()
