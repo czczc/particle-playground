@@ -141,6 +141,17 @@ def test_suggestions_as_you_type():
     assert [x[1] for x in ask("lam")][:2] == ["Lambda", "Lambda(1380)"]
     assert ask("zz") == ask(" ") == ask("%") == []
     assert len(ask("k")) == 8 and len(client.get("/api/suggest", params={"q": "k", "limit": 3}).json()) == 3
+
+
+@built
+def test_suggestions_of_nuclides_only_for_an_apps_own_box():
+    ask = lambda q, limit=8: client.get("/api/suggest", params={"q": q, "kind": "nuclide", "limit": limit}).json()
+    assert ask("cs-137") == [{"kind": "nuclide", "label": "¹³⁷Cs", "note": "30.007 y", "slug": "Cs-137", "url": "/nuclide/Cs-137"}]
+    assert [x["slug"] for x in ask("cs")][:2] == ["Cs-133", "Cs-135"] and len(ask("cs")) == 8          # no element row first
+    assert len(ask("cs", 60)) == 42 and {x["kind"] for x in ask("k", 60)} == {"nuclide"}              # every caesium; no kaon
+    assert [x["slug"] for x in ask("137")] == [x["url"].split("/")[-1] for x in ask("137")] and len(ask("137")) == 8      # no energy row last
+    assert ask("1460.8") == ask("lam") == ask(" ") == []
+    assert client.get("/api/suggest", params={"q": "k", "kind": "particle"}).status_code == 422
     prefixed = TestClient(app, root_path="/twister/particle-playground")
     assert prefixed.get("/api/suggest", params={"q": "cs137"}).json()[0]["url"] == "/twister/particle-playground/nuclide/Cs-137"
     page = prefixed.get("/").text

@@ -62,14 +62,18 @@ Skyline) ask the site for data as their pages do: pytest starts a site for them;
 | `/particle/S010` | a particle entry of the Review of Particle Physics, by PDG identifier: Summary Table values and decay modes. `K+` and `321` lead to the same page. |
 | `/search?q=` | a nuclide, an element, a particle name, or the energy in keV of a gamma ray or a β⁻ endpoint |
 | `/api/nuclide/{name}`, `/api/particle/{name}`, `/api/gammas?energy=&tolerance=`, `/api/betas?endpoint=&tolerance=`, `/api/search?q=` | the same as JSON; `/docs` describes them |
-| `/api/suggest?q=` | what a few typed characters could become (`cs`, `137`, `cs13`, `K`, `1460.8`), each with a note and the page it leads to; the search box shows them as you type |
+| `/api/suggest?q=` | what a few typed characters could become (`cs`, `137`, `cs13`, `K`, `1460.8`), each with a note and the page it leads to; the search box shows them as you type. With `kind=nuclide`, nuclides only, for an app's own box |
 | `/api/endf/decay/{name}`, `/api/endf/fission/{name}` | the full lists, in the files' own numbers: every spectrum and line of a nuclide's ENDF decay files; every yield of its fission |
 | `/api/decay-chains/lines?states=`, `/api/decay-chains/lines/near?energy=&window=&kind=&least=` | for Decay Chains: the γ and α lines of the decays of the states asked for; the lines near an energy |
 | `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Capture Skyline: the level schemes there are, in brief; one of them whole |
 | `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
 
 The pages are rendered on the server (`playground/templates/`, one stylesheet). The one script,
-`static/suggest.js`, adds the suggestions to any search form marked `data-suggest`; without it the form still searches. Links are
+`static/suggest.js`, adds the suggestions to any search form marked `data-suggest`; without it the form still searches.
+Three apps load it too, for the box that takes a nuclide (Decay Chains' Start from, the Chart of Nuclides' Find,
+Reactor Antineutrinos' Find a nuclide): the app keeps the suggestions it can open, writes each with its own
+half-life, and choosing one does what the box's button does. The other apps' boxes already list matches from
+their own data as you type. Links are
 written with the prefix the site is served under, so it works at `/` and behind a proxy at a sub-path.
 
 ## Data

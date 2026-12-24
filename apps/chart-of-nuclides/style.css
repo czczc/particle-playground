@@ -28,6 +28,11 @@ code { font: 0.86em ui-monospace, "SF Mono", Menlo, Consolas, monospace; backgro
 .find { display: flex; align-items: baseline; gap: 7px; font: 15px var(--sans); position: relative; }
 .find input { width: 190px; border: 0; border-bottom: 1px solid var(--rule); padding: 2px 2px 1px; background: none; font: 15px var(--sans); }
 .find input::placeholder { color: #9a9a96; }
+.suggest { position: absolute; z-index: 4; top: calc(100% + 4px); left: 36px; min-width: 190px; margin: 0; padding: 3px 0; list-style: none; background: var(--page); border: 1px solid var(--rule); }
+.suggest button { display: flex; justify-content: space-between; gap: 14px; width: 100%; border: 0; background: none; padding: 4px 8px; text-align: left; font: 15px var(--sans); color: var(--ink); white-space: nowrap; cursor: pointer; }
+.suggest button:hover, .suggest button:focus-visible { background: var(--link-wash); }
+.suggest span + span { color: var(--soft); font-size: 13px; }
+.visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 #find-msg { position: absolute; top: 100%; left: 36px; font-size: 13px; color: var(--mark); white-space: nowrap; background: var(--page); padding: 1px 4px; z-index: 3; }
 .tools { display: flex; gap: 6px; align-items: baseline; }
 .tools button, .zoom button, dialog .row button, .side .links a, .side button {

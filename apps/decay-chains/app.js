@@ -325,6 +325,10 @@
   }
   function go(text) { const u = E.find(text); const ok = u && u.modes.length > 0; $('#q').classList.toggle('miss', !ok); $('#q-note').textContent = !u ? 'Not a nuclide, or an isomer that is followed, in NuDat.' : !ok ? (u.lt === E.STABLE ? `${u.name} is stable.` : `NuDat lists no decay for ${u.name}.`) : ''; if (ok) start(u); return ok; }
   $('#finder').addEventListener('submit', e => { e.preventDefault(); go($('#q').value); });
+  // As a name is typed the site suggests nuclides (../static/suggest.js). Kept here: the states a network can start
+  // from, a nuclide's isomers that are followed after its ground state, each with its half-life as this page has it.
+  $('#finder').suggestions = items => items.flatMap(x => { const st = E.find(x.slug); return st ? st.u.states : []; }).filter(st => st.modes.length > 0).slice(0, 8)
+    .map(st => ({ label: E.pretty(st), note: st.lt === null ? '' : E.timeShort(st.lt), pick: () => go(st.name) }));
   for (const name of ['238U', '232Th', '235U', '222Rn', '252Cf', '99Mo', '137Cs', '11Li', '177Tl']) {
     const b = document.createElement('button'); b.type = 'button'; b.innerHTML = nameHTML(E.find(name)); b.addEventListener('click', () => go(name)); $('#presets').append(b);
   }

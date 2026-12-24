@@ -144,6 +144,13 @@ input[type="range"]:focus-visible { outline: 3px solid var(--hot); outline-offse
 .row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 9px; }
 .find { display: flex; gap: 6px; }
 .find input { margin: 0; flex: 1; min-width: 0; }
+.find { position: relative; }
+.suggest { position: absolute; z-index: 5; top: calc(100% + 3px); left: 0; right: 0; margin: 0; padding: 0; list-style: none; background: #fffaf0; border: 2px solid var(--ink); }
+.panel .suggest button { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 12px; width: 100%; min-height: 0; margin: 0; border: 0; border-radius: 0; background: none; box-shadow: none; padding: 5px 8px; text-align: left; font: 600 15px var(--text); letter-spacing: 0; text-transform: none; color: var(--ink); }
+.panel .suggest button:hover, .panel .suggest button:focus-visible { background: var(--ink); color: var(--paper); }
+.panel .suggest button:active { transform: none; box-shadow: none; }
+.suggest span + span { font-weight: 400; font-size: 14px; }
+.visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .det { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: end; }
 .det label { font-size: 14px; line-height: 1.15; }
 .big { font: 600 22px/1.2 var(--display); margin-top: 8px; }

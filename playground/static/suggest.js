@@ -1,8 +1,11 @@
 // Suggestions under a search box as you type. A form opts in with data-suggest="<the address of /api/suggest>".
 // They are plain links, after the input in the tab order; the arrow keys walk them too. Without this script
 // the form still searches.
+// An app's own box does something in the app instead of leading to a page. Its script sets, on the form,
+//   form.suggestions = (items) => [{ label, note, pick }, ...]
+// which turns what the site suggests into what the app can open: each is then a button, and pick() opens it.
 for (const form of document.querySelectorAll('form[data-suggest]')) {
-  const input = form.querySelector('input[type="search"]');
+  const input = form.querySelector('input');
   const list = document.createElement('ul');
   const status = document.createElement('p');
   list.className = 'suggest';
@@ -21,16 +24,20 @@ for (const form of document.querySelectorAll('form[data-suggest]')) {
     request = new AbortController();
     let items;
     try {
-      const answer = await fetch(`${form.dataset.suggest}?q=${encodeURIComponent(q)}`, { signal: request.signal });
+      const address = new URL(form.dataset.suggest, document.baseURI);
+      address.searchParams.set('q', q);
+      const answer = await fetch(address, { signal: request.signal });
       if (!answer.ok) return close();
       items = await answer.json();
     } catch {
       return;                        // overtaken by the next keystroke, or offline
     }
+    if (form.suggestions) items = form.suggestions(items);
     list.replaceChildren(...items.map((item) => {
-      const li = document.createElement('li'), a = document.createElement('a');
+      const li = document.createElement('li'), a = document.createElement(item.pick ? 'button' : 'a');
       const label = document.createElement('span'), note = document.createElement('span');
-      a.href = item.url;
+      if (item.pick) { a.type = 'button'; a.addEventListener('click', () => { input.focus(); close(); item.pick(); }); }
+      else a.href = item.url;
       label.textContent = item.label;
       note.textContent = item.note;
       a.append(label, note);
@@ -47,10 +54,11 @@ for (const form of document.querySelectorAll('form[data-suggest]')) {
   input.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(suggest, 120); });
   list.addEventListener('mousedown', (e) => e.preventDefault());      // a click must not take the focus out first
   form.addEventListener('focusout', (e) => { if (!form.contains(e.relatedTarget)) close(); });
+  form.addEventListener('submit', () => { clearTimeout(typing); close(); });
   form.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !list.hidden) { close(); input.focus(); e.preventDefault(); }
     if (list.hidden || (e.key !== 'ArrowDown' && e.key !== 'ArrowUp')) return;
-    const links = [...list.querySelectorAll('a')];
+    const links = [...list.querySelectorAll('a, button')];
     const next = links.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
     (links[next] ?? input).focus();
     e.preventDefault();

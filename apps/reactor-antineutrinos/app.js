@@ -605,6 +605,10 @@
     $('#b-csv').addEventListener('click', csv);
     $('#b-about').addEventListener('click', about);
     $('#find').addEventListener('submit', (e) => { e.preventDefault(); const i = find($('#q').value); $('#find-note').textContent = i < 0 ? 'Not among the fission products followed here. Write it as 92Rb or Rb-92; add m for an isomer.' : ''; if (i >= 0) openNuclide(i); });
+    // As a name is typed the site suggests nuclides (../static/suggest.js). Kept here: the fission products followed,
+    // a nuclide's isomers after its ground state, each with its half-life as this page has it (ENDF/B-VIII.1).
+    $('#find').suggestions = (items) => items.flatMap((x) => ['', 'm', 'm2'].map((m) => find(x.slug + m)).filter((i) => i >= 0)).slice(0, 8)
+      .map((i) => ({ label: M.nuc[i].label, note: fmtHalf(M.nuc[i]), pick: () => { $('#q').value = M.nuc[i].plain; $('#find-note').textContent = ''; openNuclide(i); } }));
     $('#b-run').addEventListener('click', () => { if (P.full) return; P.run = !P.run; $('#b-run').textContent = P.run ? 'Pause' : 'Pour'; dirty = true; });
     $('#b-one').addEventListener('click', () => { if (P.full) return; P.run = false; $('#b-run').textContent = 'Pour'; const ev = fission(2); if (ev) $('#trace').innerHTML = traceHtml(ev); dirty = true; });
     $('#b-again').addEventListener('click', () => { clearSand(); P.run = true; $('#b-run').textContent = 'Pause'; dirty = true; });

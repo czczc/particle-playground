@@ -15,7 +15,7 @@
 <header class="top">
   <h1><a href="index.html">Chart of Nuclides</a></h1>
   <p class="tag">One figure. The underlined words in its caption are the controls.</p>
-  <form id="find" class="find" autocomplete="off">
+  <form id="find" class="find" autocomplete="off" data-suggest="../api/suggest?kind=nuclide&amp;limit=8">
     <label for="q">Find</label>
     <input id="q" type="text" placeholder="137Cs, Ar-40, uranium" spellcheck="false" autocapitalize="off">
     <span id="find-msg" role="status"></span>
@@ -93,5 +93,6 @@
 <script src="data.js"></script>
 <script src="core.js"></script>
 <script src="app.js"></script>
+<script src="../static/suggest.js" defer></script>
 </body>
 </html>

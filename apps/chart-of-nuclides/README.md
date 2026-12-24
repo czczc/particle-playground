@@ -3,6 +3,10 @@
 > In Particle Playground this app's data is built from the site's databases:
 > `uv run python -m playground.build apps chart-of-nuclides`. Where the text below speaks of downloading
 > or of `tools/raw/`, it describes the copy in the exhibition, where the app was first made.
+>
+> Find suggests nuclides as you type. The names come from the site (`/api/suggest?kind=nuclide`, shown by the
+> site's `static/suggest.js`); the page keeps those it can open and writes each with its own half-life.
+> Opened as a file from disk the box works as before, without the suggestions.
 
 The chart of nuclides as one journal figure whose caption is the controls. Open `index.html`; it works from a file.
 A link remembers the figure: `index.html#c=Eth(nu,e-)&w=abund>0&p=71Ga`.

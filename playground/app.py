@@ -139,11 +139,14 @@ def api_particle(request: Request, name: str, con: sqlite3.Connection = Depends(
 
 
 @app.get("/api/suggest")
-def api_suggest(request: Request, q: str, limit: int = 8,
+def api_suggest(request: Request, q: str, limit: int = 8, kind: str | None = Query(None, pattern="^nuclide$"),
                 n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)) -> list[dict]:
     """What a few typed characters could become, each with the page it leads to: nuclides (cs, 137, cs13),
-    particles (K, pi, 321), or an energy in keV. A particle name typed exactly comes first."""
+    particles (K, pi, 321), or an energy in keV. A particle name typed exactly comes first.
+    With `kind=nuclide`, nuclides only: an app's own box for a nuclide asks that way."""
     root = prefix(request)
+    if kind == "nuclide":
+        return [x for x in nuclear.suggest(n, q, root, limit + 2) if x["kind"] == "nuclide"][:limit]      # past the two elements
     found = particles.suggest(p, q, root)
     first = [x for x in found if x.pop("exact")]
     return (first + nuclear.suggest(n, q, root) + [x for x in found if x not in first])[:limit]

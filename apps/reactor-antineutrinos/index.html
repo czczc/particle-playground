@@ -106,7 +106,7 @@
 
   <section>
     <h2>Find a nuclide</h2>
-    <form class="find" id="find">
+    <form class="find" id="find" data-suggest="../api/suggest?kind=nuclide&amp;limit=24">
       <input type="text" id="q" placeholder="92Rb, Y-96, Cs142…" autocomplete="off" spellcheck="false" aria-label="Nuclide">
       <button type="submit">Open</button>
     </form>
@@ -152,5 +152,6 @@
 <script src="data.js"></script>
 <script src="core.js"></script>
 <script src="app.js"></script>
+<script src="../static/suggest.js" defer></script>
 </body>
 </html>

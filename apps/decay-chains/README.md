@@ -7,6 +7,10 @@
 > The γ and α lines are not in a file of the app's any more: the page asks the site for them
 > (`/api/decay-chains/lines`, `/api/decay-chains/lines/near`), a network at a time. So this copy needs the
 > site running and does not work opened as a file from disk; the exhibition's copy still does.
+>
+> Start from suggests nuclides as you type. The names come from the site (`/api/suggest?kind=nuclide`, shown by
+> the site's `static/suggest.js`); the page keeps the states a network can start from, a nuclide's followed
+> isomers after its ground state, and writes each with its own half-life.
 
 A tool: a nuclide's whole decay network from NuDat 3, every branch down to what no longer decays, drawn
 like a transit diagram, with a ledger of numbers beside it. Isomers are followed, and each decay carries its

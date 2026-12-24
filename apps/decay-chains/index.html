@@ -16,7 +16,7 @@
   <h1>Decay<br> Chains</h1>
   <p class="lede">Every way down from any nuclide: its whole decay network, from NuDat and ENSDF. A line's width is the share of atoms that go that way.</p>
 
-  <form id="finder">
+  <form id="finder" data-suggest="../api/suggest?kind=nuclide&amp;limit=24">
     <label for="q">Start from</label>
     <div><input id="q" autocomplete="off" spellcheck="false" aria-describedby="q-note"><button>Go</button></div>
     <p id="q-note" role="status"></p>
@@ -96,5 +96,6 @@
 <script src="data.js"></script>
 <script src="core.js"></script>
 <script src="app.js"></script>
+<script src="../static/suggest.js" defer></script>
 </body>
 </html>

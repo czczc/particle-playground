@@ -740,9 +740,16 @@ $('#find').addEventListener('submit', (e) => {
   const hit = E.find($('#q').value), msg = $('#find-msg');
   if (!hit) { msg.textContent = $('#q').value.trim() ? 'No nuclide by that name.' : ''; return; }
   msg.textContent = '';
+  showFound(hit);
+});
+function showFound(hit) {
   setPin(hit.i); fly(centred(hit.i, Math.max(V.s, hit.z === undefined ? 150 : 40)));
   canvas.focus({ preventScroll: true });
-});
+}
+// As a name is typed the site suggests nuclides (../static/suggest.js): those on this chart, each with its half-life
+// as the chart has it. Choosing one does what Find does.
+$('#find').suggestions = (items) => items.map((x) => ({ x, hit: E.find(x.slug) })).filter((o) => o.hit)
+  .map(({ x, hit }) => ({ label: x.label, note: E.row(hit.i).hs || '', pick: () => { $('#q').value = E.plain(hit.i); $('#find-msg').textContent = ''; showFound(hit); } }));
 $('#q').addEventListener('input', () => { $('#find-msg').textContent = ''; });
 addEventListener('keydown', (e) => { if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); } });
 

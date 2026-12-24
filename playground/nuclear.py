@@ -394,7 +394,8 @@ def suggest(con: sqlite3.Connection, q: str, root: str = "", limit: int = 5) -> 
         ):
             note = (fmt.with_uncertainty(r["abundance"], None, "%") if r["abundance"] is not None else "stable") if r["stable"] \
                 else ("width " if (r["half_life_unit"] or "").endswith("eV") else "") + fmt.with_uncertainty(r["half_life"], None, r["half_life_unit"] or "")
-            out.append({"kind": "nuclide", "label": fmt.SUPER_A(r["a"]) + r["symbol"], "note": note, "url": f"{root}/nuclide/{slug(r['symbol'], r['a'])}"})
+            out.append({"kind": "nuclide", "label": fmt.SUPER_A(r["a"]) + r["symbol"], "note": note, "slug": slug(r["symbol"], r["a"]),
+                        "url": f"{root}/nuclide/{slug(r['symbol'], r['a'])}"})
     if m := re.fullmatch(r"(\d+(?:\.\d+)?)\s*(?:keV)?", q.strip(), re.I):
         near = gammas(con, float(m.group(1)), limit=1)
         energy = {"kind": "energy", "label": f"{m.group(1)} keV", "url": f"{root}/search?q={quote(m.group(1))}",
