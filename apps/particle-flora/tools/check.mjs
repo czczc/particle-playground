@@ -1,11 +1,18 @@
 // Checks on the table and on what the page works out from it.  node tools/check.mjs
+// The table comes from the site's API, as it does on the page, so the site has to be running:
+//   uv run uvicorn playground.app:app          (in the repository's folder; this script asks http://127.0.0.1:8000)
+//   PLAYGROUND=http://127.0.0.1:8765 node tools/check.mjs          for a site somewhere else
+// `uv run pytest` starts one of its own for this.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
 
 const dir = fileURLToPath(new URL('..', import.meta.url));
 globalThis.window = globalThis;
-for (const f of ['data.js', 'core.js']) vm.runInThisContext(readFileSync(dir + f, 'utf8'), { filename: f });
+const SITE = (process.env.PLAYGROUND || 'http://127.0.0.1:8000').replace(/\/$/, '');
+try { const answer = await fetch(SITE + '/api/particle-flora/table'); if (!answer.ok) throw new Error(answer.status + ' from ' + answer.url); globalThis.PDG_TABLE = await answer.json(); }
+catch (e) { console.log(`FAIL the site at ${SITE} did not give what was asked for (${e.cause?.code || e.message}): start it, or name it in PLAYGROUND`); process.exit(1); }
+vm.runInThisContext(readFileSync(dir + 'core.js', 'utf8'), { filename: 'core.js' });
 const F = globalThis.FLORA;
 
 const rows = [...F.P.values()];

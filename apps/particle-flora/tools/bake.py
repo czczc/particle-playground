@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
-"""Pack the Particles app's table into data.js, with the numbers of the 2026 Review of Particle Physics.
+"""Pack the Particles app's table, with the numbers of the 2026 Review of Particle Physics, into the playground's tables
+particle_flora_particle, _channel, _antiparticle and _info, which the page asks the API for (/api/particle-flora/table).
 
-    python3 -I tools/bake.py ~/Site/bee/wire-cell-bee3/particles/data/pdg_table.json ~/Downloads/pdgall-2026.0.sqlite [-v]
+    python3 -I tools/bake.py /path/to/pdg_table.json /path/to/pdgall-2026.0.sqlite /path/to/apps.sqlite [-v]
+        (python -m playground.build apps particle-flora)
 
 The rows and their channels are the app's (an event generator's table). Where the PDG has the
 particle, its mass and width are replaced; where the PDG has a branching fraction for a channel,
@@ -245,10 +247,44 @@ for p in table:
     if row[5]: row[5] = sig(row[5], 6)
     rows.append(row + [decays(p, pid, log), s])
 info = dict(db.execute('select name, value from pdginfo').fetchall())
-out = {"baked": datetime.date.today().isoformat(), "pdg": {"citation": info['citation'], "license": info['license'], "file": pathlib.Path(sys.argv[2]).name}, "rows": rows, "anti": anti}
-dst = pathlib.Path(__file__).resolve().parent.parent / "data.js"
-dst.write_text("window.PDG_TABLE = " + json.dumps(out, separators=(",", ":"), ensure_ascii=False) + ";\n")
+out = sqlite3.connect(sys.argv[3], isolation_level=None)
+out.execute('BEGIN')                   # the tables are replaced in one step: a running server sees the old ones or the new ones
+for t in ('particle', 'channel', 'antiparticle', 'info'): out.execute(f'DROP TABLE IF EXISTS particle_flora_{t}')
+out.execute("""
+CREATE TABLE particle_flora_particle ( -- the Particles app's table (an event generator's list), with the PDG's numbers where it has them
+    idx INTEGER PRIMARY KEY,           -- the table's order
+    code INTEGER NOT NULL UNIQUE,      -- Monte Carlo number
+    name TEXT NOT NULL, class TEXT NOT NULL,       -- as the table has them
+    charge INTEGER NOT NULL,           -- in thirds of e
+    mass REAL NOT NULL, width REAL NOT NULL,       -- GeV; the PDG's where pdgid is given, else the table's
+    pdgid TEXT,                        -- the entry of the Review the numbers are taken from; null: the table's own numbers stand
+    mass_text TEXT,                    -- the mass as the Review prints it
+    width_text TEXT,                   -- the width or the lifetime as the Review prints it
+    width_from TEXT,                   -- G: from a width, T: from a lifetime (width = hbar / lifetime)
+    old_mass REAL, old_width REAL      -- the table's numbers that were replaced
+)""")
+out.execute("""
+CREATE TABLE particle_flora_channel (
+    particle INTEGER NOT NULL REFERENCES particle_flora_particle,   -- its idx
+    idx INTEGER NOT NULL,              -- the table's order
+    br REAL NOT NULL,                  -- branching fraction: the PDG's where pdgid is given, else the table's
+    daughters TEXT NOT NULL,           -- JSON list of Monte Carlo numbers
+    pdgid TEXT,                        -- the PDG identifier of the mode; null: the table's number stands
+    printed TEXT,                      -- the fraction as the Review prints it
+    note TEXT,                         -- what was done to it (the rules are in the app's README)
+    PRIMARY KEY (particle, idx)
+) WITHOUT ROWID""")
+out.execute("CREATE TABLE particle_flora_antiparticle (idx INTEGER PRIMARY KEY, code INTEGER NOT NULL, name TEXT NOT NULL)    -- the table lists antiparticles by name only")
+out.execute("CREATE TABLE particle_flora_info (name TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID    -- baked: the day of this build; the PDG's citation, licence and file")
+src = lambda r: r[7] if len(r) > 7 else {}
+out.executemany('INSERT INTO particle_flora_particle VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+                [(i, *r[:6], src(r).get('id'), src(r).get('m'), src(r).get('w'), src(r).get('k'), src(r).get('om'), src(r).get('ow')) for i, r in enumerate(rows)])
+out.executemany('INSERT INTO particle_flora_channel VALUES (?, ?, ?, ?, ?, ?, ?)',
+                [(i, k, c[0], json.dumps(c[1], separators=(',', ':')), *(c[2] if len(c) > 2 else (None, None, None))) for i, r in enumerate(rows) for k, c in enumerate(r[6])])
+out.executemany('INSERT INTO particle_flora_antiparticle VALUES (?, ?, ?)', [(i, *a) for i, a in enumerate(anti)])
+out.executemany('INSERT INTO particle_flora_info VALUES (?, ?)', [('baked', datetime.date.today().isoformat()), ('citation', info['citation']), ('license', info['license']), ('file', pathlib.Path(sys.argv[2]).name)])
+out.execute('COMMIT'); out.close()
 n = [r for r in rows if len(r) > 7]
-print(len(rows), "rows,", len(n), "with PDG numbers;", sum(1 for r in rows for c in r[6] if len(c) > 2), "channels in", len(log), "rows from the PDG;", len(anti), "antiparticle names ->", dst.stat().st_size, "bytes")
+print(len(rows), "rows,", len(n), "with PDG numbers;", sum(1 for r in rows for c in r[6] if len(c) > 2), "channels in", len(log), "rows from the PDG;", len(anti), "antiparticle names")
 if V:
     for r in n: print('MASS %-8d %-10s %-11s -> %-14s %-28s| %-11s -> %-12s %s' % (r[0], r[1], r[7]['om'], r[4], r[7]['m'], r[7]['ow'], r[5], r[7].get('w')))

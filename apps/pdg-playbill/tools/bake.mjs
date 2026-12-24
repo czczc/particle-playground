@@ -1,12 +1,14 @@
-// Builds data.js for the playbill from the data already packed for ../pdg-history
+// Builds the playbill's numbers from the data already packed for ../pdg-history
 // (the PDG's SQLite file, see that piece's tools/bake.py) and from the PDG's own key to its
 // technique codes, tools/technique.txt (https://pdg.lbl.gov/rpp/encoders/technique.txt,
 // "report generated November 17, 2014").
+// Writes pdg-playbill.json in the playground's work folder; tools/tables.py stores it in the database,
+// where the page asks for it.
 //   node tools/bake.mjs
 import { readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { H, chunkOf } from '../../pdg-history/tools/load.mjs';
+import { H, chunkOf, work } from '../../pdg-history/tools/load.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url));
 
 // ---- the PDG's key, with its typesetting macros spelled out
@@ -129,12 +131,12 @@ const out = {
   total, blank, coded: total - blank, codes: list.length + offList.length, off: offList, offMeas, shown: total - blank - offMeas, keyed: keyed.length, keyedMeas: keyed.reduce((s, a) => s + a[3], 0),
   fields: FIELDS, book, oldest: lone.slice(0, 14).map((o) => [o[0], qOf(o[1]), o[2], o[3], r2(o[4])]), acts: list, roots, q: qs
 };
-const s = 'globalThis.BILL=' + JSON.stringify(out) + ';\n';
-writeFileSync(path.join(here, '..', 'data.js'), s);
+const s = JSON.stringify(out);
+writeFileSync(path.join(work, 'pdg-playbill.json'), s + '\n');
 console.log('measurements', total, '| with a code', total - blank, '| left off', offMeas, 'under', offList.length, 'codes | on the bills', out.shown, 'under', list.length, 'codes | of those in the key', keyed.length, 'covering', out.keyedMeas);
 console.log('left off:', offList.map((o) => o[0] + ' ' + o[2] + ' (' + o[3] + ')').join(', '));
 console.log('kinds (codes, measurements):', [0, 1, 2].map((k) => list.filter((a) => a[2] === k).length + ' / ' + list.filter((a) => a[2] === k).reduce((s2, a) => s2 + a[3], 0)).join(' ; '));
 console.log('fields (rows, codes, values held):', FIELDS.map((f, i) => f[0] + ' ' + list.reduce((s2, a) => s2 + a[11].filter((x) => x[0] === i).reduce((t, x) => t + x[2], 0), 0) + ' / ' + list.filter((a) => a[11].some((x) => x[0] === i)).length + ' / ' + list.reduce((s2, a) => s2 + a[11].filter((x) => x[0] === i).reduce((t, x) => t + x[4], 0), 0).toFixed(0)).join(' ; '));
 console.log('searches are:', rootList.filter((r) => fieldOf(r) === 5).map((r) => H.text(r).slice(0, 24)).join(' | '));
 console.log('book:', JSON.stringify({ ...book, byYear: undefined }));
-console.log('sum of holdings', (list.reduce((s2, a) => s2 + a[6], 0) + book.uncoded + book.off).toFixed(1), '| data.js', s.length, 'bytes | quantities named', qs.length);
+console.log('sum of holdings', (list.reduce((s2, a) => s2 + a[6], 0) + book.uncoded + book.off).toFixed(1), '|', s.length, 'bytes | quantities named', qs.length);

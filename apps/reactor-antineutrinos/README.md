@@ -4,11 +4,14 @@
 > `uv run python -m playground.build apps reactor-antineutrinos`. Where the text below speaks of downloading
 > or of `tools/endf.py`, it describes the copy in the exhibition, where the app was first made.
 >
+> The app has no data file of its own here: the page asks the site for the nuclides as it starts
+> (`/api/reactor-antineutrinos/nuclides`; `tools/bake.py` and `tools/fit.mjs` work them out and `tools/tables.py` stores them as the tables `reactor_antineutrinos_*` in the site's `data/apps.sqlite`). So this copy needs the site running and does not work opened as a file from disk; the exhibition's
+> copy still does. Where the text below speaks of `data.js`, it describes that copy.
+>
 > Find a nuclide suggests nuclides as you type. The names come from the site (`/api/suggest?kind=nuclide`, shown by the
 > site's `static/suggest.js`); the page keeps those it can open (the fission products followed, isomers after their ground state) and writes each with its own half-life.
-> Opened as a file from disk the box works as before, without the suggestions.
 
-Open `index.html` (it works from a file; the two typefaces come from Google Fonts).
+The two typefaces come from Google Fonts.
 
 The reactor antineutrino spectrum by the summation method, taken apart: which fission
 products send which antineutrinos, for any mix of the four fuels, any running time and

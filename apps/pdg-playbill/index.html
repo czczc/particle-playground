@@ -72,8 +72,12 @@
 <a class="playground-home foot" href="../">Particle Playground</a>
 </main>
 
-<script src="data.js"></script>
-<script src="core.js"></script>
-<script src="app.js"></script>
+<script type="module">
+// The numbers are the site's (its tables pdg_playbill_*, which tools/bake.mjs works out and tools/tables.py stores).
+// core.js and app.js read them as they load, so they are loaded once they are here. Without them there is no bill.
+import { ask, scripts } from '../static/app-data.js';
+window.BILL = await ask('../api/pdg-playbill/bill', document.querySelector('#also'), 'the bill');
+await scripts('core.js', 'app.js');
+</script>
 </body>
 </html>

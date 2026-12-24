@@ -1,10 +1,11 @@
-// Stage 2 of the build: raw.json (from bake.py) -> ../data.js
+// Stage 2 of the build: raw.json (from bake.py) -> reactor-antineutrinos.json in the playground's work folder
+// (data/work/, beside the databases), which tools/tables.py stores in the database, where the page asks for it.
 //   node fit.mjs <raw.json>
 // For nuclides whose beta spectrum the library gives only as a continuous electron curve
 // (a model, not a measurement), find the set of allowed branches that reproduces the curve
 // (non-negative least squares on a ladder of endpoints), so that the antineutrino spectrum
 // can be worked out the same way as for measured branches.
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -67,8 +68,7 @@ const nuc = raw.nuc.map((n) => {
   if (n.src) { o.src = n.src; if (n.src[1] === 'm' && n.erav) o.mb = [Math.round(n.ebeta), Math.round(n.erav)]; }
   return o;
 });
-const head = '/* Built by tools/bake.py and tools/fit.mjs from ENDF/B-VIII.1 (National Nuclear Data Center,\n' +
-  '   https://www.nndc.bnl.gov/endf-releases/?version=B-VIII.1): the neutron-induced fission yield sublibrary and the decay\n' +
-  '   data sublibrary. See README.md. */\n';
-writeFileSync(join(here, '..', 'data.js'), head + 'window.RNU_DATA = ' + JSON.stringify({ fuels: raw.fuels, nuc }) + ';\n');
+const work = join(process.env.PLAYGROUND_DATA || join(here, '..', '..', '..', 'data'), 'work');
+mkdirSync(work, { recursive: true });
+writeFileSync(join(work, 'reactor-antineutrinos.json'), JSON.stringify({ fuels: raw.fuels, nuc }) + '\n');
 console.log('nuclides', nuc.length, 'fitted', nfit, 'mean residual', (sumres / nfit).toFixed(4), 'worst', worst.toFixed(4));

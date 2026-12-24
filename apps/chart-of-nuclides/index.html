@@ -93,20 +93,9 @@
 <script type="module">
 // The chart's data is the site's (its tables chart_of_nuclides_*, which tools/bake.py writes). core.js and app.js read
 // it as they load, so they are loaded once it is here. Without it there is no figure: the caption says so.
-const caption = document.querySelector('#caption');
-caption.textContent = 'Loading the chart…';
-try {
-  const answer = await fetch('../api/chart-of-nuclides/chart', { signal: AbortSignal.timeout(30000) });
-  if (!answer.ok) throw new Error(`${answer.status} from ${answer.url}`);
-  window.CHART = await answer.json();
-} catch (e) {
-  const again = document.createElement('button');
-  again.type = 'button'; again.textContent = 'Try again'; again.onclick = () => location.reload();
-  caption.setAttribute('role', 'alert');
-  caption.replaceChildren('The chart could not be loaded: the site did not answer. ', again);
-  throw e;
-}
-for (const src of ['core.js', 'app.js']) await new Promise((ok, fail) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = fail; document.body.append(s); });
+import { ask, scripts } from '../static/app-data.js';
+window.CHART = await ask('../api/chart-of-nuclides/chart', document.querySelector('#caption'), 'the chart');
+await scripts('core.js', 'app.js');
 </script>
 <script src="../static/suggest.js" defer></script>
 </body>

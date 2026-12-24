@@ -402,3 +402,92 @@ def test_decay_chains_asks_for_its_nuclides():
     con = connect(APPDATA)
     assert con.execute("SELECT count(*), sum(lt = 99), sum(feeds != '{}') FROM decay_chains_nuclide").fetchone()[:] == (3614, 253, 209)
     assert sum(len(r[12]) for r in chains["nuc"]) == 235                          # decays that feed an isomer, among 209 nuclides
+
+
+@built
+def test_capture_skyline_asks_for_its_datasets():
+    """Packed on request from the CapGam and NIST tables; hydrogen whole, and the counts."""
+    sky = client.get("/api/capture-skyline/datasets").json()
+    assert (list(sky), sky["baked"], len(sky["ds"]), len(sky["el"]), len(sky["nat"]), len(sky["sym"])) == (["baked", "ds", "el", "nat", "sym"], "2026-12-01", 287, 89, 84, 84)
+    assert sky["ds"][0] == {"z": 1, "a": 1, "sym": "H", "dsid": "1H(N,G) E=THERMAL", "file": "2H_1H-N-G-E-THERMAL", "mod": "2026-12-01",
+                            "pdf": "https://www.nndc.bnl.gov/ensnds/2/H/ng_E_thermal.pdf", "xs": [0.3326, "0.3326 7"], "nr": 1, "sn": 2224.57,
+                            "ab": 0.999885, "e": "2223.245 3", "i": [100], "p": "1"}
+    assert [(d["z"], d["a"], d["dsid"]) for d in sky["ds"]] == sorted((d["z"], d["a"], d["dsid"]) for d in sky["ds"])
+    con = connect(NUCLEAR)
+    assert sum(len(d["i"]) for d in sky["ds"]) == sum(d["e"].count("|") + 1 for d in sky["ds"]) == con.execute("SELECT count(*) FROM capgam_gamma").fetchone()[0] == 79038
+    assert all(len(d["p"]) == len(d["i"]) for d in sky["ds"]) and sum(d["nr"] is not None for d in sky["ds"]) == con.execute("SELECT count(*) FROM capgam_dataset WHERE nr IS NOT NULL").fetchone()[0]
+    assert (sky["el"]["18"], sky["sym"]["1"], sky["nat"]["1"][0][:2]) == (["Ar", "Argon"], "H", [1, 0.999885])
+    # every product is the target plus a neutron, which the separation energy takes for granted
+    assert con.execute("SELECT count(*) FROM capgam_dataset WHERE product_id != target_id + 1").fetchone()[0] == 0
+
+
+@apps_built
+def test_particle_flora_asks_for_its_table():
+    flora = client.get("/api/particle-flora/table").json()
+    assert (list(flora), flora["pdg"]["file"], len(flora["rows"]), len(flora["anti"]), flora["anti"][0]) == (["baked", "pdg", "rows", "anti"], "pdgall-2026.0.sqlite", 297, 226, [-1, "d_bar"])
+    neutron = next(r for r in flora["rows"] if r[0] == 2112)
+    assert neutron[:6] == [2112, "neutron", "Baryon", 0, 0.9395654219, 7.49416e-28]                # GeV; the width is hbar over the lifetime
+    assert neutron[7] == {"id": "S017", "m": "939.5654219 ± 0.0000005 MeV", "om": 0.939565, "ow": 0.0, "w": "878.3 ± 0.4 s", "k": "T"}
+    higgs = next(r for r in flora["rows"] if r[0] == 25)
+    assert [0.53, [5, -5], ["S126.4", "53 ± 8 %", ""]] in higgs[6] and [0.0, [2, -2]] in higgs[6]   # a channel with the PDG's number, and one without
+    # a row has its source only where the PDG has the particle; a channel only where the PDG has the mode
+    assert (sum(len(r) > 7 for r in flora["rows"]), sum(len(r[6]) for r in flora["rows"]), sum(len(ch) > 2 for r in flora["rows"] for ch in r[6])) == (141, 2589, 460)
+    con = connect(APPDATA)
+    assert con.execute("SELECT count(*), count(pdgid) FROM particle_flora_channel").fetchone()[:] == (2589, 460)
+
+
+@apps_built
+def test_pdg_history_asks_for_its_list_of_identifiers():
+    index = client.get("/api/pdg-history/index").json()
+    assert (list(index), index["file"], index["info"]["edition"], index["editions"][0], index["editions"][-1], len(index["editions"]), len(index["nodes"])) == (
+        ["info", "file", "editions", "nodes"], "pdgall-2026.0.sqlite", "2026", 1958, 2026, 54, 21572)
+    nodes = index["nodes"]
+    assert nodes[0] == ["S000", -1, "gamma", "PART", "G", 0, 0, 0]
+    lifetime = next(n for n in nodes if n[0] == "S017T")
+    assert lifetime == ["S017T", 16483, "n MEAN LIFE", "T", "D0", 52, 1958, 30] and nodes[lifetime[1]][0] == "S017"       # it stands under the neutron
+    assert all(-1 <= n[1] < k for k, n in enumerate(nodes))                                       # a parent comes before its children
+    db = connect(PDG)
+    count = lambda sql: db.execute(sql).fetchone()[0]
+    assert sum(n[1] == -1 for n in nodes) == 460
+    assert sum(n[7] for n in nodes) == count("SELECT count(*) FROM pdgmeasurement") == 43872
+    assert sum(n[5] > 0 for n in nodes) == count("SELECT count(DISTINCT pdgid) FROM pdgdata") == 18915
+    assert sum(n[5] for n in nodes) == count("SELECT count(*) FROM (SELECT DISTINCT pdgid, edition FROM pdgdata)")
+
+
+@apps_built
+def test_who_measured_the_book_asks_for_its_bill():
+    """The shape and a few rows; tests/test_apps.py recounts the numbers from the PDG's file."""
+    bill = client.get("/api/pdg-playbill/bill").json()
+    assert list(bill) == ["info", "total", "blank", "coded", "codes", "off", "offMeas", "shown", "keyed", "keyedMeas", "fields", "book", "oldest", "acts", "roots", "q"]
+    assert (bill["total"], bill["blank"], bill["coded"], bill["codes"], bill["offMeas"], bill["shown"]) == (43872, 954, 42918, 422, 7917, 35001)
+    assert (len(bill["acts"]), len(bill["off"]), len(bill["q"]), len(bill["roots"]), len(bill["oldest"]), len(bill["fields"])) == (407, 15, 841, 390, 14, 6)
+    babar = bill["acts"][0]
+    assert babar[:8] == ["BABR", "BaBar Collab", 0, 3359, 2000, 564, 803.57, 519] and babar[8][0] == [2001, 31, 3, 0.05] and babar[10][0] == [0, 1, 2013, "LEES 2013Q"]
+    assert sum(y[1] for y in babar[8]) == babar[3] and sum(y[2] for y in babar[8]) == babar[4]
+    assert bill["off"][0] == ["DPWA", "Energy-dependent partial-wave analysis", 4918, 475.3] and bill["oldest"][0] == [1965, 95, "HBC", "PJERROU 1965B", 0.67]
+    assert bill["q"][0] == ["M004.1", "φ(1020) → K<sup>+</sup> K<sup>−</sup>", 33] and bill["roots"][0] == "γ"
+    assert {k: v for k, v in bill["book"].items() if k not in ("byYear", "before")} == {
+        "values": 6783, "several": 2112, "single": 3534, "untraced": 1137, "limits": 2133, "uncoded": 86.66, "off": 526.89, "onBill": 5032.45, "traced": 5646, "median": 2013}
+    assert bill["info"]["edition"] == 2026 and bill["info"]["keyDate"] == "November 17, 2014"
+
+
+@pytest.mark.skipif(not (NUCLEAR.exists() and APPDATA.exists()), reason="data/ not built")
+def test_reactor_antineutrinos_asks_for_its_nuclides():
+    reactor = client.get("/api/reactor-antineutrinos/nuclides").json()
+    assert reactor["fuels"] == [{"name": "U235", "file": "nfy-092_U_235.endf", "e": 0.0253}, {"name": "U238", "file": "nfy-092_U_238.endf", "e": 500000.0},
+                                {"name": "Pu239", "file": "nfy-094_Pu_239.endf", "e": 0.0253}, {"name": "Pu241", "file": "nfy-094_Pu_241.endf", "e": 0.0253}]
+    nuc = reactor["nuc"]
+    rb = next(n for n in nuc if (n["z"], n["a"], n["m"]) == (37, 92, 0))
+    assert {k: v for k, v in rb.items() if k != "b"} == {"z": 37, "a": 92, "m": 0, "l": 1, "yi": [0.0313173, 0.0147487, 0.0160755, 0.0133357],
+                                                         "yc": [0.0481523, 0.0415435, 0.0192056, 0.0195926], "s": 0, "t": 4.492,
+                                                         "md": [["1", 0.999893, 330, 8094.8], ["15", 0.000107, 329, 808.9]], "mnu": 4275.0}
+    assert (len(rb["b"]), rb["b"][0]) == (19, [8095, 0.95, 1]) and (nuc[330]["z"], nuc[330]["a"]) == (38, 92)       # its strongest branch; it decays to 92Sr
+    # its yields against the library's own, by way of the site's list of a fission's products
+    for k, fuel in enumerate(("U-235", "U-238", "Pu-239", "Pu-241")):
+        group = next(g for g in client.get(f"/api/endf/fission/{fuel}").json() if g["neutron_energy"] == reactor["fuels"][k]["e"])
+        product = next(p for p in group["products"] if (p["z"], p["a"], p["state"]) == (37, 92, 0))
+        assert (product["independent"], product["cumulative"]) == (rb["yi"][k], rb["yc"][k]), fuel
+    assert client.get("/api/endf/decay/Rb-92").json()[0]["half_life_s"] == rb["t"]
+    # 1,324 nuclides; 734 with beta-minus branches, 273 of them fitted to the library's continuous spectrum
+    assert (len(nuc), sum("b" in n for n in nuc), sum(n.get("f", 0) for n in nuc), sum(len(n.get("b", ())) for n in nuc)) == (1324, 734, 273, 17308)
+    assert (sum(n["l"] for n in nuc), sum(n["s"] for n in nuc), sum(n["m"] > 0 for n in nuc)) == (1156, 137, 201)

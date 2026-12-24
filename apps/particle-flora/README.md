@@ -3,12 +3,16 @@
 > In Particle Playground this app's data is built from the site's databases:
 > `uv run python -m playground.build apps particle-flora`. Where the text below speaks of downloading
 > or of `tools/raw/`, it describes the copy in the exhibition, where the app was first made.
+>
+> The app has no data file of its own here: the page asks the site for the table as it starts
+> (`/api/particle-flora/table`; `tools/bake.py` writes it as the tables `particle_flora_*` in the site's `data/apps.sqlite`). So this copy needs the site running and does not work opened as a file from disk; the exhibition's
+> copy still does. Where the text below speaks of `data.js`, it describes that copy.
 
 The Particles app's table (296 particles, an event generator's list) grown as a herbarium: every
 particle that decays is a plant drawn from its branching ratios. Since 2026-12-22 its numbers are
 those of the 2026 *Review of Particle Physics* wherever the Review has them.
 
-Open `index.html`. `index.html#321` opens the sheet of that code.
+`index.html#321` opens the sheet of that code.
 
 ## Files
 
@@ -19,7 +23,7 @@ Open `index.html`. `index.html#321` opens the sheet of that code.
 - `tools/check.mjs`: `node tools/check.mjs`. Sums, charge of the end products, and every PDG mass,
   width and directly used branching fraction read back from its printed text.
 
-After a rebuild here, rebuild `../particle-pins` too (`tools/bake.py` there reads this `data.js`
+After a rebuild here, rebuild `../particle-pins` too (`tools/bake.py` there reads this table
 for the links from pins to plants).
 
 ## What is replaced, and how

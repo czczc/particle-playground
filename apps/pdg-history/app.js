@@ -8,7 +8,7 @@
   var FAMILIES = [['G', 'Gauge and Higgs bosons'], ['L', 'Leptons'], ['Q', 'Quarks'], ['M', 'Mesons'], ['B', 'Baryons'], ['S', 'Other searches']];
   var CHIPS = [['S017T', 'n lifetime'], ['S043M', 'W mass'], ['S004.4', 'μ → e γ'], ['S067DM1', 'Δm²₃₂'], ['S018A-', 'Λ decay asymmetry'], ['S047T', 'Ω<sub>c</sub> lifetime'], ['M059M', 'η<sub>c</sub>(2S) mass'], ['S013T', 'K<sub>L</sub> lifetime']];
 
-  /* ---------- data: the list of identifiers is data/index.js; the rest is asked of the site ---------- */
+  /* ---------- data: all of it is asked of the site; the list of identifiers before this script is loaded ---------- */
   function ask(path) {
     return fetch('../api/pdg-history/' + path, { signal: AbortSignal.timeout(30000) }).then(function (r) {
       if (!r.ok) throw new Error(r.status + ' from ' + r.url);

@@ -9,6 +9,7 @@ the file flags as the entry's default (flag D), the Summary Table row first. Whe
 states have their own defaults, one is taken for both numbers: neutral first, then +, ++, -.
 """
 import sqlite3, sys, json, re, os
+from playground import appdata
 
 ED = '2026'
 c = sqlite3.connect(sys.argv[1]); c.row_factory = sqlite3.Row
@@ -120,13 +121,14 @@ for r in sorted([x for x in ids.values() if x['parent_id'] is None and x['data_t
     if q and len([k for k in under.get(pid, []) if k['data_type'] == 'M' and 'D' in (k['flags'] or '')]) > 1: o['cs'] = q
     out.append(o)
 
-# the plant of the same particle in ../particle-flora, if it decays there: the charge state of the pin first
+# the plant of the same particle in ../particle-flora, if it decays there: the charge state of the pin first.
+# The Flora's table is in the playground's apps.sqlite, if that app has been built (it is built before this one).
 flora = {}
-fp = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'particle-flora', 'data.js')
-if os.path.exists(fp):
-    t = open(fp).read()
-    for r in json.loads(t[t.index('{'):t.rindex('}') + 1])['rows']:
+apps_db = sqlite3.connect(sys.argv[2]); apps_db.row_factory = sqlite3.Row
+if apps_db.execute("SELECT 1 FROM sqlite_master WHERE name = 'particle_flora_particle'").fetchone():
+    for r in appdata.flora(apps_db)['rows']:
         if len(r) > 7 and any(c[0] > 0 for c in r[6]): flora.setdefault(r[7]['id'], []).append((r[3] / 3, r[0]))
+apps_db.close()
 for o in out:
     want = {'0': 0, '+': 1, '1+': 1, '2+': 2, '-': -1, '1-': -1}.get(o.get('cs'))
     ks = sorted(flora.get(o['i'], []), key=lambda a: (a[0] != want, a[1]))

@@ -13,17 +13,15 @@ decay-chains piece (its tables decay_chains_line and decay_chains_nuclide in the
 distribution of 7 December 2026): this script only selects from them and rescales them to photons per 100 decays of
 the nuclide.
 Which nuclides have a tower in the capture-skyline piece (a CapGam dataset with them as the target) is read from
-../capture-skyline/data.js, so the page offers that link only where it leads somewhere.
+the database's CapGam table, so the page offers that link only where it leads somewhere.
 
   python tools/bake.py /path/to/nuclear.sqlite /path/to/apps.sqlite      (python -m playground.build apps chart-of-nuclides)
 """
-import json, math, os, re, sys
-HERE = os.path.dirname(os.path.abspath(__file__))
+import json, math, re, sys
 import sqlite3, email.utils
 from playground.build import export
 from playground import appdata
 CON = sqlite3.connect(f'file:{sys.argv[1]}?mode=ro', uri=True); CON.row_factory = sqlite3.Row
-DC = os.path.join(HERE, '..', '..', 'decay-chains')
 SUP = str.maketrans('-0123456789', '⁻⁰¹²³⁴⁵⁶⁷⁸⁹')
 UNIT = {'us': 'µs', 'm': 'min'}
 
@@ -175,10 +173,6 @@ for z in range(max(sym) + 1): assert z in sym, z
 INDEX = {(cols['z'][i], cols['n'][i]): i for i in range(len(rows))}
 
 # ---- gamma lines per 100 decays of the nuclide, from what decay-chains already read out of ENSDF ----
-def load_js(path):
-    s = open(path, encoding='utf-8').read()
-    s = s[s.index('=', s.index('window.')) + 1:].rstrip().rstrip(';')
-    return json.loads(s)
 APPS_DB = sqlite3.connect(f'file:{sys.argv[2]}?mode=ro', uri=True); APPS_DB.row_factory = sqlite3.Row
 DCD = appdata.chains(APPS_DB)                 # decay-chains' nuclides, as that page is given them
 LINES = {}                                    # {'Z*200+N.state.mode': [gammas, alphas]}, each a flat list energy, intensity
@@ -186,7 +180,7 @@ for z, n, state, mode, kind, e, inten in APPS_DB.execute(
         'SELECT z, n, state, mode, kind, energy, intensity FROM decay_chains_line ORDER BY rowid'):
     LINES.setdefault(f'{z * 200 + n}.{state}.{mode}', [[], []])[kind == 'a'] += [e, inten]
 captured = 0
-for z, a in {(d['z'], d['a']) for d in load_js(os.path.join(HERE, '..', '..', 'capture-skyline', 'data.js'))['ds']}:
+for z, a in CON.execute('SELECT DISTINCT k.z, k.a FROM capgam_dataset d JOIN nuclide k ON k.id = d.target_id').fetchall():
     rows[INDEX[(z, a - z)]]['lnk'] += 4; captured += 1
 DROW = {(r[0], r[1]): r for r in DCD['nuc']}
 STEP = {'B-': (1, -1), 'EC': (-1, 1), 'a': (-2, -2), 'IT': (0, 0), 'B-n': (1, -2), 'ECp': (-2, 1), 'p': (-1, 0), 'n': (0, -1)}

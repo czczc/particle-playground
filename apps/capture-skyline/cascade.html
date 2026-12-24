@@ -39,7 +39,7 @@
       <button type="button" id="b-1000">1,000 at once</button>
       <button type="button" id="b-clear">Clear</button>
     </div>
-    <div id="facts"></div>
+    <div id="facts"><p class="note" id="wait"></p></div>
   </div>
 </aside>
 
@@ -85,15 +85,16 @@
   <div id="sch-view" tabindex="0"></div>
 </dialog>
 
-<script src="data.js"></script>
-<script src="core.js"></script>
-<script src="cascade-core.js"></script>
-<script src="scheme2d.js"></script>
 <script type="module">
+import { ask, scripts } from '../static/app-data.js';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
+// The datasets are the site's, read from its CapGam and NIST tables (playground/capture.py). The three scripts read
+// them as they load, so they are loaded once they are here. Without them there is no ladder: the card says so.
+window.CAPGAM = await ask('../api/capture-skyline/datasets', document.querySelector('#wait'), 'the datasets');
+await scripts('core.js', 'cascade-core.js', 'scheme2d.js');
 const { DS, findNucleus, fmtTok, fmtNum } = window.CORE, CAS = window.CASCADE;
 const $ = s => document.querySelector(s);
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };

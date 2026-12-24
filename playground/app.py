@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
-from . import appdata, history, nuclear, particles
+from . import appdata, capture, history, nuclear, particles
 from .apps import APPS, HERE as APPS_DIR, address
 from .data import APPDATA, NUCLEAR, PDG, connect
 
@@ -218,6 +218,17 @@ def api_chain_lines_near(energy: float, window: float, kind: str = Query("g", pa
     return appdata.chain_lines_near(con, kind, energy, window, least, limit)
 
 
+@app.get("/api/capture-skyline/datasets")
+def api_skyline(con: sqlite3.Connection = Depends(nuclear_db)) -> Response:
+    """Capture Skyline: every CapGam dataset as the app has it, read from the CapGam and NIST tables. `ds`, per
+    dataset: the target (`z`, `a`, `sym`), CapGam's names and link, `xs` the thermal capture cross section in barns,
+    `nr` ENSDF's normalization, `sn` the neutron separation energy of the product in keV (worked out from NIST's
+    masses), `ab` the target's abundance, and its lines in order of energy: `e` the energies as written joined by
+    "|", `i` intensities per 100 captures where `nr` is given and relative elsewhere, `p` 1 for a primary.
+    `nat`: NIST's natural isotopes per element. `baked`: the day CapGam was read."""
+    return Response(json.dumps(capture.skyline(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+
+
 @app.get("/api/capture-skyline/levels")
 def api_capture_schemes(con: sqlite3.Connection = Depends(app_db)) -> dict[str, list[int]]:
     """Capture Skyline: the level schemes there are, by CapGam's name for the dataset: [levels, capture state,
@@ -234,6 +245,15 @@ def api_capture_scheme(file: str, con: sqlite3.Connection = Depends(app_db)) -> 
     if scheme := appdata.capture_scheme(con, file):
         return scheme
     raise HTTPException(404, f"No capture dataset {file!r}")
+
+
+@app.get("/api/pdg-history/index")
+def api_history_index(con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """PDG History: the PDG's tree of identifiers, those with a value or a measurement and their ancestors. Each of
+    `nodes`: [identifier, the place in `nodes` of the one it stands under (−1 at the root of a particle or section),
+    description, data type, flags, the number of editions that hold a value for it, the earliest of them, the number
+    of measurements in the latest Listings]. `editions`: every edition in the file."""
+    return Response(json.dumps(appdata.history_index(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
 
 
 @app.get("/api/pdg-history/entry/{root}")
@@ -273,6 +293,36 @@ def api_chart(con: sqlite3.Connection = Depends(app_db)) -> Response:
     value}. `rows`: per nuclide [half-life as stated, short, spin and parity, decay modes, 1 if the mass is from
     systematics, isomers, where discovered, page flags, γ lines]. `sym`, `names`: the elements."""
     return Response(json.dumps(appdata.chart(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")     # 1.5 MB: written once, as it is
+
+
+@app.get("/api/particle-flora/table")
+def api_flora(con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """A Flora of the Particle Table: the Particles app's table with the PDG's numbers where it has them. `rows`:
+    [Monte Carlo number, name, class, charge in thirds of e, mass and width in GeV, channels [branching fraction,
+    [daughters], source?], source?]. A row's source names the Review's entry and gives the mass and the width or
+    lifetime as printed, and the table's old numbers; a channel's is [PDG identifier, printed value, what was done
+    to it]. `anti`: the antiparticles by name."""
+    return Response(json.dumps(appdata.flora(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+
+
+@app.get("/api/pdg-playbill/bill")
+def api_playbill(con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """Who Measured the Book: the measurements of the PDG's Listings counted by technique code. `acts`, per code on
+    the bills: [code, the PDG's name for it, kind, measurements, of these used in an average or fit, papers,
+    Summary Table values held, values resting on it alone, by year, the particles it measured most, its largest
+    holdings, by field and year]. `off`: codes left off every bill. `book`: the Summary Table's values and who
+    holds them. `q`, `roots`: the quantities and particles named. And the counts the page prints."""
+    return Response(json.dumps(appdata.playbill(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+
+
+@app.get("/api/reactor-antineutrinos/nuclides")
+def api_reactor(con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """Reactor Antineutrinos: the fission products of four fuels and what their decays lead to, from ENDF/B-VIII.1.
+    Per nuclide: `z`, `a`, `m` the isomer number, `yi` and `yc` the independent and cumulative yields per fission of
+    each of `fuels`, `t` the half-life in seconds, `md` its decay modes [code, branching, the place in `nuc` of the
+    product, Q in keV], `b` its β⁻ branches [endpoint in keV, per decay, kind], with `f` 1 where they are fitted to
+    the library's continuous electron spectrum."""
+    return Response(json.dumps(appdata.reactor(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
 
 
 # ---- pages ----

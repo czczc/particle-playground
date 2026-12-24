@@ -15,14 +15,14 @@ PYTHON = [sys.executable, "-I"]
 RAW = Path(tempfile.gettempdir()) / "reactor-antineutrinos-raw.json"     # between the reactor app's two stages
 
 BUILDS = {
-    "particle-flora": [*PYTHON, "tools/bake.py", DATA / "raw" / "particles" / "pdg_table.json", PDG],
+    "particle-flora": [*PYTHON, "tools/bake.py", DATA / "raw" / "particles" / "pdg_table.json", PDG, APPDATA],
     "particle-pins": [*PYTHON, "tools/bake.py", PDG, APPDATA],           # after particle-flora, which it links to
-    "pdg-history": [[*PYTHON, "tools/bake.py", PDG], ["node", "tools/stats.mjs"], [*PYTHON, "tools/tables.py", APPDATA]],
-    "pdg-playbill": ["node", "tools/bake.mjs"],                 # from what pdg-history's build left in data/work/
+    "pdg-history": [[*PYTHON, "tools/bake.py", PDG, APPDATA], ["node", "tools/stats.mjs"], [*PYTHON, "tools/tables.py", APPDATA]],
+    "pdg-playbill": [["node", "tools/bake.mjs"], [*PYTHON, "tools/tables.py", APPDATA]],     # from what pdg-history's build left in data/work/
     "decay-chains": [*PYTHON, "tools/bake.py", NUCLEAR, APPDATA],
-    "capture-skyline": [[*PYTHON, "tools/bake.py", NUCLEAR], [*PYTHON, "tools/bake_levels.py", NUCLEAR, APPDATA]],
+    "capture-skyline": [*PYTHON, "tools/bake_levels.py", NUCLEAR, APPDATA],
     "chart-of-nuclides": [*PYTHON, "tools/bake.py", NUCLEAR, APPDATA],  # after decay-chains and capture-skyline, whose data it reads
-    "reactor-antineutrinos": [[*PYTHON, "tools/bake.py", NUCLEAR, RAW], ["node", "tools/fit.mjs", RAW]],
+    "reactor-antineutrinos": [[*PYTHON, "tools/bake.py", NUCLEAR, RAW], ["node", "tools/fit.mjs", RAW], [*PYTHON, "tools/tables.py", APPDATA]],
 }
 
 

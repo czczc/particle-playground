@@ -30,6 +30,7 @@
   <div id="tool-body">
     <p class="rule">Each tower is a nucleus that has just caught a slow neutron. Its <b>roof</b> is the energy that releases. Every <b>lit floor</b> is a gamma ray at that height: <span class="sec">amber</span>, or <span class="pri">ice blue</span> when it leaves straight from the capture. A <b>wider</b> tower catches neutrons more easily.</p>
     <p class="src">All 287 datasets of <a href="https://www.nndc.bnl.gov/capgam/" target="_blank" rel="noopener">CapGam</a>, NNDC, Brookhaven. Scroll or pinch to walk closer, drag to move.</p>
+    <p class="src" id="wait"></p>
     <p class="lead">Look up</p>
 
     <div class="tabs" role="group" aria-label="Look up">
@@ -96,8 +97,14 @@
   <form method="dialog"><button autofocus>Close</button></form>
 </dialog>
 
-<script src="data.js"></script>
-<script src="core.js"></script>
-<script src="app.js"></script>
+<script type="module">
+// The datasets are the site's, read from its CapGam and NIST tables (playground/capture.py). core.js and app.js read
+// them as they load, so they are loaded once they are here. Without them there is no city: the card says so.
+import { ask, scripts } from '../static/app-data.js';
+const wait = document.querySelector('#wait');
+window.CAPGAM = await ask('../api/capture-skyline/datasets', wait, 'the datasets');
+wait.remove();
+await scripts('core.js', 'app.js');
+</script>
 </body>
 </html>

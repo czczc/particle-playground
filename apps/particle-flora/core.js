@@ -1,5 +1,6 @@
 /* The table and what can be worked out from it. No drawing here, so tools/check.mjs can run it too.
-   Everything comes from window.PDG_TABLE (the Particles app's table with the PDG's 2026 numbers, packed by tools/bake.py). */
+   Everything comes from window.PDG_TABLE (the Particles app's table with the PDG's 2026 numbers, packed by tools/bake.py
+   and asked of the site, /api/particle-flora/table). */
 (function (root) {
   'use strict';
 

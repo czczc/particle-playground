@@ -4,10 +4,10 @@
 > `uv run python -m playground.build apps pdg-history`. Where the text below speaks of downloading
 > or of `tools/raw/`, it describes the copy in the exhibition, where the app was first made.
 >
-> Only the list of identifiers is a file of the app's now (`data/index.js`). What stands under a particle or
-> section the page asks the site for when it is first shown (`/api/pdg-history/entry/<root>`, read straight from
-> the PDG's file), and the report card's statistics as it starts (`/api/pdg-history/stats`). So this copy needs
-> the site running and does not work opened as a file from disk; the exhibition's copy still does.
+> The app has no data file of its own here. The page asks the site for the list of identifiers and the report
+> card's statistics as it starts (`/api/pdg-history/index`, `/api/pdg-history/stats`), and for what stands under a
+> particle or section when it is first shown (`/api/pdg-history/entry/<root>`, read straight from the PDG's file).
+> So this copy needs the site running and does not work opened as a file from disk; the exhibition's copy still does.
 
 Every value in the Particle Data Group's *Review of Particle Physics*, edition by edition
 (1958 to 2026), drawn on a blackboard: the value and error each edition printed, the
@@ -17,8 +17,8 @@ the 2026 value side by side (with a list of the 174 values printed with a scale 
 or more on the report card), and "searches" lists the 158 entries with ten or more
 published limits.
 
-It loads `data/index.js` (the list of 21,572 identifiers), and from the site the statistics and, on
-demand, what stands under one particle or section (460 of them).
+It asks the site for the list of 21,572 identifiers and the statistics, and on demand for what stands
+under one particle or section (460 of them).
 
 ## Files
 
@@ -27,11 +27,11 @@ demand, what stands under one particle or section (460 of them).
   and the test of a printed text against its stored number.
 - `app.js`, `style.css`, `index.html`: the board. It has two looks, chalkboard (the default) and plain type on paper;
   the tray button switches, and the choice is kept in the browser's local storage as `pdg-history-look`.
-- `data/index.js`: built by `tools/bake.py`; do not edit by hand.
-- `tools/bake.py`: packs the PDG's SQLite file. `python3 -I tools/bake.py /path/to/pdgall-2026.0.sqlite`.
-  It writes `data/index.js`, and for the tools below every particle and section into the site's work folder
-  (`data/work/pdg-history-entries.json`, not served), made by the function the site answers the page with
-  (`playground/history.py`).
+- `tools/bake.py`: packs the PDG's SQLite file. `python3 -I tools/bake.py /path/to/pdgall-2026.0.sqlite /path/to/apps.sqlite`.
+  It writes the list of identifiers as the tables `pdg_history_node` and `_info` in the site's `data/apps.sqlite`,
+  and for the tools below the list and every particle and section into the site's work folder
+  (`data/work/pdg-history-index.json` and `pdg-history-entries.json`, not served), the entries made by the
+  function the site answers the page with (`playground/history.py`).
 - `tools/stats.mjs`: runs the engine over everything and writes `data/work/pdg-history-stats.json`. `node tools/stats.mjs`
 - `tools/tables.py`: stores those statistics as the tables `pdg_history_*` in the site's `data/apps.sqlite`.
 - `tools/check.mjs`: checks the engine against values read off the database. `node tools/check.mjs`

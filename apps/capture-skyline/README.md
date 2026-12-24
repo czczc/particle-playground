@@ -1,14 +1,18 @@
 # Capture Skyline
 
-> In Particle Playground this app's data is built from the site's databases:
-> `uv run python -m playground.build apps capture-skyline`. Where the text below speaks of downloading
-> or of `tools/raw/`, it describes the copy in the exhibition, where the app was first made.
+> In Particle Playground the app has no data file of its own. Both views ask the site for the datasets as they
+> start (`/api/capture-skyline/datasets`): the site packs them from its CapGam and NIST tables as `tools/bake.py`
+> did in the exhibition (`playground/capture.py`; that script is not kept here). The second view also asks for the
+> level schemes (`/api/capture-skyline/levels`, and `/api/capture-skyline/levels/<dataset>` when a nucleus is
+> chosen), which `tools/bake_levels.py` writes as tables in the site's `data/apps.sqlite`
+> (`uv run python -m playground.build apps capture-skyline`). So this copy needs the site running and does not work
+> opened as a file from disk; the exhibition's copy still does. Where the text below speaks of downloading, of
+> `tools/raw/` or of `data.js`, it describes that copy.
 >
-> The level schemes of the second view are not in a file of the app's any more: `cascade.html` asks the site
-> for them (`/api/capture-skyline/levels`, and `/api/capture-skyline/levels/<dataset>` when a nucleus is chosen).
-> So that view needs the site running and does not work opened as a file from disk; the exhibition's copy still does.
+> One thing reads differently here: About gives the day CapGam was read as the day the site's database records
+> (1 December 2026). The file `data.js` carried the day it was built instead.
 
-Every thermal-neutron capture gamma ray in CapGam, drawn as a city at night. Open `index.html`; nothing to build.
+Every thermal-neutron capture gamma ray in CapGam, drawn as a city at night.
 
 - One tower per CapGam dataset (287), in order of Z, then A. Its roof is the neutron separation energy of the
   nucleus that is made, a lit floor is a gamma ray at that energy, and its width follows log10 of the thermal

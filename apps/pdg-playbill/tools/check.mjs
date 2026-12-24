@@ -1,9 +1,13 @@
 // Checks of the playbill's own rules: the bills and the setting of blocks.
 //   node tools/check.mjs
-import { readFileSync } from 'node:fs';
+// The numbers come from the site's API, as they do on the page, so the site has to be running:
+//   uv run uvicorn playground.app:app          (in the repository's folder; this script asks http://127.0.0.1:8000)
+//   PLAYGROUND=http://127.0.0.1:8765 node tools/check.mjs          for a site somewhere else
+// `uv run pytest` starts one of its own for this.
 import { createRequire } from 'node:module';
-import vm from 'node:vm';
-vm.runInThisContext(readFileSync(new URL('../data.js', import.meta.url), 'utf8'));
+const SITE = (process.env.PLAYGROUND || 'http://127.0.0.1:8000').replace(/\/$/, '');
+try { const answer = await fetch(SITE + '/api/pdg-playbill/bill'); if (!answer.ok) throw new Error(answer.status + ' from ' + answer.url); globalThis.BILL = await answer.json(); }
+catch (e) { console.log(`FAIL the site at ${SITE} did not give what was asked for (${e.cause?.code || e.message}): start it, or name it in PLAYGROUND`); process.exit(1); }
 const P = createRequire(import.meta.url)('../core.js')(globalThis.BILL), B = P.B;
 let bad = 0;
 const ok = (name, cond, got) => { if (!cond) bad++; console.log((cond ? 'ok   ' : 'FAIL ') + name + (got !== undefined ? '  [' + got + ']' : '')); };

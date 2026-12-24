@@ -27,7 +27,7 @@ from playground.data import APPDATA, NUCLEAR, PDG, connect
 APPS = Path(__file__).resolve().parent.parent / "apps"
 NODE = shutil.which("node")
 SLOW = {"neutron-in-matter": "takes most of a minute; run node tools/check.mjs in its folder"}
-NO_BUNDLE = {"particle-pins", "chart-of-nuclides", "decay-chains"}          # all of their data is asked of the API
+NO_BUNDLE = {"particle-pins", "chart-of-nuclides", "decay-chains", "capture-skyline", "particle-flora", "pdg-history", "pdg-playbill", "reactor-antineutrinos"}          # all of their data is asked of the API
 CHECKS = [pytest.param(name, marks=pytest.mark.skip(reason=SLOW[name])) if name in SLOW else name
           for name in sorted(p.parent.parent.name for p in APPS.glob("*/tools/check.mjs"))]
 
@@ -185,7 +185,7 @@ def test_particle_pins_has_every_mass_width_and_spin_of_the_pdg():
 @pytest.mark.skipif(not PDG.exists(), reason="PDG file not in data/")
 def test_who_measured_the_book_recounted_from_the_pdg():
     """The playbill's numbers counted again straight from the PDG's file, without the page's engine."""
-    bill = bundle("pdg-playbill")
+    bill = asked("/api/pdg-playbill/bill")
     db = connect(PDG)
     one = lambda sql: db.execute(sql).fetchone()[0]
     total = one("SELECT count(*) FROM pdgmeasurement")

@@ -14,33 +14,34 @@ search across both, the same data as JSON, and the ten apps.
 Each app is a folder under `apps/`, served at `/<folder>/`: its page as it was made, with its own look.
 What changed on moving here:
 
-- its data bundle is built from the databases by its own script (`apps/<folder>/tools/`), and is not in git
-  (two apps are the exception, below);
-- three apps ask the API for what they show one piece at a time, and so need the site running: Decay Chains
-  its γ and α lines, Capture Skyline its level schemes, PDG History its particles and its statistics
-  (the `/api/<folder>/...` addresses below). The rest of their data is still the bundle;
-- Particle Pins, the Chart of Nuclides and Decay Chains have no bundle: each asks the API for its whole set as it
-  starts. The other apps are to follow;
+- eight of the ten have no data file of their own. Each asks the API for its whole set as it starts
+  (`static/app-data.js` is the few lines every such page begins with), and three ask for more as they go: Decay
+  Chains its γ and α lines, Capture Skyline its level schemes, PDG History its particles. So they need the site
+  running, and do not work opened as files from disk;
+- what an app's own script (`apps/<folder>/tools/`) works out from the databases is stored as tables in
+  `data/apps.sqlite`; what is the source data repacked (Capture Skyline's datasets, PDG History's entries) the API
+  reads from the source database when asked;
+- the two apps on neutron cross sections still load data bundles, which are not in git (below);
 - a small link in a free corner leads back to this site (`playground/static/home-link.css`);
 - its card for a nuclide or a particle links to that page here.
 
 ```bash
-uv run python -m playground.build apps            # all bundles and data/apps.sqlite, about half a minute; needs node for three of them
+uv run python -m playground.build apps            # data/apps.sqlite, about half a minute; needs node for three of them
 uv run python -m playground.build apps decay-chains
 ```
 
-| App | Built from | Bundle |
+| App | Built from | Its data |
 |---|---|---|
-| `particle-flora` | the PDG file, and the Particles app's table (`data/raw/particles/pdg_table.json`, copied by hand) | `data.js` |
-| `particle-pins` | the PDG file; reads `particle-flora`'s bundle for its links | none: its pins in `apps.sqlite` |
-| `pdg-history` | the PDG file | `data/index.js`; the API reads the rest from the PDG file and from `apps.sqlite` |
-| `pdg-playbill` | what `pdg-history`'s build leaves in `data/work/` | `data.js` |
-| `decay-chains` | `nuclear.sqlite`: NuDat and the ENSDF decay datasets | none: its nuclides and lines in `apps.sqlite` |
-| `capture-skyline` | `nuclear.sqlite`: CapGam, NIST and the ENSDF capture datasets | `data.js`; its level schemes in `apps.sqlite` |
-| `chart-of-nuclides` | `nuclear.sqlite`: NuDat; reads the data of the two above for its γ lines and links | none: its nuclides in `apps.sqlite` |
-| `reactor-antineutrinos` | `nuclear.sqlite`: ENDF/B-VIII.1 fission yields and decay data | `data.js` |
-| `neutron-in-matter` | not built here: ENDF/B-VIII.1 neutron cross sections, as Los Alamos processes them (Lib81) | `data/` (87 files, 28 MB) |
-| `s-process` | not built here: the same Lib81 tables, NuDat, and solar abundances (Lodders 2020) | `data.js` (61 kB) |
+| `particle-flora` | the PDG file, and the Particles app's table (`data/raw/particles/pdg_table.json`, copied by hand) | its table in `apps.sqlite` |
+| `particle-pins` | the PDG file; reads `particle-flora`'s table for its links | its pins in `apps.sqlite` |
+| `pdg-history` | the PDG file | its list of identifiers and its statistics in `apps.sqlite`; the API reads a particle's entry from the PDG file |
+| `pdg-playbill` | what `pdg-history`'s build leaves in `data/work/` | its counts in `apps.sqlite` |
+| `decay-chains` | `nuclear.sqlite`: NuDat and the ENSDF decay datasets | its nuclides and lines in `apps.sqlite` |
+| `capture-skyline` | `nuclear.sqlite`: CapGam, NIST and the ENSDF capture datasets | the API packs its datasets from `nuclear.sqlite`; its level schemes in `apps.sqlite` |
+| `chart-of-nuclides` | `nuclear.sqlite`: NuDat; reads Decay Chains' tables for its γ lines | its nuclides in `apps.sqlite` |
+| `reactor-antineutrinos` | `nuclear.sqlite`: ENDF/B-VIII.1 fission yields and decay data | its nuclides in `apps.sqlite` |
+| `neutron-in-matter` | not built here: ENDF/B-VIII.1 neutron cross sections, as Los Alamos processes them (Lib81) | a bundle: `data/` (87 files, 28 MB) |
+| `s-process` | not built here: the same Lib81 tables, NuDat, and solar abundances (Lodders 2020) | a bundle: `data.js` (61 kB) |
 
 ENDF's neutron cross sections are not in the databases. The last two apps' bundles are the ones built
 where the apps were first made, copied into their folders; each app's README gives its sources and the
@@ -49,10 +50,10 @@ steps that built its bundle.
 The nuclear apps' scripts keep their own rules. `playground/build/export.py` hands them the database in
 the shapes they were written for: NuDat's records, and ENSDF datasets and ENDF files as their readers
 returned them.
-`uv run pytest` checks the apps too (`tests/test_apps.py`): what four of them are handed against the
+`uv run pytest` checks the apps too (`tests/test_apps.py`): what four of them are given against the
 databases, and every app's calculations. Those are JavaScript that runs in the browser, so their checks
-are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node. Four of them (Decay Chains, Capture
-Skyline, Particle Pins, the Chart of Nuclides) ask the site for data as their pages do: pytest starts a site for them; run by hand they ask
+are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node. Seven of them ask the site for data as
+their pages do (PDG History's reads `data/work/`, since it goes over every entry): pytest starts a site for them; run by hand they ask
 `http://127.0.0.1:8000`, or the address in `PLAYGROUND`.
 
 ## Pages and API
@@ -67,8 +68,11 @@ Skyline, Particle Pins, the Chart of Nuclides) ask the site for data as their pa
 | `/api/suggest?q=` | what a few typed characters could become (`cs`, `137`, `cs13`, `K`, `1460.8`), each with a note and the page it leads to; the search box shows them as you type. With `kind=nuclide`, nuclides only, for an app's own box |
 | `/api/endf/decay/{name}`, `/api/endf/fission/{name}` | the full lists, in the files' own numbers: every spectrum and line of a nuclide's ENDF decay files; every yield of its fission |
 | `/api/decay-chains/nuclides`, `/api/decay-chains/lines?states=`, `/api/decay-chains/lines/near?energy=&window=&kind=&least=` | for Decay Chains: every nuclide with its half-life, modes, isomers and isomer feeding; the γ and α lines of the decays of the states asked for; the lines near an energy |
-| `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Capture Skyline: the level schemes there are, in brief; one of them whole |
-| `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
+| `/api/capture-skyline/datasets`, `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Capture Skyline: every CapGam dataset with its lines, cross section and the product's neutron separation energy, packed from the CapGam and NIST tables; the level schemes there are, in brief; one of them whole |
+| `/api/pdg-history/index`, `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: the tree of identifiers; every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
+| `/api/pdg-playbill/bill` | for Who Measured the Book: the Listings' measurements counted by technique code, year and field, and who holds the Summary Table's values |
+| `/api/particle-flora/table` | for A Flora of the Particle Table: the Particles app's table with the PDG's masses, widths and branching fractions where it has them |
+| `/api/reactor-antineutrinos/nuclides` | for Reactor Antineutrinos: the fission products of four fuels with their yields, half-lives, decay modes and β⁻ branches |
 | `/api/particle-pins/pins` | for Particle Pins: every particle entry with a mass, with its mass, its width or lifetime, quantum numbers and quark content, by the app's rules |
 | `/api/chart-of-nuclides/chart` | for the Chart of Nuclides: 45 numbers per nuclide of NuDat as columns, and per nuclide its half-life, decay modes, isomers and selected γ lines |
 
@@ -91,8 +95,7 @@ Three SQLite files in `data/` (not in git), opened read-only by the app:
 - `pdgall-2026.0.sqlite`: the Particle Data Group's own file, as shipped (CC BY 4.0).
   Download it from https://pdg.lbl.gov/2026/api/index.html and put it in `data/`.
 - `nuclear.sqlite`: built here from NNDC's files.
-- `apps.sqlite` (11 MB): what the apps' build scripts work out from the other two, for the parts the apps ask
-  the API for. `python -m playground.build apps` writes it; the tables are listed at the end of this section.
+- `apps.sqlite` (16 MB): what the apps' build scripts work out from the other two, and the apps ask the API for. `python -m playground.build apps` writes it; the tables are listed at the end of this section.
 
 ```bash
 uv run python -m playground.build fetch    # downloads into data/raw/ (106 MB; CapGam is 288 requests, two minutes)
@@ -170,10 +173,15 @@ The column comments are in `playground/build/nudat.py`, `ensdf.py`, `capgam.py` 
 | `capture_skyline_gamma` | 51,186 | their γ rays, each with the level it leaves and the level it reaches | the same |
 | `pdg_history_calibration`, `_jump`, `_tense`, `_hunt`, `_count` | 47, 120, 174, 158, 9 | the report card per earlier edition, the largest moves between editions, the widest scale factors, the searches, single counts | `apps/pdg-history/tools/tables.py`, from the app's engine run by `tools/stats.mjs` |
 | `chart_of_nuclides_nuclide`, `_element`, `_info` | 3,614, 119, 2 | per nuclide of NuDat: 45 numbers (half-life, masses, separation and Q energies, first excited states, cross sections, fission yields), half-life as stated, decay modes, isomers, selected γ lines; the elements' symbols and names; the dates of the sources | `apps/chart-of-nuclides/tools/bake.py` |
+| `pdg_history_node`, `_info` | 21,572, 7 | the PDG's tree of identifiers, those with a value or a measurement and their ancestors, each with its number of editions and of measurements | `apps/pdg-history/tools/bake.py` |
+| `pdg_playbill_act`, `_off`, `_quantity`, `_root`, `_oldest`, `_field`, `_info` | 407, 15, 841, 390, 14, 6, 10 | per technique code: measurements, papers, Summary Table values held, by year and by field; the codes left off; the quantities and particles named | `apps/pdg-playbill/tools/tables.py`, from `tools/bake.mjs` |
+| `particle_flora_particle`, `_channel`, `_antiparticle`, `_info` | 297, 2,589, 226, 4 | the Particles app's table: per particle its mass and width, per decay channel its branching fraction, with the PDG's entry and printed value where the number is the PDG's | `apps/particle-flora/tools/bake.py` |
+| `reactor_antineutrinos_nuclide`, `_fuel` | 1,324, 4 | per fission product: yields for four fuels, half-life, decay modes, β⁻ branches (for 273, fitted to the library's continuous spectrum) | `apps/reactor-antineutrinos/tools/tables.py`, from `tools/bake.py` and `tools/fit.mjs` |
 | `particle_pins_pin`, `_left`, `_info` | 397, 41, 5 | per particle entry with a mass: the mass and the width or lifetime taken (MeV, seconds, and the Review's text), quantum numbers, charges, quark content; the entries left out and why; the PDG's citation | `apps/particle-pins/tools/bake.py` |
 
 The column comments are in those scripts. `data/work/` holds what one stage of an app's build hands to the next
-(PDG History's entries and statistics as JSON); it is not served.
+as JSON (PDG History's list, entries and statistics; the playbill's and the reactor app's sets before they are
+stored); it is not served.
 
 ## Run
 
@@ -198,8 +206,8 @@ most of a minute: `node tools/check.mjs` in its folder runs it.
 ## Layout
 
 ```
-playground/   the FastAPI app: app.py (routes), nuclear.py and particles.py (queries), appdata.py and
-              history.py (what the apps ask for), fmt.py (numbers as text), templates/ and static/ (pages);
+playground/   the FastAPI app: app.py (routes), nuclear.py and particles.py (queries), appdata.py, capture.py
+              and history.py (what the apps ask for), fmt.py (numbers as text), templates/ and static/ (pages);
               build/ builds the database and the apps' bundles
 apps/         the apps, one folder each
 tests/        pytest

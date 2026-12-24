@@ -66,6 +66,8 @@ button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 rgb(28 42 
 }
 .tip b { font-weight: 700; }
 .loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); color: #fdf6e3; font: 600 22px var(--display); }
+.loading[role=alert] { z-index: 5; width: min(22rem, 86%); padding: 10px 12px; color: var(--ink); background: var(--paper); border: 2px solid var(--ink); font: 400 15px/1.35 var(--text); }
+.loading[role=alert] button { margin-left: 4px; padding: 3px 10px; background: #fff8e6; border: 2px solid var(--ink); font: 600 15px/1.1 var(--text); cursor: pointer; }
 
 /* ---------- the panel ---------- */
 .panel {

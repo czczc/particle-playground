@@ -125,9 +125,12 @@
   </aside>
 </dialog>
 
-<script src="data.js"></script>
-<script src="core.js"></script>
-<script src="plant.js"></script>
-<script src="app.js"></script>
+<script type="module">
+// The table is the site's (its tables particle_flora_*, which tools/bake.py writes). The three scripts read it as
+// they load, so they are loaded once it is here. Without it nothing grows: the title plate says so.
+import { ask, scripts } from '../static/app-data.js';
+window.PDG_TABLE = await ask('../api/particle-flora/table', document.querySelector('#lede'), 'the table');
+await scripts('core.js', 'plant.js', 'app.js');
+</script>
 </body>
 </html>

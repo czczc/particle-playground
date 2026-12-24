@@ -1,11 +1,16 @@
 // Checks of core.js against the library's own numbers.  node tools/check.mjs
-import { readFileSync } from 'node:fs';
+// The nuclides come from the site's API, as they do on the page, so the site has to be running:
+//   uv run uvicorn playground.app:app          (in the repository's folder; this script asks http://127.0.0.1:8000)
+//   PLAYGROUND=http://127.0.0.1:8765 node tools/check.mjs          for a site somewhere else
+// `uv run pytest` starts one of its own for this.
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 const here = dirname(fileURLToPath(import.meta.url));
 const RNU = createRequire(import.meta.url)(join(here, '..', 'core.js'));
-const window = {}; new Function('window', readFileSync(join(here, '..', 'data.js'), 'utf8'))(window);
+const SITE = (process.env.PLAYGROUND || 'http://127.0.0.1:8000').replace(/\/$/, ''), window = {};
+try { const answer = await fetch(SITE + '/api/reactor-antineutrinos/nuclides'); if (!answer.ok) throw new Error(answer.status + ' from ' + answer.url); window.RNU_DATA = await answer.json(); }
+catch (e) { console.log(`FAIL the site at ${SITE} did not give what was asked for (${e.cause?.code || e.message}): start it, or name it in PLAYGROUND`); process.exit(1); }
 const { DE, NE } = RNU;
 const t0 = Date.now();
 const M = RNU.build(window.RNU_DATA);

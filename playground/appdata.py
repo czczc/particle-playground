@@ -105,3 +105,62 @@ def chains(con: sqlite3.Connection) -> dict:
     nuc = [[r["z"], r["n"], r["lt"], r["hl"], r["jp"], json.loads(r["modes"]), r["ab"], [r["qb"], r["qa"], r["qec"]], json.loads(r["iso"]),
             r["me"], r["me_syst"], r["pages"], json.loads(r["feeds"])] for r in con.execute("SELECT * FROM decay_chains_nuclide ORDER BY idx")]
     return {"date": info["date"], "sym": json.loads(info["sym"]), "nuc": nuc}
+
+
+def flora(con: sqlite3.Connection) -> dict:
+    """A Flora of the Particle Table whole, in the shape the page reads: {baked, pdg, rows, anti}. A row: [Monte Carlo
+    number, name, class, charge in thirds, mass, width in GeV, channels, source?]; a channel: [branching fraction,
+    [daughters], source?]. A row's source, where the PDG has the particle: {id, m and w as the Review prints them, k
+    (G a width, T a lifetime), om, ow the table's old numbers}; a channel's: [PDG identifier, printed value, what was
+    done to it]. anti: [number, name] of the antiparticles."""
+    channels = {}
+    for c in con.execute("SELECT * FROM particle_flora_channel ORDER BY particle, idx"):
+        channels.setdefault(c["particle"], []).append([c["br"], json.loads(c["daughters"])] + ([[c["pdgid"], c["printed"], c["note"]]] if c["pdgid"] is not None else []))
+    rows = []
+    for r in con.execute("SELECT * FROM particle_flora_particle ORDER BY idx"):
+        row = [r["code"], r["name"], r["class"], r["charge"], r["mass"], r["width"], channels.get(r["idx"], [])]
+        if r["pdgid"] is not None:
+            source = {"id": r["pdgid"], "m": r["mass_text"], "om": r["old_mass"], "ow": r["old_width"], "w": r["width_text"], "k": r["width_from"]}
+            row.append({k: v for k, v in source.items() if v is not None})
+        rows.append(row)
+    info = dict(con.execute("SELECT name, value FROM particle_flora_info"))
+    return {"baked": info["baked"], "pdg": {k: info[k] for k in ("citation", "license", "file")}, "rows": rows,
+            "anti": [list(a) for a in con.execute("SELECT code, name FROM particle_flora_antiparticle ORDER BY idx")]}
+
+
+def history_index(con: sqlite3.Connection) -> dict:
+    """PDG History's list of identifiers, in the shape the page reads: {info, file, editions, nodes}. A node: [identifier,
+    the place in nodes of the one it stands under (-1 at a root), description, data type, flags, editions that hold
+    a value for it, the earliest of them, measurements in the latest Listings]."""
+    info = dict(con.execute("SELECT name, value FROM pdg_history_info"))
+    return {"info": {k: info[k] for k in ("edition", "citation", "license", "data_release_timestamp", "schema_version")}, "file": info["file"],
+            "editions": json.loads(info["editions"]),
+            "nodes": [list(r) for r in con.execute("SELECT pdgid, parent, description, data_type, flags, editions, first_edition, measurements FROM pdg_history_node ORDER BY idx")]}
+
+
+def playbill(con: sqlite3.Connection) -> dict:
+    """Who Measured the Book whole, in the shape the page reads. acts: per technique code on the bills [code, name,
+    kind, measurements, used, papers, values held, values resting on it alone, by year, most-measured particles,
+    largest holdings, by field and year]. off: the codes left off. q, roots: the quantities and particles named.
+    book: the Summary Table's values and who holds them. And the counts."""
+    one = {name: json.loads(value) for name, value in con.execute("SELECT name, value FROM pdg_playbill_info")}
+    rows = lambda table, columns: [list(r) for r in con.execute(f"SELECT {columns} FROM pdg_playbill_{table} ORDER BY idx")]
+    acts = [[*list(r)[1:9], *(json.loads(r[k]) for k in ("by_year", "roots", "top", "by_field"))] for r in con.execute("SELECT * FROM pdg_playbill_act ORDER BY idx")]
+    return {"info": one["info"], "total": one["total"], "blank": one["blank"], "coded": one["coded"], "codes": one["codes"],
+            "off": rows("off", "code, name, measurements, held"), "offMeas": one["offMeas"], "shown": one["shown"], "keyed": one["keyed"], "keyedMeas": one["keyedMeas"],
+            "fields": rows("field", "key, label, sections"), "book": one["book"], "oldest": rows("oldest", "year, quantity, code, reference, held"),
+            "acts": acts, "roots": [r[0] for r in con.execute("SELECT html FROM pdg_playbill_root ORDER BY idx")], "q": rows("quantity", "pdgid, html, root")}
+
+
+def reactor(con: sqlite3.Connection) -> dict:
+    """Reactor Antineutrinos whole, in the shape the page reads: {fuels, nuc}. A nuclide has z, a, m (isomer number), l (1
+    if the decay sublibrary has it), yi and yc (independent and cumulative yield per fission of each fuel), s (1 if
+    stable), t (half-life in s), md (decay modes), and what there is of: b (beta-minus branches), f (1 if they are
+    fitted), mnu (the file's mean neutrino energy), src and mb (what its beta data rest on)."""
+    fuels = [{"name": r["name"], "file": r["file"], "e": r["energy"]} for r in con.execute("SELECT * FROM reactor_antineutrinos_fuel ORDER BY idx")]
+    nuc = []
+    for r in con.execute("SELECT * FROM reactor_antineutrinos_nuclide ORDER BY idx"):
+        n = {"z": r["z"], "a": r["a"], "m": r["m"], "l": r["l"], "yi": json.loads(r["yi"]), "yc": json.loads(r["yc"]), "s": r["s"], "t": r["t"], "md": json.loads(r["md"])}
+        n |= {k: json.loads(r[k]) if k in ("b", "mb") else r[k] for k in ("b", "f", "mnu", "src", "mb") if r[k] is not None}
+        nuc.append(n)
+    return {"fuels": fuels, "nuc": nuc}

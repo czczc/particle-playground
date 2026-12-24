@@ -3,13 +3,17 @@
 > In Particle Playground this app's data is built from the site's databases:
 > `uv run python -m playground.build apps pdg-playbill`. Where the text below speaks of downloading
 > or of `tools/raw/`, it describes the copy in the exhibition, where the app was first made.
+>
+> The app has no data file of its own here: the page asks the site for its numbers as it starts
+> (`/api/pdg-playbill/bill`; `tools/bake.mjs` works them out and `tools/tables.py` stores them as the tables `pdg_playbill_*` in the site's `data/apps.sqlite`). So this copy needs the site running and does not work opened as a file from disk; the exhibition's
+> copy still does. Where the text below speaks of `data.js`, it describes that copy.
 
 The experiments behind the Particle Data Group's *Review of Particle Physics*, set as a
 letterpress playbill. The size of a name is a count: its measurements in the 2026 Listings
 published in one year, or in all years, or the Summary Table values it holds today. Drag
 the year and the bill is set again.
 
-Open `index.html`. It loads `data.js` (184 KB) and fonts from Google Fonts.
+It loads its numbers (235 KB) and fonts from Google Fonts.
 
 ## Files
 
