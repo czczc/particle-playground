@@ -16,7 +16,7 @@ RAW = Path(tempfile.gettempdir()) / "reactor-antineutrinos-raw.json"     # betwe
 
 BUILDS = {
     "particle-flora": [*PYTHON, "tools/bake.py", DATA / "raw" / "particles" / "pdg_table.json", PDG],
-    "particle-pins": [*PYTHON, "tools/bake.py", PDG],           # after particle-flora, which it links to
+    "particle-pins": [*PYTHON, "tools/bake.py", PDG, APPDATA],           # after particle-flora, which it links to
     "pdg-history": [[*PYTHON, "tools/bake.py", PDG], ["node", "tools/stats.mjs"], [*PYTHON, "tools/tables.py", APPDATA]],
     "pdg-playbill": ["node", "tools/bake.mjs"],                 # from what pdg-history's build left in data/work/
     "decay-chains": [*PYTHON, "tools/bake.py", NUCLEAR, APPDATA],

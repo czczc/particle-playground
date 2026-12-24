@@ -1,10 +1,11 @@
+import hashlib
 import re
 import sqlite3
 from functools import lru_cache
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
-from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
@@ -17,6 +18,34 @@ HERE = Path(__file__).parent
 app = FastAPI(title="Particle Playground", description="Nuclear data from NNDC (NuDat 3, ENSDF) and particle data from the PDG.")
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
+
+
+# ---- a validator for the API's answers ----
+# An answer of the API depends on the address asked, the three databases and this code, and on nothing else. So every
+# one carries the same ETag, made of the databases' and the code's sizes and times of writing, and is to be checked
+# before it is used again (no-cache). A browser that still holds an answer is told 304, and the query is not run.
+
+CODE = "|".join(f"{p.name}:{p.stat().st_mtime_ns}:{p.stat().st_size}" for p in sorted(HERE.glob("*.py")))
+
+
+def validator() -> str:
+    """Twenty hexadecimal digits that change when a database is rebuilt or the code is updated."""
+    files = [f"{p.name}:{p.stat().st_mtime_ns}:{p.stat().st_size}" for p in (NUCLEAR, PDG, APPDATA) if p.exists()]
+    return hashlib.sha256("|".join([CODE, *files]).encode()).hexdigest()[:20]
+
+
+@app.middleware("http")
+async def not_modified(request: Request, call_next):
+    if request.method != "GET" or not request.scope["path"].removeprefix(prefix(request)).startswith("/api/"):
+        return await call_next(request)
+    tag = validator()
+    headers = {"ETag": f'W/"{tag}"', "Cache-Control": "no-cache"}
+    if tag in request.headers.get("if-none-match", ""):       # also as a proxy that compresses hands it back: "…-gzip"
+        return Response(status_code=304, headers=headers)
+    response = await call_next(request)
+    if response.status_code == 200:
+        response.headers.update(headers)
+    return response
 
 
 def nuclide_html(name: str) -> Markup:
@@ -216,6 +245,14 @@ def api_history_stats(con: sqlite3.Connection = Depends(app_db)) -> dict:
     1 if it has an ideogram]. `hunts`: entries with ten or more published limits, [identifier, limits, first year,
     last year]. And single counts."""
     return appdata.history_stats(con)
+
+
+@app.get("/api/particle-pins/pins")
+def api_pins(con: sqlite3.Connection = Depends(app_db)) -> dict:
+    """Particle Pins: every particle entry of the Review with a mass, by the app's rules: its mass (`m`) and its
+    width or lifetime (`w`; `k` says which) in MeV and seconds with the text the Review prints, quantum numbers,
+    charges, quark content. `left`: the entries without a pin, and why."""
+    return appdata.pins(con)
 
 
 # ---- pages ----

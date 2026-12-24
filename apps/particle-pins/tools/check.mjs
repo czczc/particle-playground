@@ -1,5 +1,12 @@
 // node tools/check.mjs : checks the engine against values read off the 2026 file and known physics
-import '../data.js'; import '../core.js';
+// The pins come from the site's API, as they do on the page, so the site has to be running:
+//   uv run uvicorn playground.app:app          (in the repository's folder; this script asks http://127.0.0.1:8000)
+//   PLAYGROUND=http://127.0.0.1:8765 node tools/check.mjs          for a site somewhere else
+// `uv run pytest` starts one of its own for this.
+const SITE = (process.env.PLAYGROUND || 'http://127.0.0.1:8000').replace(/\/$/, '');
+try { const answer = await fetch(SITE + '/api/particle-pins/pins'); if (!answer.ok) throw new Error(answer.status + ' from ' + answer.url); globalThis.PINS = await answer.json(); }
+catch (e) { console.log(`FAIL the site at ${SITE} did not give what was asked for (${e.cause?.code || e.message}): start it, or name it in PLAYGROUND`); process.exit(1); }
+await import('../core.js');
 const { P, BY, T, fit, string, arrange, reg, find, time, book } = CHART;
 let bad = 0; const ok = (n, c, x = '') => { console.log((c ? 'ok   ' : 'FAIL ') + n + ' ' + x); if (!c) bad++; };
 const near = (a, b, r) => Math.abs(a / b - 1) < r;

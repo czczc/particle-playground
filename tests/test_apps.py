@@ -22,13 +22,23 @@ from pathlib import Path
 
 import pytest
 
-from playground.data import NUCLEAR, PDG, connect
+from playground.data import APPDATA, NUCLEAR, PDG, connect
 
 APPS = Path(__file__).resolve().parent.parent / "apps"
 NODE = shutil.which("node")
 SLOW = {"neutron-in-matter": "takes most of a minute; run node tools/check.mjs in its folder"}
+NO_BUNDLE = {"particle-pins"}          # all of its data is asked of the API
 CHECKS = [pytest.param(name, marks=pytest.mark.skip(reason=SLOW[name])) if name in SLOW else name
           for name in sorted(p.parent.parent.name for p in APPS.glob("*/tools/check.mjs"))]
+
+
+def asked(path: str) -> dict:
+    """What the API answers an app, or skip the test where apps.sqlite has not been built."""
+    if not APPDATA.exists():
+        pytest.skip("data/apps.sqlite not built")
+    from fastapi.testclient import TestClient
+    from playground.app import app
+    return TestClient(app).get(path).json()
 
 
 def bundle(app: str, file: str = "data.js") -> dict:
@@ -68,8 +78,8 @@ def site():
 @pytest.mark.skipif(NODE is None, reason="node is not installed")
 @pytest.mark.parametrize("app", CHECKS)
 def test_the_apps_own_checks_of_its_calculations(app, site):
-    if not ((APPS / app / "data.js").exists() or (APPS / app / "data").is_dir()):
-        pytest.skip(f"{app}: bundle not built")
+    if not (APPDATA.exists() if app in NO_BUNDLE else (APPS / app / "data.js").exists() or (APPS / app / "data").is_dir()):
+        pytest.skip(f"{app}: its data is not built")
     run = subprocess.run([NODE, "tools/check.mjs"], cwd=APPS / app, capture_output=True, text=True, timeout=600,
                          env=os.environ | {"PLAYGROUND": site})
     report = run.stdout + run.stderr
@@ -151,7 +161,7 @@ def test_chart_of_nuclides_has_nudats_numbers():
 @pytest.mark.skipif(not PDG.exists(), reason="PDG file not in data/")
 def test_particle_pins_has_every_mass_width_and_spin_of_the_pdg():
     """Every packed mass, width and lifetime against its own row in the file, and every spin."""
-    pins = bundle("particle-pins")["p"]
+    pins = asked("/api/particle-pins/pins")["p"]
     db = connect(PDG)
     unit = {"eV": 1e-6, "keV": 1e-3, "MeV": 1, "GeV": 1e3, "s": 1, "yr": 3.15576e7, "years": 3.15576e7}
     numbers = from_text = 0

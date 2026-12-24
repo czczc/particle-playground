@@ -332,3 +332,44 @@ def test_pdg_history_asks_for_its_statistics():
     c = next(c for c in stats["cal"] if c["year"] == 1990)
     assert sum(c["hist"]) + c["out"] == c["n"] and c["w1"] <= c["w2"] <= c["w3"] <= c["n"] and len(c["hist"]) == 50
     assert {k: stats[k] for k in ("counted", "moves3", "moves5", "withS", "ideograms")} == {"counted": 7112, "moves3": 328, "moves5": 117, "withS": 1040, "ideograms": 2112}
+
+
+@built
+def test_api_answers_carry_a_validator_and_an_unchanged_one_is_not_sent_again(monkeypatch):
+    import playground.app
+    for path in ("/api/nuclide/Cs-137", "/api/suggest?q=cs", "/api/gammas?energy=1460.8", "/api/particle/S010", "/api/pdg-history/entry/S017"):
+        first = client.get(path)
+        tag = first.headers["etag"]
+        assert first.status_code == 200 and first.headers["cache-control"] == "no-cache" and tag == f'W/"{playground.app.validator()}"', path
+        again = client.get(path, headers={"If-None-Match": tag})
+        assert (again.status_code, again.content, again.headers["etag"], again.headers["cache-control"]) == (304, b"", tag, "no-cache"), path
+    # the same validator as a compressing proxy hands it back, or among others
+    assert client.get("/api/nuclide/Cs-137", headers={"If-None-Match": tag[2:-1] + '-gzip"'}).status_code == 304
+    assert client.get("/api/nuclide/Cs-137", headers={"If-None-Match": f'"other", {tag}'}).status_code == 304
+    assert client.get("/api/nuclide/Cs-137", headers={"If-None-Match": 'W/"0123456789abcdef0123"'}).status_code == 200
+    # behind the proxy's prefix too
+    prefixed = TestClient(app, root_path="/twister/particle-playground")
+    assert prefixed.get("/api/particle/S010", headers={"If-None-Match": tag}).status_code == 304
+    # a rebuilt database or updated code is another validator: what a browser holds is then sent anew
+    monkeypatch.setattr(playground.app, "CODE", "changed")
+    changed = client.get("/api/nuclide/Cs-137", headers={"If-None-Match": tag})
+    assert changed.status_code == 200 and changed.headers["etag"] != tag and changed.json()["slug"] == "Cs-137"
+    monkeypatch.undo()
+    # only answers: not a refusal, and not the pages or the files, which have their own
+    assert "etag" not in client.get("/api/nuclide/Xx-1").headers and "etag" not in client.get("/api/decay-chains/lines").headers
+    assert "etag" not in client.get("/nuclide/Cs-137").headers and "cache-control" not in client.get("/static/suggest.js").headers
+    assert client.get("/static/suggest.js").headers["etag"].startswith('"')
+
+
+@apps_built
+def test_particle_pins_asks_for_its_pins():
+    pins = client.get("/api/particle-pins/pins").json()
+    assert (list(pins), len(pins["p"]), len(pins["left"]), pins["file"], pins["hbar"]) == (["info", "file", "hbar", "p", "left"], 397, 41, "pdgall-2026.0.sqlite", 6.582119569e-22)
+    assert pins["p"][0] == {"i": "S043", "n": "W", "f": "G", "m": {"id": "S043M", "x": "80.3625+-0.0077", "u": "GeV", "p": 0, "v": 80362.5, "hi": 7.7, "lo": 7.7},
+                            "k": "G", "w": {"id": "S043W", "x": "2.14+-0.05", "u": "GeV", "p": 0, "v": 2137.328174, "hi": 53.656225, "lo": 53.656225},
+                            "J": "1", "c": [-1.0, 1.0], "fl": 24}                           # a key only where there is a value: no I, G, P, C, q
+    rho = next(p for p in pins["p"] if p["i"] == "M009")
+    assert (rho["cs"], rho["q"], rho["c"], rho["m"]["id"], rho["w"]["id"]) == ("0", "lL", [-1.0, 0.0, 1.0], "M009M0", "M009W0")
+    assert pins["left"][:2] == [["S000", "gamma", "mass is a limit"], ["G021", "g", "no mass"]]
+    assert sum(1 for p in pins["p"] if "w" in p) == sum(1 for p in pins["p"] if "k" in p) == 360
+    assert "Particle Data Group" in pins["info"]["citation"] and pins["info"]["license"] == "CC BY 4.0"

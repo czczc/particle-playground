@@ -33,7 +33,7 @@
 </header>
 <nav id="go" aria-label="Move over the board"></nav>
 <aside id="side" aria-label="Card">
-  <div id="card"></div>
+  <div id="card"><p>Loading the pins…</p></div>
   <section id="legend"><h2>Pick out</h2><div id="keys"></div></section>
   <a class="playground-home foot" href="../">Particle Playground</a>
 </aside>
@@ -42,8 +42,6 @@
   <div id="abt"></div>
   <form method="dialog"><button>Close</button></form>
 </dialog>
-<script src="data.js"></script>
-<script src="core.js"></script>
 <script type="module">
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
@@ -51,6 +49,20 @@ import { Line2 } from 'three/addons/lines/Line2.js';
 import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
 import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 
+// The pins are the site's (its tables particle_pins_*, which tools/bake.py writes). core.js reads them as it loads, so
+// it is loaded once they are here. Without them there is no board: the card says so, and the script stops.
+try {
+  const answer = await fetch('../api/particle-pins/pins', { signal: AbortSignal.timeout(30000) });
+  if (!answer.ok) throw new Error(`${answer.status} from ${answer.url}`);
+  globalThis.PINS = await answer.json();
+} catch (e) {
+  const p = document.createElement('p'), again = document.createElement('button');
+  p.setAttribute('role', 'alert'); again.type = 'button'; again.textContent = 'Try again'; again.onclick = () => location.reload();
+  p.append('The pins could not be loaded: the site did not answer. ', again);
+  document.querySelector('#card').replaceChildren(p);
+  throw e;
+}
+await import('./core.js');
 const { P, BY, T, life, reg } = CHART, $ = s => document.querySelector(s);
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 const FELT = '#6a74b4', CREAM = '#fbf3df', INK = '#23233f', GOLD = '#d9ac4e', PEWTER = '#9a9ca6';

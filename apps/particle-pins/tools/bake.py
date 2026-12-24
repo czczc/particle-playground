@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Pack the particles of the PDG's SQLite file into ../data.js.
+"""Pack the particles of the PDG's SQLite file into the playground's tables particle_pins_pin, _left and _info,
+which the page asks the API for (/api/particle-pins/pins).
 
-    python3 -I tools/bake.py /path/to/pdgall-2026.0.sqlite
+    python3 -I tools/bake.py /path/to/pdgall-2026.0.sqlite /path/to/apps.sqlite      (python -m playground.build apps particle-pins)
 
 One pin per particle entry that has a mass in the 2026 edition. The value taken is the one
 the file flags as the entry's default (flag D), the Summary Table row first. Where charge
@@ -137,10 +138,45 @@ def clean(o):
     if isinstance(o, list): return [clean(v) for v in o]
     return o
 info = {r[0]: r[1] for r in c.execute('select name,value from pdginfo')}
-here = os.path.dirname(os.path.abspath(__file__))
-with open(os.path.join(here, '..', 'data.js'), 'w') as f:
-    f.write('// built by tools/bake.py from ' + os.path.basename(sys.argv[1]) + '; do not edit by hand\nglobalThis.PINS = ')
-    json.dump(dict(info={k: info[k] for k in ('citation', 'license', 'data_release_timestamp') if k in info}, file=os.path.basename(sys.argv[1]), hbar=HBAR, p=clean(out), left=left), f, separators=(',', ':'), ensure_ascii=False)
+pins = clean(out)
+
+# ---- the playground's tables: the page asks the site for the pins (/api/particle-pins/pins)
+VALUE = ('id', 'x', 'u', 'p', 'v', 'hi', 'lo', 'q', 'a', 'b')
+db = sqlite3.connect(sys.argv[2], isolation_level=None)
+db.execute('BEGIN')                    # the tables are replaced in one step: a running server sees the old ones or the new ones
+for t in ('pin', 'left', 'info'): db.execute(f'DROP TABLE IF EXISTS particle_pins_{t}')
+part = lambda m, what: f"""
+    {m}_id TEXT,                       -- the identifier the {what} is taken from: the entry's default, Summary Table row first
+    {m}_text TEXT,                     -- as the Review prints it, in {m}_unit and to be multiplied by ten to the {m}_power
+    {m}_unit TEXT, {m}_power INTEGER,
+    {m}_value REAL,                    -- {'MeV' if m == 'm' else 'MeV for a width, seconds for a lifetime'}
+    {m}_hi REAL, {m}_lo REAL,          -- its errors, up and down, in the same unit
+    {m}_q TEXT,                        -- R a range (the value is the PDG's own estimate if printed, else its middle),
+                                       -- U, L an upper or a lower limit, ~ an approximate value, P the real part of a pole
+    {m}_a REAL, {m}_b REAL,            -- the ends of a range"""
+db.execute(f"""
+CREATE TABLE particle_pins_pin (       -- one pin: a particle entry of the Review with a mass, by the rules of Particle Pins
+    idx INTEGER PRIMARY KEY,           -- the Review's order
+    pdgid TEXT NOT NULL UNIQUE,        -- S043
+    name TEXT NOT NULL,                -- the PDG's plain spelling
+    family TEXT NOT NULL,              -- the PDG's flag: G gauge and Higgs bosons, L leptons, Q quarks, M mesons, B baryons{part('m', 'mass')}
+    how TEXT,                          -- what w_ holds: G a width, T a lifetime, null neither{part('w', 'width or lifetime')}
+    i TEXT, g TEXT, j TEXT, p TEXT, c TEXT,    -- isospin, G parity, spin, parity, charge conjugation, as the file has them
+    charges TEXT,                      -- JSON list: the charges of the entry's states
+    quarks TEXT,                       -- quark content read from the name: l for u or d, capitals for antiquarks
+    charge_state TEXT,                 -- where the charge states have their own values: the one taken (0, +, 2+, -)
+    flora INTEGER                      -- the Monte Carlo number of its plant in A Flora of the Particle Table, if it has one
+)""")
+db.execute("CREATE TABLE particle_pins_left (idx INTEGER PRIMARY KEY, pdgid TEXT NOT NULL, name TEXT NOT NULL, why TEXT NOT NULL)   -- entries without a pin")
+db.execute("CREATE TABLE particle_pins_info (name TEXT PRIMARY KEY, value) WITHOUT ROWID    -- the PDG's citation, licence and release; the file's name; hbar in MeV s")
+values = lambda o: [(o or {}).get(k) for k in VALUE]
+db.executemany('INSERT INTO particle_pins_pin VALUES (' + ', '.join('?' * 34) + ')',
+               [(n, o['i'], o['n'], o['f'], *values(o['m']), o.get('k'), *values(o.get('w')), o.get('I'), o.get('G'), o.get('J'), o.get('P'), o.get('C'),
+                 json.dumps(o['c']) if 'c' in o else None, o.get('q'), o.get('cs'), o.get('fl')) for n, o in enumerate(pins)])
+db.executemany('INSERT INTO particle_pins_left VALUES (?, ?, ?, ?)', [(n, *l) for n, l in enumerate(left)])
+db.executemany('INSERT INTO particle_pins_info VALUES (?, ?)',
+               [*((k, info[k]) for k in ('citation', 'license', 'data_release_timestamp') if k in info), ('file', os.path.basename(sys.argv[1])), ('hbar', HBAR)])
+db.execute('COMMIT'); db.close()
 print(len(out), 'pins;', len(left), 'left out')
 if '-v' in sys.argv:
     for o in out: print(o['i'], o['n'], o['q'], o['J'], o['P'], o['m']['x'], o['m']['q'], '|', o['k'], (o['w'] or {}).get('x'), (o['w'] or {}).get('u'), (o['w'] or {}).get('v'), (o['w'] or {}).get('q'), o.get('cs'))

@@ -18,7 +18,8 @@ What changed on moving here:
   (two apps are the exception, below);
 - three apps ask the API for what they show one piece at a time, and so need the site running: Decay Chains
   its γ and α lines, Capture Skyline its level schemes, PDG History its particles and its statistics
-  (the `/api/<folder>/...` addresses below). The rest of their data, and all of the other apps', is still the bundle;
+  (the `/api/<folder>/...` addresses below). The rest of their data is still the bundle;
+- Particle Pins has no bundle: it asks the API for all its pins as it starts. The other apps are to follow;
 - a small link in a free corner leads back to this site (`playground/static/home-link.css`);
 - its card for a nuclide or a particle links to that page here.
 
@@ -30,7 +31,7 @@ uv run python -m playground.build apps decay-chains
 | App | Built from | Bundle |
 |---|---|---|
 | `particle-flora` | the PDG file, and the Particles app's table (`data/raw/particles/pdg_table.json`, copied by hand) | `data.js` |
-| `particle-pins` | the PDG file; reads `particle-flora`'s bundle for its links | `data.js` |
+| `particle-pins` | the PDG file; reads `particle-flora`'s bundle for its links | none: its pins in `apps.sqlite` |
 | `pdg-history` | the PDG file | `data/index.js`; the API reads the rest from the PDG file and from `apps.sqlite` |
 | `pdg-playbill` | what `pdg-history`'s build leaves in `data/work/` | `data.js` |
 | `decay-chains` | `nuclear.sqlite`: NuDat and the ENSDF decay datasets | `data.js`; its lines in `apps.sqlite` |
@@ -49,8 +50,8 @@ the shapes they were written for: NuDat's records, and ENSDF datasets and ENDF f
 returned them.
 `uv run pytest` checks the apps too (`tests/test_apps.py`): what four of them are handed against the
 databases, and every app's calculations. Those are JavaScript that runs in the browser, so their checks
-are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node. Two of them (Decay Chains, Capture
-Skyline) ask the site for data as their pages do: pytest starts a site for them; run by hand they ask
+are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node. Three of them (Decay Chains, Capture
+Skyline, Particle Pins) ask the site for data as their pages do: pytest starts a site for them; run by hand they ask
 `http://127.0.0.1:8000`, or the address in `PLAYGROUND`.
 
 ## Pages and API
@@ -67,6 +68,11 @@ Skyline) ask the site for data as their pages do: pytest starts a site for them;
 | `/api/decay-chains/lines?states=`, `/api/decay-chains/lines/near?energy=&window=&kind=&least=` | for Decay Chains: the γ and α lines of the decays of the states asked for; the lines near an energy |
 | `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Capture Skyline: the level schemes there are, in brief; one of them whole |
 | `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
+| `/api/particle-pins/pins` | for Particle Pins: every particle entry with a mass, with its mass, its width or lifetime, quantum numbers and quark content, by the app's rules |
+
+Every answer under `/api/` carries a validator (`ETag`) made of the three databases' and the backend code's sizes
+and times of writing, and `Cache-Control: no-cache`: a browser keeps the answer, asks before using it again, and is
+told `304` with no body, and no query run, unless a database was rebuilt or the code updated.
 
 The pages are rendered on the server (`playground/templates/`, one stylesheet). The one script,
 `static/suggest.js`, adds the suggestions to any search form marked `data-suggest`; without it the form still searches.
@@ -160,6 +166,7 @@ The column comments are in `playground/build/nudat.py`, `ensdf.py`, `capgam.py` 
 | `capture_skyline_level` | 17,228 | the levels of those datasets in ENSDF | the same |
 | `capture_skyline_gamma` | 51,186 | their γ rays, each with the level it leaves and the level it reaches | the same |
 | `pdg_history_calibration`, `_jump`, `_tense`, `_hunt`, `_count` | 47, 120, 174, 158, 9 | the report card per earlier edition, the largest moves between editions, the widest scale factors, the searches, single counts | `apps/pdg-history/tools/tables.py`, from the app's engine run by `tools/stats.mjs` |
+| `particle_pins_pin`, `_left`, `_info` | 397, 41, 5 | per particle entry with a mass: the mass and the width or lifetime taken (MeV, seconds, and the Review's text), quantum numbers, charges, quark content; the entries left out and why; the PDG's citation | `apps/particle-pins/tools/bake.py` |
 
 The column comments are in those scripts. `data/work/` holds what one stage of an app's build hands to the next
 (PDG History's entries and statistics as JSON); it is not served.

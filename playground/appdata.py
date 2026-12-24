@@ -52,3 +52,25 @@ def history_stats(con: sqlite3.Connection) -> dict:
     rows = lambda table: [list(r)[1:] for r in con.execute(f"SELECT * FROM pdg_history_{table} ORDER BY idx")]
     cal = [dict(r) | {"hist": json.loads(r["hist"])} for r in con.execute("SELECT * FROM pdg_history_calibration ORDER BY year")]
     return {"cal": cal, "jumps": rows("jump"), "tense": rows("tense"), "hunts": rows("hunt")} | dict(con.execute("SELECT name, value FROM pdg_history_count"))
+
+
+def pins(con: sqlite3.Connection) -> dict:
+    """Particle Pins whole, in the shape the page reads: {info, file, hbar, p: the pins, left: the entries without one}.
+    A pin has what there is of: i identifier, n name, f family, m its mass and w its width or lifetime (k says which: G
+    or T), each {id, x text, u unit, p power of ten, v value, hi, lo, q qualifier, a, b}; I, G, J, P, C; c charges;
+    q quarks; cs the charge state taken; fl its plant in the Flora."""
+    keys = ("id", "x", "u", "p", "v", "hi", "lo", "q", "a", "b")
+    columns = ("id", "text", "unit", "power", "value", "hi", "lo", "q", "a", "b")
+    part = lambda r, m: {k: r[f"{m}_{c}"] for k, c in zip(keys, columns)}
+    out = []
+    for r in con.execute("SELECT * FROM particle_pins_pin ORDER BY idx"):
+        pin = {"i": r["pdgid"], "n": r["name"], "f": r["family"], "m": part(r, "m"), "k": r["how"], "w": part(r, "w") if r["w_id"] else None,
+               "I": r["i"], "G": r["g"], "J": r["j"], "P": r["p"], "C": r["c"], "c": json.loads(r["charges"]) if r["charges"] else None,
+               "q": r["quarks"], "cs": r["charge_state"], "fl": r["flora"]}
+        for part_ in (pin["m"], pin["w"] or {}, pin):                 # a key is there only where there is a value
+            for k in [k for k, v in part_.items() if v is None]:
+                del part_[k]
+        out.append(pin)
+    info = dict(con.execute("SELECT name, value FROM particle_pins_info"))
+    return {"info": {k: info[k] for k in ("citation", "license", "data_release_timestamp") if k in info}, "file": info["file"], "hbar": info["hbar"],
+            "p": out, "left": [list(r) for r in con.execute("SELECT pdgid, name, why FROM particle_pins_left ORDER BY idx")]}

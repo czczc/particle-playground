@@ -3,6 +3,11 @@
 > In Particle Playground this app's data is built from the site's databases:
 > `uv run python -m playground.build apps particle-pins`. Where the text below speaks of downloading
 > or of `tools/raw/`, it describes the copy in the exhibition, where the app was first made.
+>
+> The pins are not a file of the app's any more: the page asks the site for them as it starts
+> (`/api/particle-pins/pins`), and `tools/bake.py` writes them as the tables `particle_pins_pin`, `_left` and
+> `_info` in the site's `data/apps.sqlite`. So this copy needs the site running and does not work opened as a
+> file from disk; the exhibition's copy still does.
 
 A chart of the particles: every entry of the 2026 *Review of Particle Physics* that has a mass
 (397 of 438), as an enamel pin on a felt board, coloured by its quarks. Two arrangements of the
@@ -15,10 +20,11 @@ Open `index.html`. It needs the network for three.js (jsDelivr) and two Google f
 
 - `index.html`: the page and its script (three.js scene, tapes, cards). `style.css`.
 - `core.js`: the numbers, free of drawing: names, lifetimes, places, threads and fits, search.
-- `data.js`: built by `tools/bake.py`; do not edit by hand.
-- `tools/bake.py`: `python3 -I tools/bake.py /path/to/pdgall-2026.0.sqlite` (`-v` lists every pin)
-- The site's tests (`tests/test_apps.py`) compare every packed number and spin with its row in the SQLite file.
-- `tools/check.mjs`: `node tools/check.mjs`, the engine against known values.
+- `tools/bake.py`: `python3 -I tools/bake.py /path/to/pdgall-2026.0.sqlite /path/to/apps.sqlite` (`-v` lists every pin).
+  In the exhibition it writes `data.js`; here, the tables.
+- The site's tests (`tests/test_apps.py`) compare every number and spin the API gives with its row in the SQLite file.
+- `tools/check.mjs`: `node tools/check.mjs`, the engine against known values. It asks the site for the pins as the
+  page does, so the site has to be running (`uv run pytest` starts one for it).
 
 Address: `#v=life|spin`, `r=light|charm|beauty|upsilon` (stretch of the spin view), `p=` a PDG
 identifier, `t=` a thread, `own=` identifiers of your own thread, `k=` what is picked out.
