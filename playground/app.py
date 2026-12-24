@@ -395,6 +395,29 @@ def api_neutron_bound(name: str, con: sqlite3.Connection = Depends(app_db)) -> d
     raise HTTPException(404, f"No bound hydrogen called {name!r}")
 
 
+@app.get("/api/shielding/element/{symbol}")
+def api_shielding_element(symbol: str, con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """Shielding: how photons of 1 keV to 20 MeV interact with one element (`Pb`), from the photo-atomic sublibrary
+    of ENDF/B-VIII.1. `e`: energies in eV, an absorption edge twice (below it, then above). `coh`, `inc`, `pe`,
+    `pair`: barns per atom of coherent and incoherent scattering, photoelectric absorption and pair production at
+    each, to be joined by straight lines in log-log (a 0 taken as 10⁻¹² b), which gives the library's curves back
+    within 0.1%."""
+    if element := appdata.shielding_element(con, symbol):
+        return Response(json.dumps(element, separators=(",", ":")), media_type="application/json")
+    raise HTTPException(404, f"No element {symbol!r} here")
+
+
+@app.get("/api/shielding/capture/{symbol}")
+def api_shielding_capture(symbol: str, con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """Shielding: the γ rays a thermal neutron's capture gives in each nuclide of one element (`Fe`), from CapGam, one
+    dataset a target (`file`, `dsid`). `e`: energies in keV; `i`: the intensity of each, per 100 captures where
+    `normalized` is 1, else relative. `sn`: the energy the capture releases, keV; `listed`: the energy the lines carry
+    per capture, keV (null where relative). `iso` is empty for an element CapGam has nothing for."""
+    if element := appdata.shielding_capture(con, symbol):
+        return Response(json.dumps(element, separators=(",", ":")), media_type="application/json")
+    raise HTTPException(404, f"No element {symbol!r} here")
+
+
 @app.get("/api/s-process/nuclides")
 def api_sprocess(con: sqlite3.Connection = Depends(app_db)) -> Response:
     """The s-process: the nuclides from iron to polonium that slow neutron capture can reach from ⁵⁶Fe, and the stable

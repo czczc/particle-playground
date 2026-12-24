@@ -609,6 +609,37 @@ def test_a_neutron_in_matter_asks_for_its_elements():
 
 
 @apps_built
+def test_shielding_asks_for_an_element_s_photon_cross_sections():
+    lead = client.get("/api/shielding/element/Pb").json()
+    assert list(lead) == ["sym", "z", "e", "coh", "inc", "pe", "pair"] and (lead["sym"], lead["z"]) == ("Pb", 82)
+    e = lead["e"]
+    assert (len(e), e[0], e[-1]) == (419, 1000.0, 20000000.0) and all(len(lead[k]) == 419 for k in ("coh", "inc", "pe", "pair"))
+    assert e == sorted(e)
+    edges = [k for k in range(len(e) - 1) if e[k] == e[k + 1]]                  # an absorption edge is there twice: below, then above
+    assert len(edges) == 9 and (e[edges[-1]], lead["pe"][edges[-1]], lead["pe"][edges[-1] + 1]) == (88011.0, 531.754, 2502.78)      # the K edge
+    k = e.index(1e6)
+    assert [lead[name][k] for name in ("coh", "inc", "pe", "pair")] == [0.956686, 17.159, 6.23139, 0.0]     # barns per atom at 1 MeV
+    hydrogen = client.get("/api/shielding/element/H").json()
+    assert (len(hydrogen["e"]), hydrogen["pair"][0], hydrogen["pair"][-1], hydrogen["inc"][-1]) == (294, 0.0, 0.005651, 0.0302381)
+    assert tuple(connect(APPDATA).execute("SELECT count(*), sum(points), min(z), max(z) FROM shielding_photon").fetchone()) == (100, 40490, 1, 100)
+    # the γ rays of capture: one CapGam dataset a target, with the energy the capture releases
+    h = client.get("/api/shielding/capture/H").json()
+    assert h == {"sym": "H", "z": 1, "iso": [
+        {"a": 1, "file": "2H_1H-N-G-E-THERMAL", "dsid": "1H(N,G) E=THERMAL", "normalized": 1, "sn": 2224.57, "listed": 2223.24, "e": [2223.245], "i": [100.0]},
+        {"a": 2, "file": "3H_2H-N-G-E-THERMAL", "dsid": "2H(N,G) E=THERMAL", "normalized": 1, "sn": 6257.23, "listed": 6250.26, "e": [6250.258], "i": [100.0]}]}
+    iron = client.get("/api/shielding/capture/Fe").json()["iso"]
+    assert [(i["a"], i["normalized"], i["sn"], i["listed"], len(i["e"])) for i in iron] == [
+        (54, 0, 9298.1, None, 42), (56, 1, 7646.08, 7762.14, 252), (57, 1, 10044.6, 9693.93, 99), (58, 1, 6581.01, 6582.56, 141)]
+    assert all(i["e"] == sorted(i["e"]) and len(i["i"]) == len(i["e"]) and min(i["i"]) > 0 for i in iron)
+    assert client.get("/api/shielding/capture/He").json() == {"sym": "He", "z": 2, "iso": []}                # CapGam has nothing for helium
+    assert tuple(connect(APPDATA).execute("SELECT count(*), sum(normalized), sum(lines) FROM shielding_capture").fetchone()) == (254, 182, 63088)
+    assert client.get("/api/shielding/capture/Xx").status_code == 404
+    assert client.get("/api/shielding/element/Xx").status_code == 404
+    assert client.get("/api/shielding/element/pb").status_code == 404
+    assert 'href="/shielding/"' in client.get("/").text
+
+
+@apps_built
 def test_stopping_power_asks_for_its_materials():
     s = client.get("/api/stopping-power/materials").json()
     assert (len(s["materials"]), len(s["particles"]), len(s["atoms"])) == (359, 10, 118)

@@ -1,0 +1,144 @@
+/* Shielding: a radiation placard and the survey sheet under it.
+   The placard is always the sign's yellow with black ink and the trefoil's magenta, as a sign is in any light; the
+   sheet around it follows the reader's light or dark. Type: a stencil for the title, Barlow (road-sign letters) for
+   the rest, JetBrains Mono for every reading. */
+:root {
+  color-scheme: light dark;
+  --paper: light-dark(#fbf4d9, #16130c);
+  --band: light-dark(#f1e7c2, #221e13);
+  --ink: light-dark(#17130a, #f1e8cb);
+  --muted: light-dark(#625a44, #a89f84);
+  --rule: light-dark(#d8cc9f, #3b3524);
+  --mark: light-dark(#97106f, #f2c230);           /* controls, links, legends: the trefoil's magenta by day, the sign's yellow by night */
+  --bad: light-dark(#a4262c, #ff9d9d);
+  --sign: #f4c20d;                                /* the placard */
+  --sign-ink: #15120a;
+  --sign-magenta: #a3107a;
+  /* the curves' colours, in a fixed order; checked together on both papers */
+  --s1: light-dark(#257de0, #338ced); --s2: light-dark(#f47230, #e76624); --s3: light-dark(#00b894, #00a888); --s4: light-dark(#f2a600, #d28e05);
+  --s5: light-dark(#ee7fac, #e24d8b); --s6: light-dark(#008a17, #0aac23);
+  --text: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --head: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+  --stencil: "Saira Stencil One", "Barlow Condensed", Impact, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { background: var(--paper); color: var(--ink); font: 1.02rem/1.55 var(--text); -webkit-text-size-adjust: 100%; }
+body { margin: 0; }
+main { inline-size: min(100% - 2rem, 68rem); margin-inline: auto; padding-block-end: 3rem; }
+a { color: var(--mark); }
+sup { line-height: 0; }
+
+.mast { padding-block: 0.25rem 1rem; }
+.eyebrow { margin: 0.9rem 0 0; font: 700 0.95rem/1.2 var(--head); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mark); }
+h1 { font: 400 clamp(2.6rem, 9vw, 5rem)/0.95 var(--stencil); letter-spacing: 0.02em; text-transform: uppercase; margin: 0.15rem 0 0.6rem; }
+h2 { font: 700 1.45rem/1.2 var(--head); letter-spacing: 0.06em; text-transform: uppercase; margin: 2.4rem 0 0.6rem; padding-block-end: 0.3rem; border-block-end: 3px solid var(--ink); }
+.lede { max-inline-size: 46rem; margin: 0; font-size: 1.1rem; color: var(--muted); }
+.hint { color: var(--muted); font-size: 0.92rem; margin: 0.35rem 0; }
+.said { color: var(--bad); margin: 0.3rem 0; }
+.reading { font-family: var(--mono); font-size: 0.88rem; margin: 0.5rem 0 0.2rem; min-block-size: 1.5em; }
+
+/* ---- the placard ---- */
+.placard { margin: 0; background: var(--sign); color: var(--sign-ink); color-scheme: light; border: 3px solid var(--sign-ink); border-radius: 0.6rem; overflow: hidden;
+  box-shadow: 0 0.5rem 1.4rem rgb(0 0 0 / 0.22); }
+.stripes { block-size: 0.9rem; background: repeating-linear-gradient(-45deg, var(--sign-ink) 0 0.9rem, var(--sign) 0.9rem 1.8rem); border-block-end: 3px solid var(--sign-ink); }
+.scene { display: flex; flex-wrap: wrap; align-items: stretch; }
+#castle { display: block; flex: 4 1 26rem; min-inline-size: 0; inline-size: 100%; block-size: clamp(14rem, 38vw, 23rem); }
+.meter { flex: 1 1 13rem; max-inline-size: 100%; padding: 0.6rem 1rem 0.2rem; display: flex; flex-direction: column; justify-content: center; align-items: center; border-inline-start: 3px solid var(--sign-ink); }
+.meter > * { inline-size: min(100%, 15rem); }
+#dial { display: block; block-size: auto; }
+#dial text { font: 500 10px var(--mono); fill: var(--sign-ink); }
+#dial tspan { font-size: 7px; }
+#dial .face { fill: #fff8dc; stroke: var(--sign-ink); stroke-width: 3; }
+#dial .tick { stroke: var(--sign-ink); stroke-width: 1.5; }
+#dial .needle { stroke: var(--sign-magenta); stroke-width: 3; stroke-linecap: round; }
+#dial .needle.neutron { stroke: var(--sign-ink); }
+#dial .needle.gamma { stroke-width: 2; }
+#dial text.tag { font: 600 10px var(--text); fill: var(--sign-magenta); }
+#dial .hub { fill: var(--sign-ink); }
+#dial .narrow { fill: var(--sign-ink); }
+.dial-read { margin: 0.2rem 0 0.4rem; text-align: center; font: 500 0.82rem/1.35 var(--mono); }
+.placard figcaption { margin: 0; padding: 0.45rem 0.9rem 0.6rem; border-block-start: 3px solid var(--sign-ink); font-size: 0.95rem; }
+
+/* ---- the console ---- */
+.console { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 0.8rem; margin-block-start: 1rem; }
+@media (min-width: 62rem) { .console { grid-template-columns: 1fr 1.4fr 1fr; } }
+fieldset { border: 2px solid var(--ink); border-radius: 0.4rem; margin: 0; padding: 0.4rem 0.9rem 0.8rem; min-inline-size: 0; }
+legend { font: 700 0.95rem/1.2 var(--head); letter-spacing: 0.14em; text-transform: uppercase; color: var(--mark); padding-inline: 0.35rem; }
+label { display: inline-block; }
+fieldset > label { display: block; margin-block: 0.3rem 0.2rem; }
+input:not([type]), select, button {
+  font: inherit; color: var(--ink); background: var(--band); border: 1px solid var(--muted); border-radius: 0.3rem; padding: 0.35rem 0.55rem; max-inline-size: 100%;
+}
+input:not([type]) { font-family: var(--mono); font-size: 0.92rem; }
+input[type="radio"], progress { accent-color: var(--mark); }
+button { cursor: pointer; background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
+button:disabled { opacity: 0.45; cursor: default; }
+:is(input, select, button, summary, svg, .scroll):focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
+[aria-invalid="true"] { border-color: var(--bad); border-width: 2px; }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.1rem; margin-block: 0.45rem; }
+.options { margin-block: 0.2rem 0.6rem; gap: 0.4rem 2.2rem; }
+#source { inline-size: 100%; }
+progress { display: block; inline-size: 100%; block-size: 0.9rem; }
+
+.layers { list-style: none; margin: 0.3rem 0 0.6rem; padding: 0; counter-reset: layer; }
+.layers li { counter-increment: layer; display: grid; grid-template-columns: 1.4rem minmax(0, 1fr); gap: 0.3rem 0.4rem; padding-block: 0.4rem; border-block-end: 1px dashed var(--rule); }
+.layers li::before { content: counter(layer); font: 700 1.1rem/1.9 var(--head); color: var(--mark); }
+.layers .fields { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem 0.5rem; }
+.layers select.what { flex: 1 1 7.5rem; min-inline-size: 0; }
+.layers input.thick { inline-size: 3.8rem; }
+.layers .own { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 0.35rem 0.5rem; align-items: center; }
+.layers .own input.formula { flex: 1 1 8rem; min-inline-size: 0; }
+.layers .own input.density { inline-size: 4.6rem; }
+.layers button { padding: 0.2rem 0.55rem; background: none; color: var(--ink); border-color: var(--muted); font-weight: 400; }
+.layers .said { flex: 1 1 100%; }
+
+/* ---- the reading ---- */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: 0.8rem; }
+.tile { border-inline-start: 0.5rem solid var(--ink); background: var(--band); padding: 0.55rem 0.9rem 0.6rem; }
+.tile.main { border-inline-start-color: var(--mark); }
+.tile b { display: block; font: 500 clamp(1.5rem, 4.4vw, 2.1rem)/1.15 var(--mono); }
+.tile span { display: block; font: 700 0.85rem/1.25 var(--head); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.tile small { display: block; margin-block-start: 0.25rem; font-size: 0.88rem; color: var(--muted); }
+
+/* ---- tables ---- */
+.scroll { overflow-x: auto; margin-block-start: 0.6rem; }
+table { border-collapse: collapse; font-size: 0.92rem; }
+th, td { padding: 0.28rem 0.85rem; border-block-end: 1px solid var(--rule); text-align: end; white-space: nowrap; }
+td { font-family: var(--mono); font-size: 0.86rem; }
+thead th { font: 700 0.85rem/1.3 var(--head); letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); border-block-end: 3px solid var(--ink); vertical-align: bottom; }
+tbody th { font-weight: 600; text-align: start; white-space: normal; }
+tbody tr.sum th, tbody tr.sum td { border-block-start: 2px solid var(--ink); font-weight: 600; }
+
+/* ---- the chart ---- */
+#figure { margin: 0; }
+#caption { font-weight: 600; }
+.legend { display: flex; flex-wrap: wrap; gap: 0.2rem 1.4rem; margin-block: 0.3rem 0.4rem; font-size: 0.92rem; }
+.legend span { display: inline-flex; align-items: center; gap: 0.45rem; }
+.legend svg { inline-size: 1.8rem; block-size: 0.8rem; flex: none; }
+#plot { display: block; inline-size: 100%; block-size: auto; touch-action: pan-y; cursor: crosshair; }
+#plot * { pointer-events: none; }
+#plot .grid { stroke: var(--rule); stroke-width: 1; }
+#plot .frame { fill: none; stroke: var(--muted); stroke-width: 1; }
+#plot text { fill: var(--muted); font: 11.5px var(--mono); }
+#plot text.name { fill: var(--ink); font: 600 12.5px var(--text); }
+#plot .curve { fill: none; stroke-width: 2; stroke-linejoin: round; }
+#plot .dot { stroke: var(--paper); stroke-width: 2; }
+#plot .cross { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; }
+#plot .line { stroke: var(--mark); stroke-width: 1.5; }
+.c1 { stroke: var(--s1); } .c2 { stroke: var(--s2); } .c3 { stroke: var(--s3); } .c4 { stroke: var(--s4); } .c5 { stroke: var(--s5); } .c6 { stroke: var(--s6); }
+.f1 { fill: var(--s1); } .f2 { fill: var(--s2); } .f3 { fill: var(--s3); } .f4 { fill: var(--s4); } .f5 { fill: var(--s5); } .f6 { fill: var(--s6); }
+
+/* ---- the three sections at the foot ---- */
+.prose p, .prose li { max-inline-size: 48rem; }
+.prose li { margin-block: 0.35rem; }
+.about { margin-block-start: 2.4rem; }
+details { margin-block-start: 0.7rem; }
+summary { cursor: pointer; font: 700 1.45rem/1.2 var(--head); letter-spacing: 0.06em; text-transform: uppercase; padding-block-end: 0.3rem; border-block-end: 3px solid var(--ink); }
+
+@media (max-width: 34rem) {
+  th, td { padding-inline: 0.5rem; }
+}
+@media (max-width: 44rem) { .meter { border-inline-start: 0; border-block-start: 3px solid var(--sign-ink); } }
+@media print { .console, .hint { display: none; } }

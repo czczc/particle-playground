@@ -205,6 +205,25 @@ def neutron_bound(con: sqlite3.Connection, name: str) -> dict | None:
     return r and {k: packed(r[k]) if isinstance(r[k], bytes) else r[k] for k in r.keys() if r[k] is not None}
 
 
+def shielding_element(con: sqlite3.Connection, sym: str) -> dict | None:
+    """One element's photon cross sections, in the shape the page reads: {sym, z, e, coh, inc, pe, pair}: energies in
+    eV (an absorption edge twice) and barns per atom of coherent and incoherent scattering, photoelectric absorption
+    and pair production at each."""
+    r = con.execute("SELECT * FROM shielding_photon WHERE sym = ?", (sym,)).fetchone()
+    return r and {"sym": r["sym"], "z": r["z"]} | {k: json.loads(r[k]) for k in ("e", "coh", "inc", "pe", "pair")}
+
+
+def shielding_capture(con: sqlite3.Connection, sym: str) -> dict | None:
+    """The capture γ rays of one element's nuclides, in the shape the page reads: {sym, z, iso: [{a, file, dsid,
+    normalized, sn, listed, e, i}]}; iso is empty where CapGam has nothing for the element. None: no such element."""
+    el = con.execute("SELECT z FROM shielding_photon WHERE sym = ?", (sym,)).fetchone()
+    if el is None:
+        return None
+    iso = [{k: json.loads(r[k]) if k in ("e", "i") else r[k] for k in ("a", "file", "dsid", "normalized", "sn", "listed", "e", "i")}
+           for r in con.execute("SELECT * FROM shielding_capture WHERE z = ? ORDER BY a", (el["z"],))]
+    return {"sym": sym, "z": el["z"], "iso": iso}
+
+
 def sprocess(con: sqlite3.Connection) -> dict:
     """The s-process whole, in the shape the page reads: {library, ace, temperature, nudat, solar, kT, seed, sym, names,
     el, nuc}. el: symbol -> [Z, solar abundance (Si = 1e6), its 1 sigma]. A nuc row: [Z, A, half-life in s or null,

@@ -16,6 +16,7 @@ APPS = [
     ("reactor-antineutrinos", "Reactor Antineutrinos", "The reactor spectrum taken apart: which fission products emit which antineutrinos.", "ENDF/B-VIII.1"),
     ("neutron-in-matter", "A Neutron in Matter", "Release neutrons in any material and follow each one's whole life, drawn to scale.", "ENDF/B-VIII.1"),
     ("s-process", "The s-process", "Iron to lead, one neutron at a time, beside the solar system's abundances.", "ENDF/B-VIII.1"),
+    ("shielding", "Shielding", "Put a wall of lead, concrete, water or anything else between a γ-ray or neutron source and a counter, and see what gets through.", "ENDF/B-VIII.1"),
     ("stopping-power", "Stopping Power", "Send a muon, pion or proton into liquid argon or any material and see how far it gets, as tracks in a bubble chamber.", "PDG 2026"),
     ("particle-pins", "Particle Pins", "Every particle with a measured mass as an enamel pin: mass against lifetime, spin against mass squared.", "PDG 2026"),
     ("particle-flora", "A Flora of the Particle Table", "Each particle that decays as a plant whose forks are its decay channels.", "PDG 2026"),

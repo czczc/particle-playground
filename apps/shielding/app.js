@@ -1,0 +1,519 @@
+/* Shielding: the page. core.js has the physics (window.SHIELD), with A Neutron in Matter's engine in it (S.NIM). */
+(function () {
+  'use strict';
+  const S = window.SHIELD, NIM = S.NIM, $ = s => document.querySelector(s);
+  const NS = 'http://www.w3.org/2000/svg';
+  function make(node, attrs, kids) {
+    for (const [k, v] of Object.entries(attrs || {})) if (v !== null && v !== undefined && v !== false) node.setAttribute(k, v === true ? '' : v);
+    node.append(...kids.filter(k => k !== null && k !== undefined));
+    return node;
+  }
+  const el = (tag, attrs, ...kids) => make(document.createElement(tag), attrs, kids);
+  const svg = (tag, attrs, ...kids) => make(document.createElementNS(NS, tag), attrs, kids);
+
+  const UNIT = { mm: 0.1, cm: 1, m: 100 };
+  const EUNIT = { gamma: [['keV', 1e3], ['MeV', 1e6]], neutron: [['meV', 1e-3], ['eV', 1], ['keV', 1e3], ['MeV', 1e6]] };
+  const FIRST = { gamma: 20000, neutron: 2000 }, MOST = { gamma: 2e7, neutron: 2e6 }, DRAWN = { gamma: 140, neutron: 70 };
+  const WORD = { gamma: 'photons', neutron: 'neutrons' };
+  const SEED = 20261224, MAX_LAYERS = 6;
+  const GROUPS = [[1e5, 'over 100 keV'], [0.5, '0.5 eV to 100 keV'], [0, 'under 0.5 eV']];
+  const SIGN = '#f4c20d', INK = '#15120a', MAGENTA = '#a3107a';
+
+  const state = {
+    kind: 'gamma', source: { gamma: 'co60', neutron: 'fission' }, energy: { gamma: '', neutron: '' }, eunit: { gamma: 'keV', neutron: 'MeV' }, nuclide: '',
+    layers: [{ preset: 'lead', f: '', rho: '', thick: '5', unit: 'cm' }], view: 'half', cross: null,
+  };
+  let run = null, serial = 0;
+
+  /* ---------- writing numbers ---------- */
+  const SUP = { '-': '⁻', 0: '⁰', 1: '¹', 2: '²', 3: '³', 4: '⁴', 5: '⁵', 6: '⁶', 7: '⁷', 8: '⁸', 9: '⁹' };
+  const sup = n => String(n).replace(/[-\d]/g, c => SUP[c]);
+  function num(v, n) {
+    if (!isFinite(v)) return '–';
+    if (v === 0) return '0';
+    const a = Math.abs(v);
+    if (a >= 1e-3 && a < 1e6) return NIM.sig(v, n);
+    const [m, e] = v.toExponential(n - 1).split('e');
+    return `${+m}×10${sup(+e)}`;
+  }
+  // a share found by counting, with its standard error; nothing counted: what it is under (95%)
+  function counted(v, err, sent) {
+    if (v === 0) return `under ${num(3 / sent, 2)}`;
+    if (!(err > 0)) return num(v, 4);
+    const digits = Math.min(5, Math.max(1, Math.floor(Math.log10(v)) - Math.floor(Math.log10(err)) + 2));
+    return `${num(v, digits)} ± ${num(err, 2)}`;
+  }
+  const many = n => Math.round(n).toLocaleString('en-US');
+  const thick = cm => NIM.fmtLen(cm, 4);
+  const nameOf = L => L.preset === 'own' ? `${L.f.trim()}, ${L.rho} g/cm³` : S.PRESETS.find(p => p.id === L.preset).name;
+  const low = (L, name) => L.preset === 'own' ? name : name[0].toLowerCase() + name.slice(1);      // inside a sentence
+
+  /* ---------- the source ---------- */
+  const decays = new Map();
+  async function decay(name) {
+    if (!decays.has(name)) {
+      const answer = await fetch('../api/endf/decay/' + encodeURIComponent(name), { signal: AbortSignal.timeout(30000) }).catch(() => null);
+      if (!answer) throw new Error('The lines of this source could not be loaded: the site did not answer. Choose it again to try again.');
+      if (answer.status === 404) throw new Error(`The site knows no nuclide called “${name}”. Write it like Eu-152, or Tc-99m for an isomer.`);
+      if (!answer.ok) throw new Error('The lines of this source could not be loaded: the site did not answer. Choose it again to try again.');
+      decays.set(name, await answer.json());
+    }
+    return decays.get(name);
+  }
+  // what is asked for: { kind, label, lines: [[eV, per decay, type]] } or { kind, label, e } or { kind, label, spectrum }
+  async function source() {
+    const kind = state.kind, id = state.source[kind];
+    if (id === 'energy') {
+      const text = state.energy[kind].trim().replace(',', '.'), f = EUNIT[kind].find(u => u[0] === state.eunit[kind])[1], e = +text * f;
+      const lo = kind === 'gamma' ? S.EMIN : NIM.EMIN, hi = kind === 'gamma' ? S.EMAX : NIM.EMAX;
+      if (!text || !isFinite(e) || !(e >= lo && e <= hi)) throw new Error(`Give an energy from ${NIM.fmtE(lo)} to ${NIM.fmtE(hi)}.`);
+      return kind === 'gamma' ? { kind, label: `γ rays of ${NIM.fmtE(e, 5)}`, lines: [[e, 1, 'γ']], bare: true } : { kind, label: `neutrons of ${NIM.fmtE(e, 5)}`, e };
+    }
+    if (kind === 'neutron') {
+      const n = S.NEUTRONS.find(q => q.id === id);
+      return n.spectrum ? { kind, label: 'fission neutrons of ²³⁵U', spectrum: n.spectrum } : { kind, label: `neutrons, ${n.name}`, e: n.e };
+    }
+    let ask, isomer = 0, label, note = '';
+    if (id === 'nuclide') {
+      const m = /^\s*([A-Za-z]{1,2}-?\d{1,3}|\d{1,3}-?[A-Za-z]{1,2})(m[12]?)?\s*$/.exec(state.nuclide);
+      if (!m) throw new Error('Write a nuclide like Eu-152, or Tc-99m for an isomer.');
+      ask = m[1]; isomer = m[2] ? (m[2] === 'm2' ? 2 : 1) : 0; label = state.nuclide.trim();
+    } else { const g = S.GAMMAS.find(q => q.id === id); ask = g.ask; isomer = g.isomer || 0; label = g.name; note = g.note || ''; }
+    const files = await decay(ask), file = files.find(f => f.state === ['ground state', 'first isomer', 'second isomer'][isomer]);
+    const lines = file ? S.linesOf(file) : [];
+    if (!lines.length) throw new Error(`The library has no γ or X-ray line of ${NIM.fmtE(S.LINE_EMIN)} or more, in at least one decay in a thousand, for ${label}.`);
+    return { kind, label: `${label} γ rays`, lines, note };
+  }
+
+  /* ---------- the wall ---------- */
+  function definitions() {
+    const said = [];
+    const defs = state.layers.map((L, i) => {
+      const d = +String(L.thick).trim().replace(',', '.') * UNIT[L.unit];
+      if (!String(L.thick).trim() || !(d >= 1e-4 && d <= 1000)) said[i] = 'Give a thickness from 1 µm to 10 m.';
+      if (L.preset !== 'own') return { def: S.PRESETS.find(p => p.id === L.preset), d };
+      const rho = +String(L.rho).trim().replace(',', '.');
+      if (!L.f.trim()) said[i] = 'Write a formula, like Bi4Ge3O12, or parts by mass, like Fe 70 + Cr 19 + Ni 11.';
+      else if (!(rho > 0)) said[i] = 'Give a density in g/cm³.';
+      return { def: { name: nameOf(L), f: L.f.trim(), rho, T: 293.6 }, d };
+    });
+    return { defs, said };
+  }
+
+  /* ---------- a run ---------- */
+  async function start() {
+    const me = ++serial;
+    run = null;
+    for (const id of ['#source-said', '#wall-said']) { $(id).hidden = true; $(id).textContent = ''; }
+    for (const i of ['#energy', '#nuclide']) $(i).removeAttribute('aria-invalid');
+    $('#count').textContent = 'Getting the cross sections…'; $('#progress').removeAttribute('value'); $('#more').disabled = true;
+    let src, mats;
+    const { defs, said } = definitions();
+    document.querySelectorAll('#layers li').forEach((li, i) => {
+      const p = li.querySelector('.said'); p.textContent = said[i] || ''; p.hidden = !said[i];
+      li.querySelectorAll('input').forEach(inp => inp.toggleAttribute('aria-invalid', false));
+      if (said[i]) (li.querySelector(/thickness/.test(said[i]) ? '.thick' : /density/.test(said[i]) ? '.density' : '.formula')).setAttribute('aria-invalid', 'true');
+    });
+    try { src = await source(); }
+    catch (e) {
+      if (me !== serial) return;
+      $('#source-said').textContent = e.message; $('#source-said').hidden = false;
+      const box = state.source[state.kind] === 'energy' ? $('#energy') : state.source[state.kind] === 'nuclide' ? $('#nuclide') : null;
+      if (box) box.setAttribute('aria-invalid', 'true');
+      return idle('Nothing is sent until the source is given.');
+    }
+    if (said.some(Boolean)) return idle('Nothing is sent until the wall is given.');
+    try { mats = await Promise.all(defs.map(d => S.compile(d.def))); await S.ready(); }
+    catch (e) {
+      if (me !== serial) return;
+      $('#wall-said').textContent = e.message; $('#wall-said').hidden = false;
+      return idle('Nothing is sent until the wall is given.');
+    }
+    if (me !== serial) return;
+    const wall = S.wallOf(defs.map((d, i) => ({ mat: mats[i], d: d.d, name: nameOf(state.layers[i]), low: low(state.layers[i], nameOf(state.layers[i])), own: state.layers[i].preset === 'own' })));
+    const kinds = [];                             // the different materials, in the order of the wall
+    wall.layers.forEach(L => { const key = `${L.mat.def.f}|${L.mat.rho}|${L.mat.def.hb || ''}`; let k = kinds.findIndex(q => q.key === key); if (k < 0) k = kinds.push({ key, mat: L.mat, name: L.name, low: L.low }) - 1; L.kind = k; });
+    const r = run = { me, src, wall, kinds, kind: src.kind, R: NIM.mulberry(SEED), target: FIRST[src.kind], sent: 0, shown: 0, kept: [], groups: [0, 0, 0], through: 0 };
+    r.grams = wall.layers.reduce((s, L) => s + L.mat.rho * L.d, 0);
+    if (r.kind === 'gamma') {
+      r.T = S.GammaTally(wall, src.lines); r.narrow = S.narrow(wall, src.lines);
+      let c = 0; r.cum = src.lines.map(l => (c += l[1])); r.sum = c;
+    } else { r.T = NIM.Tally(); r.G = S.CaptureTally(wall); r.narrow = S.narrowNeutron(wall, src); }
+    $('#source-note').textContent = src.note || '';
+    $('#page').hidden = false;
+    lines(r); chart(); pump();
+  }
+  function idle(text) {
+    $('#count').textContent = text; $('#progress').value = 0;
+    $('#tiles').replaceChildren(); $('#fates tbody').replaceChildren(); $('#lines tbody').replaceChildren();
+    $('#dial-read').textContent = ''; $('#castle-cap').textContent = text; picture(null); dial(null);
+  }
+  function one(r) {
+    const keep = r.sent < DRAWN[r.kind];
+    if (r.kind === 'gamma') {
+      let E0 = r.src.lines[0][0];
+      if (r.cum.length > 1) { const u = r.R() * r.sum; E0 = r.src.lines[r.cum.findIndex(c => u < c)][0]; }
+      r.T.add(E0, r.R, keep);
+    } else {
+      const tracks = NIM.life(r.wall, r.src.spectrum ? S.fission(r.R) : r.src.e, r.R, keep);
+      r.T.add(tracks); r.G.add(tracks, r.R, keep);
+      for (const tr of tracks) if (tr.fate.kind === 'through') { r.through++; r.groups[GROUPS.findIndex(g => tr.Eend >= g[0])]++; }
+      if (keep) r.kept.push(tracks);
+    }
+    r.sent++;
+  }
+  function pump() {
+    const r = run;
+    if (!r || r.me !== serial) return;
+    const t0 = performance.now(), batch = r.kind === 'gamma' ? 40 : 2;
+    while (r.sent < r.target && performance.now() - t0 < 28) for (let i = 0; i < batch && r.sent < r.target; i++) one(r);
+    const done = r.sent >= r.target;
+    if (done || performance.now() - r.shown > 300) { r.shown = performance.now(); show(r, done); }
+    if (!done) setTimeout(pump, 0);
+  }
+
+  /* ---------- what a run says ---------- */
+  function result(r) {
+    if (r.kind === 'gamma') { const k = r.T.kerma(); return { share: k.share, error: k.error, narrow: r.narrow.kerma }; }
+    return { share: r.through / r.sent, error: Math.sqrt(r.through) / r.sent, narrow: r.narrow };
+  }
+  function show(r, done) {
+    const word = WORD[r.kind], res = result(r);
+    $('#progress').value = r.sent / r.target;
+    $('#count').textContent = `${many(r.sent)} of ${many(r.target)} ${word} sent${done ? '.' : '…'}`;
+    $('#more').disabled = !done || r.target >= MOST[r.kind];
+    const tile = (cls, big, name, small) => el('div', { class: 'tile ' + cls }, el('span', {}, name), el('b', {}, big), small ? el('small', {}, small) : null);
+    const factor = res.share > 0 && res.narrow > 0 ? num(res.share / res.narrow, 3) : '–';
+    const wallText = `${thick(r.wall.d)} · ${num(r.grams, 4)} g/cm²`;
+    if (r.kind === 'gamma') {
+      $('#tiles').replaceChildren(
+        tile('main', counted(res.share, res.error, r.sent), 'Kerma in air behind the wall', 'as a share of the open beam’s, scatter included; found by counting'),
+        tile('', num(res.narrow, 4), 'A narrow beam', `exact, by kerma in air${r.src.lines.length > 1 ? `; by number of photons ${num(r.narrow.number, 4)}` : ''}`),
+        tile('', factor, 'Scatter multiplies it by', 'the reading over the narrow beam'),
+        tile('', thick(r.wall.d), 'The wall', `${num(r.grams, 4)} g/cm² in ${r.wall.layers.length === 1 ? 'one layer' : r.wall.layers.length + ' layers'}`));
+      $('#read-note').textContent = res.share === 0 ? `None of the ${many(r.sent)} photons sent came through, nor anything they made: the share is under ${num(3 / r.sent, 2)} with 95% confidence. The narrow beam’s is exact however small.` : '';
+      $('#dial-read').textContent = `${counted(res.share, res.error, r.sent)} of the open beam’s kerma`;
+    } else {
+      const g = r.groups.map((c, i) => `${GROUPS[i][1]} ${num(c / r.sent, 3)}`).join(' · ');
+      const G = r.G, k = G.kerma();
+      $('#tiles').replaceChildren(
+        tile('main', counted(res.share, res.error, r.sent), 'Neutrons through, per neutron sent', r.through ? g : 'found by counting'),
+        tile('main', G.through ? `${counted(k.value, k.error, r.sent)} pGy cm²` : G.born ? `under ${num(3 / r.sent, 2)} photons` : 'none made', 'Their capture γ rays behind the wall',
+          G.through ? `kerma in air per neutron sent on each cm² of the wall; ${num(G.through / r.sent, 3)} photons come through per neutron sent, ${NIM.fmtE(G.throughE / G.through, 3)} each on average`
+            : G.born ? `per neutron sent: none of the ${many(G.born)} photons made came through` : 'no neutron ended in a capture that gives γ rays'),
+        tile('', num(res.narrow, 4), 'A narrow beam', r.src.spectrum ? 'exact: the untouched share, over the spectrum' : 'exact: the untouched share'),
+        tile('', factor, 'Scatter multiplies the neutrons by', 'those through over the narrow beam'),
+        tile('', thick(r.wall.d), 'The wall', `${num(r.grams, 4)} g/cm² in ${r.wall.layers.length === 1 ? 'one layer' : r.wall.layers.length + ' layers'}`));
+      $('#read-note').textContent = (r.through ? '' : `None of the ${many(r.sent)} neutrons sent came through: the share is under ${num(3 / r.sent, 2)} with 95% confidence. `) + 'The neutrons are a count, not a dose. The γ rays are those the captures give, and the 478 keV photon of boron-10; those of fast neutrons scattering inelastically are not followed.';
+      $('#dial-read').textContent = `${counted(res.share, res.error, r.sent)} neutrons and ${num(G.through / r.sent, 3)} capture photons through per neutron sent`;
+      res.photons = G.through / r.sent;
+    }
+    fates(r); picture(r); dial(res);
+    const drawn = Math.min(r.sent, DRAWN[r.kind]);
+    $('#castle-cap').textContent = `${r.src.label}${r.kind === 'gamma' && !r.src.bare ? ` (${r.src.lines.length === 1 ? NIM.fmtE(r.src.lines[0][0], 4) : r.src.lines.length + ' lines, ' + NIM.fmtE(r.src.lines[0][0], 4) + ' to ' + NIM.fmtE(r.src.lines[r.src.lines.length - 1][0], 4)})` : ''} on ${r.wall.layers.map(L => `${thick(L.d)} of ${L.low}`).join(', then ')}: ${wallText}. The first ${drawn} ${word} are drawn.`;
+  }
+
+  function fates(r) {
+    const head = $('#fates thead'), body = $('#fates tbody'), T = r.T, n = r.sent;
+    const row = (cls, name, ...cells) => el('tr', { class: cls }, el('th', { scope: 'row' }, name), ...cells.map(c => el('td', {}, c)));
+    const part = (c, of) => c === null ? '–' : c === 0 ? '0' : counted(c / of, Math.sqrt(c * Math.max(0, 1 - c / of)) / of, of);
+    if (r.kind === 'gamma') {
+      head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, ''), el('th', { scope: 'col' }, 'Of the photons sent'), el('th', { scope: 'col' }, 'Of the energy sent')));
+      const e = v => num(v / T.sentE, 4), left = T.gave.reduce((s, v) => s + v, 0);
+      body.replaceChildren(
+        row('', 'Through the wall', part(T.through, n), e(T.throughE)),
+        row('', '… untouched', part(T.clean, n), e(T.cleanE)),
+        row('', 'Back out of the front', part(T.back, n), e(T.backE)),
+        row('', 'Ended in the wall', part(T.ended, n), e(left)),
+        ...r.wall.layers.map((L, i) => row('', `… energy left in layer ${i + 1}, ${L.low}`, '–', e(T.gave[i]))));
+      $('#fate-note').textContent = 'A photon counts as through if it, or a photon it made on the way, left the far side; as back if not, and it left by the front. The energy counts every photon that left. The energy left in a layer is what the electrons took there.';
+    } else {
+      head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, ''), el('th', { scope: 'col' }, 'Per neutron sent'), el('th', { scope: 'col' }, 'Mostly')));
+      const list = T.list(), count = kind => list.filter(f => f.kind === kind).reduce((s, f) => s + f.count, 0);
+      const pois = c => c === 0 ? '0' : counted(c / n, Math.sqrt(c) / n, n);
+      const what = f => `${f.iso.name} ${f.rx === 1 ? 'capture' : f.rx === 3 ? 'fission' : f.iso.xl || 'absorption'}`;
+      const rows = [
+        row('', 'Through the wall', pois(count('through')), ''),
+        row('', '… untouched', pois(T.clean), ''),
+        ...GROUPS.map((g, i) => row('', `… ${g[1]}`, pois(r.groups[i]), '')),
+        row('', 'Back out of the front', pois(count('back')), ''),
+        row('', 'Ended in the wall', pois(count('end')), ''),
+        ...r.wall.layers.map((L, i) => {
+          const here = list.filter(f => f.kind === 'end' && f.layer === i), c = here.reduce((s, f) => s + f.count, 0);
+          return row('', `… in layer ${i + 1}, ${L.low}`, pois(c), here.slice(0, 2).map(f => `${what(f)} ${NIM.fmtPct(f.count / c)}`).join(', '));
+        }),
+      ];
+      const G = r.G, mostly = map => G.most(map, 2).map(([name, share]) => `${name} ${NIM.fmtPct(share)}`).join(', ');
+      rows.push(row('sum', 'γ photons made where neutrons ended', pois(G.born), G.born ? `${mostly(G.from)} of their energy; ${NIM.fmtE(G.bornE / r.sent, 3)} per neutron sent` : ''),
+        row('', '… photons through the wall', pois(G.through), G.through ? `${mostly(G.reach)} of the kerma; ${NIM.fmtE(G.throughE / r.sent, 3)} per neutron sent` : ''),
+        row('', '… photons back out of the front', pois(G.back), G.back ? `${NIM.fmtE(G.backE / r.sent, 3)} per neutron sent` : ''));
+      if (G.silent) rows.push(row('', 'Captures whose γ rays CapGam does not list', pois(G.silent), mostly(G.mute)));
+      if (T.extra) rows.push(row('', 'Knocked out of nuclei on the way, (n,2n) and the like', pois(T.extra), ''));
+      if (count('cap')) rows.push(row('', `Given up after ${many(NIM.CAP)} collisions`, pois(count('cap')), ''));
+      body.replaceChildren(...rows);
+      $('#fate-note').textContent = 'Every neutron is counted, those knocked out of nuclei as well, so the lines can add to a little more than one. A capture gives several photons, and a photon that makes a pair leaves two more.';
+    }
+  }
+
+  function lines(r) {
+    const head = $('#lines thead'), body = $('#lines tbody');
+    const cols = r.kinds.map(k => el('th', { scope: 'col' }, `Half-value layer in ${k.low}`));
+    const half = (mat, E) => thick(Math.LN2 / (r.kind === 'gamma' ? S.mu(mat, E).total : NIM.macro(mat, E)));
+    if (r.kind === 'gamma') {
+      const per = !r.src.bare;
+      $('#lines-h').textContent = r.src.lines.length > 1 ? 'Line by line, for a narrow beam' : 'For a narrow beam';
+      head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, 'Energy'), per ? el('th', { scope: 'col' }, 'Per 100 decays') : null, ...cols, el('th', { scope: 'col' }, 'Untouched through the wall')));
+      const rows = r.src.lines.map(([E, w, type], i) => el('tr', {}, el('th', { scope: 'row' }, `${NIM.fmtE(E, 6)}${type === 'γ' ? '' : ' ' + type}`), per ? el('td', {}, num(100 * w, 4)) : null,
+        ...r.kinds.map(k => el('td', {}, half(k.mat, E))), el('td', {}, num(r.narrow.each[i].share, 4))));
+      if (r.src.lines.length > 1) {
+        const gap = () => r.kinds.map(() => el('td', {}, ''));
+        rows.push(el('tr', { class: 'sum' }, el('th', { scope: 'row' }, 'All lines, by number of photons'), el('td', {}, num(100 * r.sum, 4)), ...gap(), el('td', {}, num(r.narrow.number, 4))),
+          el('tr', {}, el('th', { scope: 'row' }, 'All lines, by kerma in air'), el('td', {}, ''), ...gap(), el('td', {}, num(r.narrow.kerma, 4))));
+      }
+      body.replaceChildren(...rows);
+      $('#lines-note').textContent = `Exact for the library: e^(−μd) with every interaction in μ. ${per ? `Lines under ${NIM.fmtE(S.LINE_EMIN)} or in fewer than one decay in a thousand are left out. ` : ''}Ten half-value layers leave 1 in 1,024; a tenth-value layer is 3.32 of them.`;
+    } else {
+      $('#lines-h').textContent = 'For a narrow beam';
+      head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, 'Energy'), ...cols, el('th', { scope: 'col' }, 'Untouched through the wall')));
+      body.replaceChildren(el('tr', {}, el('th', { scope: 'row' }, r.src.spectrum ? 'The fission spectrum' : NIM.fmtE(r.src.e, 5)),
+        ...r.kinds.map(k => el('td', {}, r.src.spectrum ? '–' : half(k.mat, r.src.e))), el('td', {}, num(r.narrow, 4))));
+      $('#lines-note').textContent = `Exact for the library: e^(−Σd) with every reaction in Σ${r.src.spectrum ? ', averaged over the spectrum, in which the half-value layer changes with the energy (the chart has it)' : ''}. A neutron that scatters is not gone, so behind a wall there are many more than this.`;
+    }
+  }
+
+  /* ---------- the placard: the wall to scale, and the first photons or neutrons ---------- */
+  function picture(r) {
+    const c = $('#castle'), w = c.clientWidth, h = c.clientHeight, dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!w || !h) return;
+    if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+    const g = c.getContext('2d');
+    g.setTransform(dpr, 0, 0, dpr, 0, 0);
+    g.fillStyle = SIGN; g.fillRect(0, 0, w, h);
+    const left = Math.max(64, 0.17 * w), right = Math.max(30, 0.09 * w), yc = h / 2;
+    // the trefoil
+    const tx = left * 0.42, tr = Math.min(left * 0.3, h * 0.16);
+    g.fillStyle = MAGENTA;
+    g.beginPath(); g.arc(tx, yc, tr * 0.2, 0, 2 * Math.PI); g.fill();
+    for (const a of [-150, -30, 90]) { g.beginPath(); g.arc(tx, yc, tr, (a - 30) * Math.PI / 180, (a + 30) * Math.PI / 180); g.arc(tx, yc, tr * 0.3, (a + 30) * Math.PI / 180, (a - 30) * Math.PI / 180, true); g.closePath(); g.fill(); }
+    if (!r) return;
+    const s = (w - left - right) / r.wall.d, X = x => left + x * s;
+    // the layers: darker and closer hatched the denser
+    r.wall.layers.forEach((L, i) => {
+      const x0 = X(r.wall.edges[i]), x1 = X(r.wall.edges[i + 1]), rho = L.mat.rho, dense = Math.min(1, Math.log10(1 + rho) / Math.log10(20));
+      g.fillStyle = `rgb(21 18 10 / ${0.05 + 0.3 * dense})`; g.fillRect(x0, 0, x1 - x0, h);
+      g.save(); g.beginPath(); g.rect(x0, 0, x1 - x0, h); g.clip();
+      g.strokeStyle = 'rgb(21 18 10 / 0.3)'; g.lineWidth = 1;
+      const gap = 5 + 16 * (1 - dense), dir = L.kind % 2 ? -1 : 1;
+      g.beginPath();
+      for (let o = -h; o < (x1 - x0) + h; o += gap) { g.moveTo(x0 + o, dir > 0 ? h : 0); g.lineTo(x0 + o + h, dir > 0 ? 0 : h); }
+      g.stroke(); g.restore();
+    });
+    // the tracks
+    const paths = r.kind === 'gamma' ? r.T.kept.map(g => ({ n: [], g })) : r.kept.map((n, i) => ({ n, g: r.G.kept[i] || [] }));
+    const far = Math.hypot(w, h), beam = g.createLinearGradient(tx + tr, 0, X(0), 0);
+    beam.addColorStop(0, 'rgb(21 18 10 / 0)'); beam.addColorStop(1, 'rgb(21 18 10 / 0.35)');
+    g.lineWidth = 1; g.lineJoin = 'round';
+    paths.forEach((both, i) => {
+      const y0 = ((i * 0.6180339887) % 1 - 0.5) * 0.7 * h;
+      g.strokeStyle = beam;                                       // the beam is wide and parallel
+      g.beginPath(); g.moveTo(tx, yc + y0); g.lineTo(X(0), yc + y0); g.stroke();
+      for (const [tracks, ink] of [[both.n, 'rgb(21 18 10 / 0.55)'], [both.g, r.kind === 'gamma' ? 'rgb(140 8 104 / 0.6)' : 'rgb(163 16 122 / 0.85)']]) for (const t of tracks) {
+        g.strokeStyle = ink;
+        const m = t.x.length, px = k => X(t.x[k]), py = k => yc + y0 + t.y[k] * s, fate = t.fate.kind || t.fate;
+        g.beginPath(); g.moveTo(px(0), py(0));
+        for (let k = 1; k < m; k++) g.lineTo(px(k), py(k));
+        if (fate === 'through' || fate === 'back') {                 // on, out of the picture
+          const dx = m > 1 ? px(m - 1) - px(m - 2) : fate === 'through' ? 1 : -1, dy = m > 1 ? py(m - 1) - py(m - 2) : 0, q = Math.hypot(dx, dy) || 1;
+          g.lineTo(px(m - 1) + far * dx / q, py(m - 1) + far * dy / q);
+        }
+        g.stroke();
+        if (fate !== 'through' && fate !== 'back') { g.fillStyle = INK; g.beginPath(); g.arc(px(m - 1), py(m - 1), 2.2, 0, 2 * Math.PI); g.fill(); }
+      }
+    });
+    // the faces of the layers over the tracks, their names, and a scale
+    g.strokeStyle = INK; g.lineWidth = 2;
+    for (const e of r.wall.edges) { g.beginPath(); g.moveTo(X(e), 0); g.lineTo(X(e), h); g.stroke(); }
+    g.font = '700 12px "Barlow Condensed", "Barlow", sans-serif'; g.textBaseline = 'middle';
+    r.wall.layers.forEach((L, i) => {
+      const x0 = X(r.wall.edges[i]), x1 = X(r.wall.edges[i + 1]), long = `${L.own ? L.mat.def.f : L.name.toUpperCase()} ${thick(L.d)}`, short = String(i + 1);
+      const text = g.measureText(long).width + 12 < x1 - x0 ? long : g.measureText(short).width + 10 < x1 - x0 ? short : '';
+      if (!text) return;
+      const tw = g.measureText(text).width;
+      g.fillStyle = SIGN; g.fillRect((x0 + x1 - tw) / 2 - 5, 7, tw + 10, 18);
+      g.strokeStyle = INK; g.lineWidth = 1; g.strokeRect((x0 + x1 - tw) / 2 - 5, 7, tw + 10, 18);
+      g.fillStyle = INK; g.fillText(text, (x0 + x1 - tw) / 2, 16.5);
+    });
+    const nice = [1, 2, 5].flatMap(m => [-4, -3, -2, -1, 0, 1, 2, 3].map(p => m * 10 ** p)).sort((a, b) => a - b), bar = nice.filter(v => v * s <= 0.22 * w).pop() || nice[0];
+    g.fillStyle = INK; g.fillRect(12, h - 16, bar * s, 4);
+    g.font = '500 11px "JetBrains Mono", ui-monospace, monospace'; g.textBaseline = 'alphabetic';
+    g.fillText(thick(bar), 12, h - 22);
+  }
+
+  function dial(res) {
+    const d = $('#dial'), cx = 110, cy = 122, R = 92;
+    const at = (v, rad) => { const t = Math.PI * Math.min(6, Math.max(0, -Math.log10(v))) / 6; return [cx + rad * Math.cos(t), cy - rad * Math.sin(t)]; };
+    const kids = [svg('path', { class: 'face', d: `M${cx - R - 10} ${cy + 12} V${cy} A${R + 10} ${R + 10} 0 0 1 ${cx + R + 10} ${cy} V${cy + 12} Z` })];
+    for (let k = 0; k <= 6; k++) {
+      const v = 10 ** -k, [x1, y1] = at(v, R), [x2, y2] = at(v, R - 9), [lx, ly] = at(v, R - 21);
+      kids.push(svg('line', { class: 'tick', x1, y1, x2, y2 }), svg('text', { x: lx, y: ly + 3.5, 'text-anchor': 'middle' }, k === 0 ? '1' : '10', k === 0 ? null : svg('tspan', { dy: -4 }, '−' + k)));
+    }
+    if (res) {
+      if (res.narrow > 0) { const [x, y] = at(res.narrow, R + 1), [bx, by] = at(res.narrow, R + 9), t = Math.atan2(by - y, bx - x) + Math.PI / 2; kids.push(svg('path', { class: 'narrow', d: `M${x} ${y} L${bx + 4 * Math.cos(t)} ${by + 4 * Math.sin(t)} L${bx - 4 * Math.cos(t)} ${by - 4 * Math.sin(t)} Z` })); }
+      if (res.photons > 0) { const [x, y] = at(Math.min(1, res.photons), R - 40), [lx, ly] = at(Math.min(1, res.photons), R - 33); kids.push(svg('line', { class: 'needle gamma', x1: cx, y1: cy, x2: x, y2: y }), svg('text', { class: 'tag', x: lx, y: ly + 3, 'text-anchor': 'middle' }, 'γ')); }
+      if (res.share > 0) { const [x, y] = at(Math.min(1, res.share), R - 31); kids.push(svg('line', { class: `needle${res.photons !== undefined ? ' neutron' : ''}`, x1: cx, y1: cy, x2: x, y2: y })); }
+    }
+    kids.push(svg('circle', { class: 'hub', cx, cy, r: 6 }));
+    d.replaceChildren(...kids);
+  }
+
+  /* ---------- the chart ---------- */
+  const curves = new Map();
+  function curve(kind, k) {                       // ln E and mu (per cm) of a material, at every point the library has
+    const key = kind + '|' + k.key;
+    if (!curves.has(key)) {
+      let x, y;
+      if (kind === 'gamma') {
+        const g = S.grid(k.mat).filter(e => e >= S.EMIN && e <= S.EMAX);
+        x = Float64Array.from(g, Math.log);
+        y = Float64Array.from(g, (e, i) => S.mu(k.mat, i + 1 < g.length && g[i + 1] === e ? e * (1 - 1e-9) : e).total);
+      } else {                                    // the engine's grid, with the two ends of the range added
+        const p = NIM.profile(k.mat), E = [NIM.EMIN, ...p.E, NIM.EMAX];
+        x = Float64Array.from(E, Math.log); y = Float64Array.from([NIM.macro(k.mat, NIM.EMIN), ...p.S, NIM.macro(k.mat, NIM.EMAX)]);
+      }
+      curves.set(key, { x, y });
+    }
+    return curves.get(key);
+  }
+  const value = (k, mu) => state.view === 'half' ? Math.LN2 / mu : mu / k.mat.rho;
+  let geometry = null;
+  function chart() {
+    const r = run, plot = $('#plot');
+    if (!r) return;
+    const W = Math.max(320, Math.round(plot.parentElement.clientWidth)), H = Math.round(Math.min(430, Math.max(270, W * 0.5)));
+    const m = { l: 58, r: 14, t: 10, b: 40 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+    const lo = r.kind === 'gamma' ? S.EMIN : NIM.EMIN, hi = r.kind === 'gamma' ? S.EMAX : NIM.EMAX;
+    const x0 = Math.log(lo), x1 = Math.log(hi), xs = lx => m.l + (lx - x0) / (x1 - x0) * pw;
+    const data = r.kinds.map(k => { const c = curve(r.kind, k); return { k, x: c.x, v: Float64Array.from(c.y, mu => Math.log10(value(k, mu))) }; });
+    let y0 = Infinity, y1 = -Infinity;
+    for (const d of data) for (const v of d.v) { if (v < y0) y0 = v; if (v > y1) y1 = v; }
+    y0 = Math.floor(y0 + 1e-9); y1 = Math.ceil(y1 - 1e-9);
+    const ys = v => m.t + (y1 - v) / (y1 - y0) * ph;
+    const kids = [];
+    const xd0 = Math.ceil(Math.log10(lo) - 1e-9), xd1 = Math.floor(Math.log10(hi) + 1e-9), xstep = Math.ceil((xd1 - xd0 + 1) / Math.max(3, Math.floor(pw / 78)));
+    for (let dcd = xd0; dcd <= xd1; dcd++) {
+      const x = xs(dcd * Math.LN10);
+      kids.push(svg('line', { class: 'grid', x1: x, x2: x, y1: m.t, y2: m.t + ph }));
+      if ((dcd - xd0) % xstep === 0) kids.push(svg('text', { x, y: m.t + ph + 16, 'text-anchor': 'middle' }, NIM.fmtE(10 ** dcd, 1)));
+    }
+    const ystep = Math.ceil((y1 - y0 + 1) / Math.max(3, Math.floor(ph / 26)));
+    for (let dcd = y0; dcd <= y1; dcd++) {
+      const y = ys(dcd);
+      kids.push(svg('line', { class: 'grid', x1: m.l, x2: m.l + pw, y1: y, y2: y }));
+      if ((dcd - y0) % ystep === 0) kids.push(svg('text', { x: m.l - 8, y: y + 4, 'text-anchor': 'end' }, num(10 ** dcd, 1)));
+    }
+    kids.push(svg('text', { x: m.l + pw / 2, y: H - 6, 'text-anchor': 'middle' }, `energy of the ${r.kind === 'gamma' ? 'photon' : 'neutron'}`),
+      svg('text', { x: 12, y: m.t + ph / 2, 'text-anchor': 'middle', transform: `rotate(-90 12 ${m.t + ph / 2})` }, state.view === 'half' ? 'half-value layer, cm' : 'attenuation coefficient, cm²/g'));
+    if (r.kind === 'gamma') for (const l of r.src.lines) kids.push(svg('line', { class: 'line', x1: xs(Math.log(l[0])), x2: xs(Math.log(l[0])), y1: m.t, y2: m.t + ph, 'stroke-opacity': r.src.lines.length > 6 ? 0.45 : 0.9 }));
+    else if (!r.src.spectrum) kids.push(svg('line', { class: 'line', x1: xs(Math.log(r.src.e)), x2: xs(Math.log(r.src.e)), y1: m.t, y2: m.t + ph }));
+    data.forEach((d, i) => {
+      // at most four points a half pixel: the first, the lowest, the highest and the last, in their order
+      const bins = 2 * pw, out = [];
+      let b = -1, first = 0, low = 0, high = 0, last = 0;
+      const flush = () => { if (b >= 0) for (const j of [...new Set([first, low, high, last])].sort((p, q) => p - q)) out.push(`${xs(d.x[j]).toFixed(1)},${ys(d.v[j]).toFixed(1)}`); };
+      for (let j = 0; j < d.x.length; j++) {
+        if (d.x[j] < x0 || d.x[j] > x1) continue;
+        const bin = Math.min(bins - 1, Math.floor((d.x[j] - x0) / (x1 - x0) * bins));
+        if (bin !== b) { flush(); b = bin; first = low = high = j; }
+        if (d.v[j] < d.v[low]) low = j;
+        if (d.v[j] > d.v[high]) high = j;
+        last = j;
+      }
+      flush();
+      kids.push(svg('polyline', { class: `curve c${i + 1}`, points: out.join(' ') }));
+    });
+    kids.push(svg('rect', { class: 'frame', x: m.l, y: m.t, width: pw, height: ph }));
+    geometry = { W, H, m, pw, ph, x0, x1, xs, ys, y0, y1 };
+    plot.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    plot.replaceChildren(...kids, svg('g', { id: 'cross' }));
+    $('#caption').textContent = `${state.view === 'half' ? 'The thickness that halves a narrow beam' : 'The attenuation coefficient by mass'} of ${r.kind === 'gamma' ? 'photons' : 'neutrons'}, in ${r.kinds.length === 1 ? r.kinds[0].low : 'the materials of the wall'}`;
+    $('#legend').replaceChildren(...r.kinds.map((k, i) => el('span', {}, svg('svg', { viewBox: '0 0 18 8', 'aria-hidden': 'true' }, svg('line', { class: `c${i + 1}`, x1: 0, x2: 18, y1: 4, y2: 4, 'stroke-width': 3 })), k.name)));
+    read();
+  }
+  function read() {
+    const r = run, G = geometry, cross = $('#cross');
+    if (!r || !G || !cross) return;
+    if (state.cross === null) { cross.replaceChildren(); $('#at').textContent = ''; return; }
+    const lx = Math.min(G.x1, Math.max(G.x0, state.cross)), E = Math.exp(lx), x = G.xs(lx);
+    const vals = r.kinds.map(k => value(k, r.kind === 'gamma' ? S.mu(k.mat, Math.min(S.EMAX, Math.max(S.EMIN, E))).total : NIM.macro(k.mat, E)));
+    cross.replaceChildren(svg('line', { class: 'cross', x1: x, x2: x, y1: G.m.t, y2: G.m.t + G.ph }),
+      ...vals.map((v, i) => svg('circle', { class: `dot f${i + 1}`, cx: x, cy: Math.min(G.m.t + G.ph, Math.max(G.m.t, G.ys(Math.log10(v)))), r: 4.5 })));
+    $('#at').textContent = `At ${NIM.fmtE(E, 4)}: ` + r.kinds.map((k, i) => `${k.low} ${state.view === 'half' ? thick(vals[i]) : num(vals[i], 4) + ' cm²/g'}`).join(' · ');
+  }
+  {
+    const plot = $('#plot');
+    const to = e => { const G = geometry; if (!G) return; const b = plot.getBoundingClientRect(), x = (e.clientX - b.left) * G.W / b.width; state.cross = G.x0 + (x - G.m.l) / G.pw * (G.x1 - G.x0); read(); };
+    plot.addEventListener('pointermove', to); plot.addEventListener('pointerdown', to);
+    plot.addEventListener('pointerleave', e => { if (e.pointerType === 'mouse') { state.cross = null; read(); } });
+    plot.addEventListener('keydown', e => {
+      const G = geometry; if (!G) return;
+      const step = (G.x1 - G.x0) / (e.shiftKey ? 20 : 200), now = state.cross === null ? (G.x0 + G.x1) / 2 : state.cross;
+      const next = e.key === 'ArrowRight' ? now + step : e.key === 'ArrowLeft' ? now - step : e.key === 'Home' ? G.x0 : e.key === 'End' ? G.x1 : e.key === 'Escape' ? null : undefined;
+      if (next === undefined) return;
+      e.preventDefault(); state.cross = next === null ? null : Math.min(G.x1, Math.max(G.x0, next)); read();
+    });
+  }
+
+  /* ---------- the form ---------- */
+  function sources() {
+    const kind = state.kind, sel = $('#source');
+    const list = kind === 'gamma' ? [...S.GAMMAS.map(g => [g.id, g.name]), ['nuclide', 'another nuclide…'], ['energy', 'one energy…']] : [...S.NEUTRONS.map(n => [n.id, n.name]), ['energy', 'one energy…']];
+    sel.replaceChildren(...list.map(([id, name]) => el('option', { value: id, selected: id === state.source[kind] }, name)));
+    $('#energy-unit').replaceChildren(...EUNIT[kind].map(([u]) => el('option', { value: u, selected: u === state.eunit[kind] }, u)));
+    $('#energy').value = state.energy[kind];
+    $('#own-energy').hidden = state.source[kind] !== 'energy';
+    $('#own-nuclide').hidden = state.source[kind] !== 'nuclide';
+  }
+  function layers(focus) {
+    const list = $('#layers');
+    list.replaceChildren(...state.layers.map((L, i) => {
+      const what = el('select', { class: 'what', 'aria-label': `Material of layer ${i + 1}` }, ...S.PRESETS.map(p => el('option', { value: p.id, selected: p.id === L.preset }, p.name)), el('option', { value: 'own', selected: L.preset === 'own' }, 'a material of your own…'));
+      const th = el('input', { class: 'thick', inputmode: 'decimal', autocomplete: 'off', value: L.thick, 'aria-label': `Thickness of layer ${i + 1}`, 'aria-describedby': `said-${i}` });
+      const unit = el('select', { 'aria-label': `Unit of the thickness of layer ${i + 1}` }, ...Object.keys(UNIT).map(u => el('option', { value: u, selected: u === L.unit }, u)));
+      const gone = el('button', { type: 'button', 'aria-label': `Take layer ${i + 1} away`, disabled: state.layers.length === 1 }, '×');
+      const formula = el('input', { class: 'formula', autocomplete: 'off', spellcheck: 'false', value: L.f, placeholder: 'Bi4Ge3O12', 'aria-label': `Formula of layer ${i + 1}, or parts by mass`, 'aria-describedby': `said-${i}` });
+      const density = el('input', { class: 'density', inputmode: 'decimal', autocomplete: 'off', value: L.rho, placeholder: 'g/cm³', 'aria-label': `Density of layer ${i + 1} in grams per cubic centimetre`, 'aria-describedby': `said-${i}` });
+      const own = el('div', { class: 'own', hidden: L.preset !== 'own' }, formula, density);
+      what.addEventListener('change', () => { L.preset = what.value; own.hidden = L.preset !== 'own'; if (L.preset === 'own' && !(L.f.trim() && L.rho)) formula.focus(); else start(); });
+      th.addEventListener('change', () => { L.thick = th.value; start(); });
+      unit.addEventListener('change', () => { L.unit = unit.value; start(); });
+      formula.addEventListener('change', () => { L.f = formula.value; if (L.rho) start(); });
+      density.addEventListener('change', () => { L.rho = density.value; start(); });
+      gone.addEventListener('click', () => { state.layers.splice(i, 1); layers(Math.min(i, state.layers.length - 1)); start(); });
+      return el('li', {}, el('div', { class: 'fields' }, what, th, unit, gone, own, el('p', { class: 'said', id: `said-${i}`, hidden: true })));
+    }));
+    $('#add').disabled = state.layers.length >= MAX_LAYERS;
+    if (focus !== undefined) list.children[focus].querySelector('select').focus();
+  }
+  $('#ask').addEventListener('submit', e => e.preventDefault());
+  document.querySelectorAll('[name=kind]').forEach(b => b.addEventListener('change', () => { state.kind = b.value; sources(); start(); }));
+  $('#source').addEventListener('change', e => {
+    state.source[state.kind] = e.target.value; sources();
+    if (e.target.value === 'energy' && !state.energy[state.kind]) $('#energy').focus();
+    else if (e.target.value === 'nuclide' && !state.nuclide) $('#nuclide').focus();
+    else start();
+  });
+  $('#energy').addEventListener('change', e => { state.energy[state.kind] = e.target.value; start(); });
+  $('#energy-unit').addEventListener('change', e => { state.eunit[state.kind] = e.target.value; if (state.energy[state.kind]) start(); });
+  const nuclide = () => { state.nuclide = $('#nuclide').value; start(); };
+  $('#nuclide').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); nuclide(); } });
+  $('#nuclide-use').addEventListener('click', nuclide);
+  $('#add').addEventListener('click', () => { const last = state.layers[state.layers.length - 1]; state.layers.push({ preset: last.preset === 'lead' ? 'concrete' : 'lead', f: '', rho: '', thick: last.preset === 'lead' ? '20' : '5', unit: 'cm' }); layers(state.layers.length - 1); start(); });
+  $('#more').addEventListener('click', () => { if (run) { run.target = Math.min(MOST[run.kind], run.target * 10); $('#more').disabled = true; pump(); } });
+  document.querySelectorAll('[name=view]').forEach(b => b.addEventListener('change', () => { state.view = b.value; chart(); }));
+  new ResizeObserver(() => { if (run) { picture(run); chart(); } }).observe($('#figure'));
+
+  sources(); layers(); dial(null);
+  $('#page').hidden = false;
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(() => { if (run) picture(run); });
+  start();
+})();

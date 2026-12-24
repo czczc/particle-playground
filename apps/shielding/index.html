@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Shielding: how much of a γ-ray or neutron source gets through a wall</title>
+<meta name="description" content="Put a wall of lead, concrete, water, polyethylene or any material, in up to six layers, between a γ-ray or neutron source and a counter, and see what gets through: the narrow-beam answer exactly, and the answer with scattering by following photons and neutrons one at a time, the γ rays of the neutrons' captures with them, from the cross sections of ENDF/B-VIII.1.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,600;1,400&family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@400;500&family=Saira+Stencil+One&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/home-link.css">
+</head>
+<body>
+<main>
+  <header class="mast">
+    <a class="playground-home flow" href="../">← Particle Playground</a>
+    <p class="eyebrow">Caution · build your own lead castle</p>
+    <h1>Shielding</h1>
+    <p class="lede">Put a wall between a source and a counter: lead, concrete, water, polyethylene or anything else, in up to six layers. The page says what a narrow beam loses, exactly, and then sends photons or neutrons through the wall one at a time to see what scattering adds.</p>
+    <p id="wait" class="hint"></p>
+  </header>
+
+  <div id="page" hidden>
+    <figure class="placard">
+      <div class="stripes" aria-hidden="true"></div>
+      <div class="scene">
+        <canvas id="castle" role="img" aria-labelledby="castle-cap"></canvas>
+        <div class="meter">
+          <svg id="dial" viewBox="0 0 220 150" role="img" aria-labelledby="dial-read"></svg>
+          <p id="dial-read" class="dial-read"></p>
+        </div>
+      </div>
+      <figcaption id="castle-cap"></figcaption>
+    </figure>
+    <p class="hint" id="castle-help">The wall is drawn to scale and goes on without end upwards and downwards. A black line is a neutron, a magenta line a photon, whether from the source on the left or born where a neutron was captured; a dot is where one ended. The needle is the reading behind the wall (black for neutrons, magenta for photons), the small mark what a narrow beam would give.</p>
+
+    <form id="ask" class="console" novalidate>
+      <fieldset>
+        <legend>The source</legend>
+        <div class="row">
+          <label><input type="radio" name="kind" value="gamma" checked> γ rays</label>
+          <label><input type="radio" name="kind" value="neutron"> neutrons</label>
+        </div>
+        <label for="source">Which</label>
+        <select id="source"></select>
+        <div id="own-energy" class="row" hidden>
+          <label for="energy">Energy</label>
+          <input id="energy" inputmode="decimal" size="8" autocomplete="off" aria-describedby="source-said">
+          <select id="energy-unit" aria-label="Unit of the energy"></select>
+        </div>
+        <div id="own-nuclide" class="row" hidden>
+          <label for="nuclide">Nuclide</label>
+          <input id="nuclide" size="9" autocomplete="off" spellcheck="false" placeholder="Eu-152" aria-describedby="source-said">
+          <button type="button" id="nuclide-use">Use it</button>
+        </div>
+        <p id="source-said" class="said" hidden></p>
+        <p id="source-note" class="hint"></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>The wall, from the source outwards</legend>
+        <ol id="layers" class="layers"></ol>
+        <button type="button" id="add">Add a layer</button>
+        <p id="wall-said" class="said" hidden></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>The count</legend>
+        <label for="progress" id="progress-label">Sent through the wall</label>
+        <progress id="progress" max="1" value="0"></progress>
+        <p id="count" class="reading" role="status"></p>
+        <button type="button" id="more">Send ten times more</button>
+        <p class="hint">The same wall and source always give the same numbers: the lots are drawn from a fixed start.</p>
+      </fieldset>
+    </form>
+
+    <section aria-labelledby="read-h">
+      <h2 id="read-h">The reading</h2>
+      <div id="tiles" class="tiles"></div>
+      <p id="read-note" class="hint"></p>
+    </section>
+
+    <section aria-labelledby="fate-h">
+      <h2 id="fate-h">What became of them</h2>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="fate-h"><table id="fates"><thead></thead><tbody></tbody></table></div>
+      <p id="fate-note" class="hint"></p>
+    </section>
+
+    <section aria-labelledby="lines-h">
+      <h2 id="lines-h">Line by line, for a narrow beam</h2>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="lines-h"><table id="lines"><thead></thead><tbody></tbody></table></div>
+      <p id="lines-note" class="hint"></p>
+    </section>
+
+    <section aria-labelledby="chart-h">
+      <h2 id="chart-h">The half-value layer at every energy</h2>
+      <div class="row options">
+        <label><input type="radio" name="view" value="half" checked> the thickness that halves a narrow beam, cm</label>
+        <label><input type="radio" name="view" value="mass"> the attenuation coefficient by mass, cm²/g</label>
+      </div>
+      <figure id="figure">
+        <figcaption id="caption"></figcaption>
+        <p id="at" class="reading" role="status"></p>
+        <div id="legend" class="legend"></div>
+        <svg id="plot" tabindex="0" role="application" aria-labelledby="caption" aria-describedby="plot-help"></svg>
+        <p id="plot-help" class="hint">Point at the chart, or use the arrow keys with the chart in focus, to read the curves at an energy. The upright lines are the source's energies.</p>
+      </figure>
+    </section>
+  </div>
+
+  <section aria-label="How the numbers are made" class="prose about">
+    <details>
+    <summary>How it is worked out</summary>
+    <p><strong>A narrow beam</strong> loses every photon or neutron that does anything at all in the wall, so the share left is e<sup>−μd</sup>, layer by layer, with μ the chance of an interaction per centimetre. For a photon μ is the sum of coherent and incoherent scattering, photoelectric absorption and pair production on each element, from the photo-atomic sublibrary of ENDF/B-VIII.1, 1 keV to 20 MeV; for a neutron it is the total cross section of each nuclide at room temperature, from the same library as Los Alamos processed it. This part is exact for the library: it is a formula, with no chance in it. The half-value layer is ln 2/μ.</p>
+    <p><strong>A broad beam</strong> also sends on what it scatters, and a counter behind a real wall sees that too. Here it is found by following the photons or neutrons one at a time through the layers, square on to the wall, which is as wide as you like: where each interacts and with what is drawn by lot from the cross sections, and what leaves the far side is counted. The numbers from this carry the statistical uncertainty written beside them, and sending more makes it smaller.</p>
+    <p><strong>A photon</strong> is followed through Compton scattering, with the angle and energy of Klein and Nishina's formula for a free electron at rest and the library's cross section; through photoelectric absorption, which ends it; and through pair production, which ends it and starts two photons of 511 keV back to back from the same spot. A coherent scattering barely turns a photon and is passed over: the photon goes straight on. Electrons are not followed, so there is no bremsstrahlung and no fluorescence.</p>
+    <p><strong>The reading for γ rays</strong> is the kerma in air just behind the wall, as a share of what it is with no wall: each photon leaving counts with its energy, with the share of that energy it would hand to electrons in air, and with one over the cosine of its angle to the wall (a photon crossing at a slant passes through more of a thin layer of air). The scatter factor is that reading over the narrow beam's.</p>
+    <p><strong>A neutron</strong> is followed by the engine of <a href="../neutron-in-matter/">A Neutron in Matter</a>, whose page says how: elastic scattering with the library's angles, capture and the other absorptions, and every other reaction with a neutron out as one channel a nuclide. Its reading here is the number of neutrons leaving the far side per neutron sent, sorted by their energy; it is not a dose.</p>
+    <p><strong>The γ rays of a neutron's capture</strong> are born where the neutron ended and followed like any other photon, so that a layer behind the one that captures can be seen to stop them. Their lines are those of CapGam, the NNDC's collection for thermal capture, used whatever the neutron's energy was. A capture gives the lines in CapGam's proportions, scaled so that their energy adds up to what the capture releases: the listed lines of hydrogen, carbon, oxygen, silicon or iron carry all of it within a few percent, but those of cadmium or gadolinium only about a third, the rest being lines too weak and many to resolve, and there each listed line is given about three times as often. The number of photons of one capture is drawn by lot around that mean, so the energy is right on average and not capture by capture. Boron-10 takes most of its neutrons by (n,α), and in 93.7% of those leaves ⁷Li in its first level, which gives one photon of 478 keV: that photon is followed too. The reading is the kerma in air these photons give just behind the wall, in pGy for one neutron sent on each cm² of the wall.</p>
+    <p><strong>A source's lines</strong> are those of the decay data of ENDF/B-VIII.1 that the site has: γ rays, X-rays and annihilation photons of 10 keV and more, per decay, leaving out any weaker than one in a thousand decays. They are those of the nuclide named alone, not of what it decays to, but for ¹³⁷Cs, which is given the lines of its daughter ¹³⁷ᵐBa. The fission neutrons have the spectrum Cranberg and others fitted to ²³⁵U, e<sup>−E/0.965</sup> sinh √(2.29 E) with E in MeV (<cite>Physical Review</cite> 103, 662, 1956).</p>
+    </details>
+
+    <details>
+    <summary>How far to trust it</summary>
+    <ul>
+      <li><strong>The attenuation coefficients</strong> were compared with NIST's tables (Hubbell and Seltzer) for the 84 elements here up to uranium. From 100 keV to 20 MeV, 1,676 of 1,679 values are within 1% and nine in ten within 0.3%; the three others are thorium, protactinium and uranium at 100 keV, just under their K edges, 2.6 to 3.3% lower here. Below 100 keV and away from the absorption edges, 1,347 of 1,448 are within 1% and all but 16 within 5%; the library's edges are not at quite the energies of NIST's. Air, water and polyethylene are within 0.3% from 10 keV up.</li>
+      <li><strong>The energy handed to electrons in air</strong>, which weighs the reading, is within 1.4% of NIST's energy-absorption coefficient from 10 keV to 2 MeV (lowest near 80 keV, where the binding of the electrons matters and is left out here). Above that it is higher than NIST's, 3.6% at 10 MeV and 7.7% at 20 MeV, by what the electrons radiate away again. The reading is a ratio of two such numbers, so most of this cancels.</li>
+      <li><strong>The scatter added to a photon beam has not been compared with published build-up factors</strong>, which are for a point source inside the material and not for a beam on a wall. What was checked: the untouched share comes out as the formula's, the energy sent equals the energy through, back and left in the layers, and the scattering shares the energy as Klein and Nishina's cross section says.</li>
+      <li><strong>Above a few MeV in heavy materials</strong> the reading is too low, by an amount not worked out here: the electrons a photon makes there radiate photons of their own, which are not followed.</li>
+      <li><strong>Under about 100 keV</strong> three things left out begin to count: the fluorescence X-rays of the absorber (lead's are at 73 to 88 keV), the turning of a coherently scattered photon, and the binding of the electrons in a Compton scattering.</li>
+      <li><strong>Neutrons</strong>: the limits are those of A Neutron in Matter. The neutrons behind the wall are counted, not turned into a dose, so their dose and that of the capture γ rays cannot be added or compared here.</li>
+      <li><strong>Capture γ rays</strong>: CapGam has lines for 254 target nuclides, 182 of them per 100 captures and 72 only relative to each other, which the scaling to the energy released makes up for. Of those per 100 captures, 63 carry the energy released within 10% as listed and 74 less than half of it. It has no lines for 62 of the 288 natural nuclides here, among them ²⁰⁶Pb and ²⁰⁷Pb and most isotopes of tin, mercury and xenon: a capture in one of those gives nothing here, and the table counts such captures. Not followed at all: the γ rays of fast neutrons scattering inelastically, which in iron or lead are a source of their own.</li>
+      <li><strong>A very thick wall</strong> lets through fewer than can be counted: where none of those sent arrives, the page says only what the share is under.</li>
+    </ul>
+    <p class="hint">NIST's tables are its Standard Reference Database 126 and are not reproduced here: the page was compared with them, and they are at <a href="https://physics.nist.gov/PhysRefData/XrayMassCoef/tab3.html">physics.nist.gov</a>.</p>
+    </details>
+
+    <details>
+    <summary>Where the numbers are from</summary>
+    <p>Photons: the photo-atomic sublibrary of <a href="https://www.nndc.bnl.gov/endf-releases/?version=B-VIII.1">ENDF/B-VIII.1</a> (the Livermore Evaluated Photon Data Library of D. E. Cullen and others), as the National Nuclear Data Center distributes it. Neutrons: the neutron sublibrary of the same release at 293.6 K, as Los Alamos processed it (Lib81). The lines of the sources: its decay sublibrary. Capture γ rays: <a href="https://www.nndc.bnl.gov/capgam/">CapGam</a> (NNDC), with the energy a capture releases from NIST's atomic masses; the share of boron-10's (n,α) that gives a photon from the library's two cross sections at 0.0253 eV, and the photon's energy, 477.612 keV, from ENSDF. Densities of the ready materials: the PDG's, and those of A Neutron in Matter. The air is dry air near sea level, by mass 75.5268% nitrogen, 23.1781% oxygen, 1.2827% argon and 0.0124% carbon.</p>
+    </details>
+  </section>
+</main>
+
+<script type="module">
+import { ask, scripts } from '../static/app-data.js';
+const wait = document.querySelector('#wait');
+window.NIM_INDEX = await ask('../api/neutron-in-matter/index', wait, 'the list of elements');
+wait.remove();
+await scripts('../neutron-in-matter/core.js', 'core.js', 'app.js');
+</script>
+</body>
+</html>
