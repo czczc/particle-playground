@@ -1,6 +1,6 @@
-// Checks of data.js against NuDat's raw file, and of core.js against NuDat's own columns and known values.
+// Checks of core.js against NuDat's own columns and known values.
 //   node tools/check.mjs
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -12,27 +12,7 @@ const at = (s) => E.find(s).i;
 const val = (f, s) => { const c = E.compile(f); if (!c.ok) throw new Error(f + ': ' + c.err); return c.f(at(s)); };
 const near = (a, b, tol) => Math.abs(a - b) <= tol;
 
-// 1. data.js against the raw file, nuclide by nuclide
-{
-  const rawPath = join(here, '..', '..', '..', 'data', 'raw', 'nudat', 'output.json');     // the playground's copy of NuDat's file
-  if (existsSync(rawPath)) {
-    const raw = JSON.parse(readFileSync(rawPath, 'utf8')).nuclides;
-    let n = 0, bad = 0;
-    const pairs = [['qb', (x) => x.qValues?.betaMinus], ['qec', (x) => x.qValues?.electronCapture], ['qa', (x) => x.qValues?.alpha], ['sn', (x) => x.separationEnergies?.neutronSeparationEnergy],
-      ['s2n', (x) => x.separationEnergies?.twoNeutronSeparationEnergy], ['bea', (x) => x.bindingEnergy], ['e2', (x) => x.excitedStateEnergies?.firstTwoPlusEnergy], ['fy235', (x) => x.fissionYields?.FY235U]];
-    for (const x of raw) {
-      const i = E.index(x.z, x.n); if (i < 0) { bad++; continue; }
-      const g = (x.levels || []).find((l) => l.energy.value === 0) || (x.levels || [])[0];
-      const t = g?.halflife?.inSeconds?.value;
-      if (t !== undefined) { n++; if (!near(E.T[i] / t, 1, 1e-5)) bad++; }
-      if (g && String(g.halflife?.value).toUpperCase() === 'STABLE') { n++; if (E.T[i] !== Infinity) bad++; }
-      if (g?.massExcess) { n++; if (!near(E.col.me[i], +g.massExcess.value, 1e-3)) bad++; }
-      for (const [k, get] of pairs) { const o = get(x); if (o) { n++; if (!near(E.col[k][i], +o.value, Math.abs(+o.value) * 1e-6 + 1e-9)) bad++; } else if (!isNaN(E.col[k][i])) bad++; }
-    }
-    console.log(`1. data.js against NuDat's file: ${raw.length} nuclides, ${n} numbers compared, ${bad} differ`);
-    ok(bad === 0 && raw.length === E.count, 'data.js differs from the raw file');
-  } else console.log('1. skipped: tools/raw/output.json is not here (python3 tools/fetch.py)');
-}
+// 1. data.js against NuDat, nuclide by nuclide: in the site's tests (tests/test_apps.py)
 
 // 2. reactions worked out from the mass excesses, against the columns NuDat lists itself
 {

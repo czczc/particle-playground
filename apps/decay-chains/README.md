@@ -53,7 +53,7 @@ A link such as `index.html#222Rn` or `index.html#99mTc` opens on that nuclide or
 - `lines.js`: γ and α lines from ENSDF, 101,035 lines for 2,987 decays (1.4 MB).
 - `tools/fetch.py` downloads NuDat's `data/output.json` (12 MB) and the ENSDF distribution (42 MB) into `tools/raw/`
   (not in git); `tools/bake.py [date]` packs both, with `tools/ensdf_decay.py` reading ENSDF;
-  `node tools/check.mjs` checks `data.js` against the raw file and checks the logic.
+  `node tools/check.mjs` checks the logic; the site's tests check `data.js` against NuDat.
 
 ## What the data can and cannot say
 

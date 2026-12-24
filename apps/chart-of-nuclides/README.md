@@ -51,8 +51,8 @@ NuDat 3 (National Nuclear Data Center, Brookhaven), https://www.nndc.bnl.gov/nud
 3,614 nuclides, 253 stable, 2,892 more with a half-life, 3,355 with a mass excess. γ lines: ENSDF decay datasets,
 distribution of 7 December 2026, as read for `decay-chains/`.
 
-- Everything in `data.js` except the γ lines is NuDat's number, unchanged (`check.mjs` compares 28,431 of them with
-  the raw file).
+- Everything in `data.js` except the γ lines is NuDat's number, unchanged (the site's tests compare 28,431 of them with
+  NuDat in the database).
 - Reaction Q values use NuDat's atomic mass excesses, ground state to ground state. `check.mjs` compares them with
   the columns NuDat lists itself (Sn, Sp, S2n, S2p, Qα, Qε, Qβ−, Qβ+): they agree within 1.4 keV over about 3,000
   nuclides each. The threshold is the exact kinematic one for a target at rest; no Coulomb barrier, no selection
@@ -70,6 +70,6 @@ distribution of 7 December 2026, as read for `decay-chains/`.
 
 ## Checked
 
-`node tools/check.mjs`: data against the raw file; reaction Q against NuDat's columns; known values (deuteron
+`node tools/check.mjs` (the data against NuDat is in the site's tests, `tests/test_apps.py`): reaction Q against NuDat's columns; known values (deuteron
 binding 2224.57 keV, inverse beta decay threshold 1806.08, ⁷¹Ga 232.47, ³⁷Cl 813.88, d–t 17589.30, ¹³⁶Xe Q(2β)
 2457.91); the formula language; 33 nuclides in nature that can decay only by double β−; γ lines of ¹³⁷Cs, ⁶⁰Co, ⁴⁰K.

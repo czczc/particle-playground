@@ -1,4 +1,4 @@
-// node tools/check.mjs : checks core.js against the raw NuDat file and against results known independently.
+// node tools/check.mjs : checks core.js against results known independently.
 import fs from 'node:fs'; import path from 'node:path'; import vm from 'node:vm'; import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const ctx = { Math, Map, Set, Float64Array, String, Number, isNaN, Infinity, console }; ctx.globalThis = ctx; ctx.window = ctx;
@@ -13,18 +13,7 @@ const node = (nt, name) => nt.nodes.find(nd => nd.st.name === name);
 const lost = (nt, ev) => nt.edges.reduce((s, e) => s + (e.to < 0 ? e.share * ev.gone[e.from] : 0), 0);
 const total = (nt, ev) => ev.here.reduce((s, x) => s + x, 0) + lost(nt, ev);
 
-// 1. the packed data against the raw file: every mode and percentage
-const rawPath = path.join(here, '..', '..', '..', 'data', 'raw', 'nudat', 'output.json');     // the playground's copy of NuDat's file
-if (fs.existsSync(rawPath)) {
-  const raw = JSON.parse(fs.readFileSync(rawPath, 'utf8')).nuclides; let modes = 0, diff = 0;
-  for (const x of raw) {
-    const L = x.levels || [], g = L.find(l => l.energy.value === 0) || L[0], u = E.get(x.z, x.n);
-    const ms = g ? ((g.decayModes || {}).observed || []) : [];
-    if (ms.length !== u.modes.length) diff++;
-    for (const m of ms) { modes++; if (!u.modes.some(v => v[0] === m.mode && v[1] === m.value)) diff++; }
-  }
-  ok(raw.length === E.nuc.length && diff === 0, `${E.nuc.length} nuclides and ${modes} decay modes match the raw file`);
-} else console.log('skip raw comparison (run tools/fetch.py)');
+// 1. the packed data against NuDat, every mode and percentage: in the site's tests (tests/test_apps.py)
 
 // 2. branches
 let worst = 0, rest = 0, notgiven = 0, scaled = 0, limits = 0;

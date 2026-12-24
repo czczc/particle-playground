@@ -24,8 +24,8 @@ Open `index.html`. It loads `data.js` (184 KB) and fonts from Google Fonts.
   `tools/technique.txt`.
 - `tools/technique.txt`: the PDG's own key to its technique codes, as downloaded from
   https://pdg.lbl.gov/rpp/encoders/technique.txt ("report generated November 17, 2014").
-- `tools/check.py`: recounts the measurements per code and year straight from the SQLite
-  file. `python3 -I tools/check.py /path/to/pdgall-2026.0.sqlite`
+- The site's tests (`tests/test_apps.py`) recount the measurements per code and year straight from
+  the SQLite file.
 - `tools/check.mjs`: checks the bills and the setting rule. `node tools/check.mjs`
 
 ## What is counted, and the rules that are this page's

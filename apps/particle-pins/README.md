@@ -17,7 +17,7 @@ Open `index.html`. It needs the network for three.js (jsDelivr) and two Google f
 - `core.js`: the numbers, free of drawing: names, lifetimes, places, threads and fits, search.
 - `data.js`: built by `tools/bake.py`; do not edit by hand.
 - `tools/bake.py`: `python3 -I tools/bake.py /path/to/pdgall-2026.0.sqlite` (`-v` lists every pin)
-- `tools/check.py`: compares every packed number and spin with its row in the SQLite file.
+- The site's tests (`tests/test_apps.py`) compare every packed number and spin with its row in the SQLite file.
 - `tools/check.mjs`: `node tools/check.mjs`, the engine against known values.
 
 Address: `#v=life|spin`, `r=light|charm|beauty|upsilon` (stretch of the spin view), `p=` a PDG

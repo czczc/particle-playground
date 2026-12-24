@@ -44,7 +44,9 @@ steps that built its bundle.
 The nuclear apps' scripts keep their own rules. `playground/build/export.py` hands them the database in
 the shapes they were written for: NuDat's records, and ENSDF datasets and ENDF files as their readers
 returned them.
-Each app's own check is `node tools/check.mjs` in its folder (and `tools/check.py` where there is one).
+`uv run pytest` checks the apps too (`tests/test_apps.py`): what four of them are handed against the
+databases, and every app's calculations. Those are JavaScript that runs in the browser, so their checks
+are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node.
 
 ## Pages and API
 
@@ -151,7 +153,9 @@ uv run pytest
 ```
 
 With `data/` built, the tests also compare every number in `nuclear.sqlite` with NuDat's file and
-count its ENSDF records against the archive. Without it those tests are skipped.
+count its ENSDF records against the archive. Without it those tests are skipped. With the apps' bundles
+built and node installed, they run each app's checks as well, except A Neutron in Matter's, which takes
+most of a minute: `node tools/check.mjs` in its folder runs it.
 
 ## Layout
 
