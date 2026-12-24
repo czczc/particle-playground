@@ -407,6 +407,26 @@ def api_sprocess(con: sqlite3.Connection = Depends(app_db)) -> Response:
     return Response(json.dumps(appdata.sprocess(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
 
 
+@app.get("/api/stopping-power/materials")
+def api_stopping_materials(con: sqlite3.Connection = Depends(app_db)) -> dict:
+    """Stopping Power: the particles (mass in MeV, charge) and the materials of the PDG's Atomic and Nuclear
+    Properties of Materials. A material: its density (g/cm³), mean excitation energy `i_ev` (eV), Sternheimer's
+    density-effect parameters `cbar`, `x0`, `x1`, `a`, `k`, `delta0` at `density_fit` (`cbar` 0: the file has none),
+    and `parts`: [Z, atoms in the formula, share of the mass]. `atoms`: Z → [symbol, atomic weight, mean excitation
+    energy of the element, its state]."""
+    return appdata.stopping_materials(con)
+
+
+@app.get("/api/stopping-power/muons/{name}")
+def api_stopping_muons(name: str, con: sqlite3.Connection = Depends(app_db)) -> dict:
+    """Stopping Power: the PDG's muon table of a material (`argon_liquid`), by columns. `t`, `p`: kinetic energy and
+    momentum, MeV and MeV/c; `ionization`, `brems`, `pair`, `photonuclear`, `radiative`, `total`, `restricted`:
+    MeV cm²/g; `csda`: range in g/cm²; `b`: the table of b(E), `e` in GeV and the four b in 10⁻⁶ cm²/g."""
+    if table := appdata.stopping_muons(con, name):
+        return table
+    raise HTTPException(404, f"No muon table for a material called {name!r}")
+
+
 
 # ---- pages ----
 

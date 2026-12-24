@@ -609,6 +609,34 @@ def test_a_neutron_in_matter_asks_for_its_elements():
 
 
 @apps_built
+def test_stopping_power_asks_for_its_materials():
+    s = client.get("/api/stopping-power/materials").json()
+    assert (len(s["materials"]), len(s["particles"]), len(s["atoms"])) == (359, 10, 118)
+    argon = next(m for m in s["materials"] if m["name"] == "argon_liquid")
+    assert {k: argon[k] for k in ("id", "title", "state", "density", "i_ev", "z_over_a", "cbar", "x0", "x1", "a", "k", "delta0", "parts")} == {
+        "id": 289, "title": "argon liquid (Ar)", "state": "liquid", "density": 1.396, "i_ev": 188.0, "z_over_a": 0.45059,
+        "cbar": 5.2146, "x0": 0.2, "x1": 3.0, "a": 0.19559, "k": 3.0, "delta0": 0.0, "parts": [[18, 1.0, 1.0]]}
+    assert (argon["minimum"], argon["minimum_t"], argon["critical"]) == (1.508, 266.4, 484500.0)        # the PDG's muon table
+    water = next(m for m in s["materials"] if m["name"] == "water_liquid")
+    assert water["title"] == "water (liquid) (H₂O)" and water["parts"] == [[1, 2.0, 0.111894], [8, 1.000044, 0.888106]]
+    assert s["atoms"]["18"] == ["Ar", 39.948, 188.0, "gas"]
+    masses = {p["name"]: (p["mass"], p["charge"]) for p in s["particles"]}
+    assert masses["mu"] == (105.6583755, 1) and masses["p"] == (938.27208943, 1) and masses["alpha"][1] == 2
+    assert abs(masses["alpha"][0] - 3727.3794) < 2e-4 and abs(masses["d"][0] - 1875.6129) < 2e-4
+    t = client.get("/api/stopping-power/muons/argon_liquid").json()
+    k = t["t"].index(100.0)
+    assert (len(t["t"]), t["ionization"][k], t["total"][k], t["csda"][k], t["delta"][k]) == (145, 1.669, 1.670, 42.50, 0.0010)
+    assert t["b"]["e"][:2] == [2.0, 5.0] and t["b"]["total"][:2] == [1.2751, 1.9093]
+    # an electron's radiative loss in each element up to fermium: Seltzer and Berger's spectra, integrated by the build
+    lost = s["radiative"]
+    assert (len(lost["t"]), lost["t"][0], lost["t"][-1], sorted(map(int, lost["z"])) == list(range(1, 101))) == (57, 0.001, 10000.0, True)
+    assert [lost["z"]["18"][lost["t"].index(t)] for t in (1.0, 100.0)] == [0.0273588, 4.59778]
+    assert client.get("/api/stopping-power/muons/hydrogen_gas").status_code == 404           # the PDG's site has no table of it
+    assert client.get("/api/stopping-power/muons/unobtainium").status_code == 404
+    assert 'href="/stopping-power/"' in client.get("/").text
+
+
+@apps_built
 def test_the_s_process_asks_for_its_nuclides():
     s = client.get("/api/s-process/nuclides").json()
     assert {k: v for k, v in s.items() if k not in ("nuc", "sym", "names", "el")} == {

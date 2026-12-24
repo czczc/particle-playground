@@ -7,7 +7,7 @@ Center (nuclides, levels, gamma rays, decays, cross sections) and the Particle
 Data Group (particles, their properties and the measurements behind them).
 
 So far: the data layer for nuclides and particles, a page for every nuclide and every particle, one
-search across both, the same data as JSON, and the ten apps.
+search across both, the same data as JSON, and the eleven apps.
 
 ## Apps
 
@@ -43,6 +43,7 @@ uv run python -m playground.build apps decay-chains
 | `reactor-antineutrinos` | `nuclear.sqlite`: ENDF/B-VIII.1 fission yields and decay data | its nuclides in `apps.sqlite` |
 | `neutron-in-matter` | Los Alamos's tables of ENDF/B-VIII.1 at 293.6 K in `data/raw/lib81/` (`fetch lib81`); NIST's abundances from `nuclear.sqlite`; the chart's element names | its elements, nuclides and bound hydrogen in `apps.sqlite` |
 | `s-process` | the same tables; NuDat as the chart has it in `apps.sqlite`; solar abundances and a table to compare with from two papers (`fetch arxiv`) | its nuclides in `apps.sqlite` |
+| `stopping-power` | the PDG's *Atomic and Nuclear Properties of Materials*: its material file and muon tables (`fetch materials`); particle masses from the PDG's database | its materials and muon tables in `apps.sqlite`; the loss and range are worked out in the page |
 
 The last two read Los Alamos's tables and not the database: one needs the angular and energy distributions,
 which the database does not hold, and the other averages the capture cross section over the tables' full
@@ -74,6 +75,7 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/api/lib81/{name}`, `/api/lib81/{name}/{mt}?state=` | a nuclide's neutron cross sections in ENDF/B-VIII.1 at 293.6 K (Los Alamos's Lib81), in the tables' own numbers, MeV and barns: its tables and the reactions each has, by ENDF reaction number; one reaction's curve, thinned to 1% |
 | `/api/neutron-in-matter/index`, `/api/neutron-in-matter/element/{symbol}`, `/api/neutron-in-matter/bound/{name}` | for A Neutron in Matter: its elements with their isotopes and abundances; one element's cross sections, elastic angles and outgoing-neutron summaries, packed; hydrogen bound in water or polyethylene |
 | `/api/s-process/nuclides` | for The s-process: the nuclides from iron to polonium with Maxwellian-averaged capture cross sections at 14 thermal energies, half-lives, decays followed and solar abundances |
+| `/api/stopping-power/materials`, `/api/stopping-power/muons/{material}` | for Stopping Power: the particles, the 359 materials with their mean excitation energies and density-effect parameters, and the PDG's muon table of a material |
 | `/api/decay-chains/nuclides`, `/api/decay-chains/lines?states=`, `/api/decay-chains/lines/near?energy=&window=&kind=&least=` | for Decay Chains: every nuclide with its half-life, modes, isomers and isomer feeding; the γ and α lines of the decays of the states asked for; the lines near an energy |
 | `/api/capture-skyline/datasets`, `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Capture Skyline: every CapGam dataset with its lines, cross section and the product's neutron separation energy, packed from the CapGam and NIST tables; the level schemes there are, in brief; one of them whole |
 | `/api/pdg-history/index`, `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: the tree of identifiers; every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
@@ -108,14 +110,17 @@ Three SQLite files in `data/` (not in git), opened read-only by the app:
 
 ```bash
 uv run python -m playground.build fetch    # downloads into data/raw/ (6.1 GB kept; see below)
-uv run python -m playground.build fetch endf   # or one source: nudat, ensdf, capgam, endf, lib81, arxiv
+uv run python -m playground.build fetch endf   # or one source: nudat, ensdf, capgam, endf, lib81, arxiv, materials
 uv run python -m playground.build          # writes data/nuclear.sqlite (292 MB, about 75 s; needs numpy)
 ```
 
 `fetch lib81` reads 22 GB from Los Alamos (three archives, about ten minutes on a fast line) and keeps 6 GB: the
 archives are read as they arrive, each is checked against the sha512 its page gives, and only the tables at
-293.6 K are written. `fetch arxiv` needs `pdftotext` (poppler). CapGam is 288 requests, two minutes. All the
-rest is 106 MB.
+293.6 K are written. `fetch arxiv` needs `pdftotext` (poppler). CapGam is 288 requests, two minutes. `fetch
+materials` is 717 small files from the PDG, one from the OpenMC code's repository and 430 requests to NIST a second
+apart, ten minutes and 22 MB; NIST's
+tables are its Standard Reference Data, kept on the build machine for the Stopping Power app's check and never
+served or committed (see `apps/stopping-power/README.md`). All the rest is 106 MB.
 
 `nuclear.sqlite` so far has five sources. `source` records the address, date and checksum of each.
 
@@ -207,6 +212,7 @@ The column comments are in `playground/build/nudat.py`, `ensdf.py`, `capgam.py`,
 | `reactor_antineutrinos_nuclide`, `_fuel` | 1,324, 4 | per fission product: yields for four fuels, half-life, decay modes, β⁻ branches (for 273, fitted to the library's continuous spectrum) | `apps/reactor-antineutrinos/tools/tables.py`, from `tools/bake.py` and `tools/fit.mjs` |
 | `neutron_in_matter_nuclide`, `_element`, `_bound`, `_info` | 289, 84, 2, 8 | per nuclide of NIST's table of isotopic compositions, and tritium: five cross sections on a grid thinned to 1% (1,673,459 points in all), elastic angles, and a summary of every other neutron-producing reaction; hydrogen bound in water and in polyethylene | `apps/neutron-in-matter/tools/bake.py` |
 | `s_process_nuclide`, `_element`, `_info` | 399, 85, 7 | per nuclide from iron to polonium: half-life, decays followed, the Maxwellian-averaged (n,γ) cross section at 14 thermal energies, solar abundance, KADoNiS at 30 keV | `apps/s-process/tools/bake.py` |
+| `stopping_power_material`, `_element`, `_atom`, `_muon`, `_b`, `_brems`, `_particle`, `_info` | 359, 912, 118, 51,910, 5,370, 5,700, 10, 7 | the PDG's materials (density, mean excitation energy, Sternheimer's density-effect parameters), what each is made of, the elements, the rows of the muon tables and of the tables of b(E), an electron's radiative loss in each element up to fermium at 57 energies (Seltzer and Berger's spectra, integrated), the particles' masses |
 | `particle_pins_pin`, `_left`, `_info` | 397, 41, 5 | per particle entry with a mass: the mass and the width or lifetime taken (MeV, seconds, and the Review's text), quantum numbers, charges, quark content; the entries left out and why; the PDG's citation | `apps/particle-pins/tools/bake.py` |
 
 The column comments are in those scripts. `data/work/` holds what one stage of an app's build hands to the next

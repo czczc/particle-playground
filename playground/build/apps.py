@@ -25,6 +25,8 @@ BUILDS = {
     # the two cross-section apps read Los Alamos's tables themselves (`fetch lib81`), and the chart's tables for names
     "neutron-in-matter": [*PYTHON, "tools/bake.py", DATA / "raw" / "lib81", NUCLEAR, APPDATA],
     "s-process": [*PYTHON, "tools/bake.py", DATA / "raw" / "lib81", APPDATA, DATA / "raw" / "arxiv" / "lodders.txt", DATA / "raw" / "arxiv" / "pritychenko.txt"],
+    # the PDG's material files (`fetch materials`)
+    "stopping-power": [*PYTHON, "tools/bake.py", DATA / "raw" / "materials" / "pdg", DATA / "raw" / "materials" / "openmc" / "BREMX.DAT", PDG, NUCLEAR, APPDATA],
 }
 
 

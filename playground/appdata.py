@@ -220,3 +220,37 @@ def sprocess(con: sqlite3.Connection) -> dict:
         "nuc": [[r["z"], r["a"], r["half_life"], r["half_life_text"], json.loads(r["decays"]), load(r["macs"]), r["solar"], r["reachable"],
                  json.loads(r["isomers"]), load(r["kadonis"]), r["tower"]] for r in con.execute("SELECT * FROM s_process_nuclide ORDER BY idx")],
     }
+
+
+def stopping_materials(con: sqlite3.Connection) -> dict:
+    """The stopping-power app's whole set but the muon tables: {source, url, method, parameters, bremsstrahlung,
+    electron, u, particles, atoms, radiative, materials}. radiative: {t: kinetic energies in MeV, z: {Z: an electron's
+    radiative loss in that element at each, MeV cm2/g}}. A particle: {name, label, mass (MeV), mass_text, charge, source}. atoms: Z ->
+    [symbol, atomic weight, mean excitation energy of the element's own entry (eV), its state]. A material: the columns
+    of stopping_power_material, `used` as a list, and parts: [[Z, atoms in the formula, share of the mass]]."""
+    out = {k: json.loads(v) for k, v in con.execute("SELECT name, value FROM stopping_power_info")}
+    parts = {}
+    for r in con.execute("SELECT material_id, z, atoms, weight FROM stopping_power_element ORDER BY material_id, sort"):
+        parts.setdefault(r[0], []).append(list(r[1:]))
+    lost = {}
+    for z, loss in con.execute("SELECT z, loss FROM stopping_power_brems ORDER BY z, t"):
+        lost.setdefault(z, []).append(float(f"{loss:.6g}"))
+    return out | {
+        "radiative": {"t": [r[0] for r in con.execute("SELECT DISTINCT t FROM stopping_power_brems ORDER BY t")], "z": lost},
+        "particles": [dict(r) for r in con.execute("SELECT name, label, mass, mass_text, charge, source FROM stopping_power_particle ORDER BY sort")],
+        "atoms": {r["z"]: [r["symbol"], r["weight"], r["i_ev"], r["state"]] for r in con.execute("SELECT * FROM stopping_power_atom ORDER BY z")},
+        "materials": [dict(r) | {"used": r["used"] and json.loads(r["used"]), "parts": parts[r["id"]]}
+                      for r in con.execute("SELECT * FROM stopping_power_material ORDER BY id")],
+    }
+
+
+def stopping_muons(con: sqlite3.Connection, name: str) -> dict | None:
+    """The PDG's muon table of a material, by columns: t, p (MeV, MeV/c), ionization, brems, pair, photonuclear,
+    radiative, total, restricted (MeV cm2/g), csda (g/cm2), delta, beta; and its table of b(E): e (GeV) and the four b
+    (1e-6 cm2/g). None where there is no such material or it has no table."""
+    m = con.execute("SELECT id FROM stopping_power_material WHERE name = ?", (name,)).fetchone()
+    rows = m and con.execute("SELECT * FROM stopping_power_muon WHERE material_id = ? ORDER BY t", (m["id"],)).fetchall()
+    if not rows:
+        return None
+    b = con.execute("SELECT e, brems, pair, nuclear, total FROM stopping_power_b WHERE material_id = ? ORDER BY e", (m["id"],)).fetchall()
+    return {k: [r[k] for r in rows] for k in rows[0].keys() if k != "material_id"} | {"b": {k: [r[k] for r in b] for k in (b[0].keys() if b else [])}}

@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Stopping Power: any charged particle through any material, as tracks in a chamber</title>
+<meta name="description" content="Send a muon, pion, kaon, proton, electron or light nucleus into liquid argon or any of 359 materials and watch how far it gets: tracks drawn to scale as in a bubble-chamber photograph, with the energy loss and range worked out in the page from the formula of the PDG's muon tables and Seltzer and Berger's bremsstrahlung, and checked against the PDG's tables and NIST's.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/home-link.css">
+</head>
+<body>
+<main>
+  <header class="mast">
+    <a class="playground-home flow" href="../">← Particle Playground</a>
+    <p class="eyebrow">Frame after frame from an electronic bubble chamber</p>
+    <h1>Stopping Power</h1>
+    <p class="lede">Fill the chamber with liquid argon, or with any of 359 materials or one of your own, send particles in, and see how far each gets before the liquid has taken all its energy: a track thickens as the particle slows. Every track is worked out here as you ask.</p>
+    <p id="wait" class="hint"></p>
+  </header>
+
+  <div id="result" hidden>
+    <figure id="frame" class="film">
+      <div class="picture">
+        <canvas id="chamber" tabindex="0" role="img" aria-labelledby="frame-cap" aria-describedby="chamber-help"></canvas>
+      </div>
+      <p id="databox" class="databox"></p>
+      <figcaption id="frame-cap"></figcaption>
+    </figure>
+    <p id="read" class="at"></p>
+    <p id="chamber-help" class="hint">Every track is drawn to scale, with bubbles as dense as the mean energy loss; a real track also scatters and fluctuates, and a hadron may interact first, none of which is drawn. Point along the tracks, or use the arrow keys on the picture, to read each particle where it is. The table below has the frame as numbers.</p>
+
+    <form id="ask" class="console" novalidate>
+      <fieldset>
+        <legend>The liquid</legend>
+        <label for="material">One of the PDG's materials: type part of its name</label>
+        <div class="pick">
+          <input id="material" autocomplete="off" spellcheck="false" aria-describedby="material-help material-said">
+          <ul id="suggest" class="suggest" aria-label="Materials" hidden></ul>
+          <p id="suggest-status" class="visually-hidden" role="status"></p>
+        </div>
+        <p id="material-help" class="hint">Suggestions come up below the box as you type; the down arrow goes into them, and lists all 359 when the box is empty.</p>
+        <p id="material-said" class="said" hidden></p>
+        <details id="own">
+          <summary>A material of your own</summary>
+          <label for="own-lines">What it is made of: a formula, or one formula and its share of the mass on each line</label>
+          <textarea id="own-lines" rows="3" spellcheck="false" autocapitalize="off" aria-describedby="own-help own-said" placeholder="H2O 0.9&#10;NaCl 0.1"></textarea>
+          <p id="own-help" class="hint">A single formula needs no share: <code>CaWO4</code>, <code>Ca(OH)2</code>, <code>Ar</code>.</p>
+          <div class="row">
+            <label for="own-density">Density, g/cm³</label>
+            <input id="own-density" inputmode="decimal" size="8" autocomplete="off" aria-describedby="own-said">
+            <label for="own-i">Mean excitation energy, eV <span class="hint">(leave empty for the rule below)</span></label>
+            <input id="own-i" inputmode="decimal" size="8" autocomplete="off" aria-describedby="own-said">
+          </div>
+          <div class="row" role="radiogroup" aria-labelledby="own-state">
+            <span id="own-state">It is a</span>
+            <label><input type="radio" name="own-state" value="solid" checked> solid or liquid</label>
+            <label><input type="radio" name="own-state" value="gas"> gas</label>
+          </div>
+          <p id="own-said" class="said" hidden></p>
+          <button type="button" id="own-use">Use this material</button>
+        </details>
+      </fieldset>
+
+      <fieldset>
+        <legend>The beam</legend>
+        <div id="particles" class="chips"></div>
+        <div class="row beam">
+          <label for="beam">Kinetic energy</label>
+          <input id="beam" inputmode="decimal" size="7" value="100" autocomplete="off" aria-describedby="beam-said">
+          <select id="beam-unit" aria-label="Unit of the kinetic energy"><option value="1" selected>MeV</option><option value="1000">GeV</option></select>
+          <input id="beam-slide" type="range" min="0" max="500" value="200" aria-label="Kinetic energy, from 1 MeV to 100 GeV">
+        </div>
+        <p id="beam-said" class="said" hidden></p>
+      </fieldset>
+
+      <fieldset>
+        <legend>The chamber</legend>
+        <div class="row">
+          <label for="field">Magnetic field, tesla <span class="hint">(0: none)</span></label>
+          <input id="field" inputmode="decimal" size="5" value="0" autocomplete="off" aria-describedby="field-said">
+          <label><input type="checkbox" id="radiative" checked> with radiative loss, for the muon and the electron</label>
+        </div>
+        <p id="field-said" class="said" hidden></p>
+        <div class="row">
+          <label><input type="radio" name="per" value="length" checked> by length: MeV/cm, cm</label>
+          <label><input type="radio" name="per" value="mass"> by mass thickness: MeV cm²/g, g/cm²</label>
+        </div>
+      </fieldset>
+    </form>
+
+    <section aria-labelledby="sheet-h">
+      <h2 id="sheet-h">The scan sheet</h2>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="sheet-cap">
+        <table id="sheet"><caption id="sheet-cap"></caption><thead></thead><tbody></tbody></table>
+      </div>
+      <p id="muon-said" class="said" hidden></p>
+    </section>
+
+    <section aria-labelledby="chart-h">
+      <h2 id="chart-h">The range–energy chart</h2>
+      <form id="chart-ask" class="row options" novalidate>
+        <fieldset class="plain">
+          <legend class="visually-hidden">What the chart shows</legend>
+          <label><input type="radio" name="view" value="loss" checked> energy loss against kinetic energy</label>
+          <label><input type="radio" name="view" value="range"> range against kinetic energy</label>
+          <label><input type="radio" name="view" value="left"> energy loss against the range left</label>
+        </fieldset>
+        <fieldset class="plain">
+          <legend class="visually-hidden">Its axes</legend>
+          <label><input type="checkbox" id="xlog" checked> logarithmic across</label>
+          <label><input type="checkbox" id="ylog" checked> logarithmic up</label>
+        </fieldset>
+      </form>
+      <figure id="figure">
+        <figcaption id="caption"></figcaption>
+        <p id="at" class="at">Point at the chart, or use the arrow keys on it, to read the curves.</p>
+        <ul id="legend" class="legend"></ul>
+        <div class="plot"><svg id="plot" role="img" tabindex="0" aria-labelledby="caption" aria-describedby="plot-help"></svg></div>
+        <p id="plot-help" class="hint">Drag across the chart to look closer at a part of it; double-click it for the whole range again. With the chart in focus the arrow keys read it, + and − look closer and wider, and 0 gives the whole range. The upright line is the beam's energy. <button type="button" id="whole" hidden>Whole range</button></p>
+        <p id="notes" class="hint"></p>
+      </figure>
+      <details class="numbers">
+        <summary>The curves as numbers</summary>
+        <div class="scroll" tabindex="0" role="region" aria-labelledby="numbers-h">
+          <table id="numbers"><caption id="numbers-h"></caption><thead></thead><tbody></tbody></table>
+        </div>
+      </details>
+    </section>
+
+    <section aria-labelledby="mat-h">
+      <h2 id="mat-h">The liquid, on file</h2>
+      <dl id="mat" class="facts"></dl>
+    </section>
+  </div>
+
+  <section aria-label="How the numbers are made" class="prose about">
+    <details>
+    <summary>How it is worked out</summary>
+    <p><strong>A muon, pion, kaon, proton or nucleus</strong> loses energy to the material's electrons at the mean rate of the Bethe formula, in the form the PDG's muon tables are made with (Groom, Mokhov and Striganov, <cite>Atomic Data and Nuclear Data Tables</cite> 78, 183, 2001, their Eq. 15): with the density effect in Sternheimer's fit, the largest energy one collision can give an electron, and in an element their simple shell correction. A muon has two small terms more (its spin, and bremsstrahlung from the atomic electrons). The mean excitation energy and the density-effect parameters of each material are those of the PDG's own file; where the file has none (33 materials, liquid argon's being made this way by the PDG itself) they are made by Sternheimer and Peierls' recipe, and where a material's density is not the one the parameters were fitted at (40) they are moved to it.</p>
+    <p><strong>A muon's radiative loss</strong> (bremsstrahlung, pair production, photonuclear) is not worked out here: it is read off the PDG's own table of the material. The pion, kaon, proton and nuclei have no radiative loss here, and their nuclear interactions are not included: their curves are the loss to electrons alone, which is all there is until the particle interacts.</p>
+    <p><strong>An electron or positron</strong> gets the collision loss of ICRU Report 37 (Møller and Bhabha scattering) with the same density effect, from 10 keV. Its radiative loss is bremsstrahlung, from the spectra Seltzer and Berger tabulated for the elements up to fermium, 1 keV to 10 GeV (<cite>Atomic Data and Nuclear Data Tables</cite> 35, 345, 1986), the tabulation NIST's ESTAR rests on: each element's spectra are integrated over the photon's energy, and a material's loss is its elements' by their shares of the mass. A positron radiates less than an electron at low energy, by the ratio the PENELOPE code fits to ICRU Report 37. The electron's curves end at 10 GeV with those tables.</p>
+    <p><strong>The range</strong> is the path length in the continuous-slowing-down approximation, the integral of one over the total loss (or over the loss to electrons alone, with radiative loss switched off). The formula is used from βγ = 0.13 up (a proton of 7.9 MeV, a muon of 0.89 MeV); below that, and below 10 keV for an electron, the loss is taken to keep the power law in energy it has there, which leaves out the Bragg peak's own shape. An electron's path is far from straight, so its range is a length of path, not a depth. Above the material's critical energy (33 MeV in liquid argon) it means less still: the electron then loses most of its energy as a few hard photons, which carry it on into a shower. There the range is only the path over which the primary electron would shed its energy at the mean rate, a formal number that grows by one radiation length for each factor e in energy (84 cm at 10 GeV in liquid argon), while the shower reaches further.</p>
+    <p><strong>The picture</strong> is that range and that loss, drawn: each track is as long as the range, to the scale of the grid, and its bubbles are as dense as the mean loss where they are, so a track thickens towards its end. With a magnetic field a track bends with the radius its momentum has at each point (a metre for 300 MeV/c in one tesla), across the field, and curls in as the particle slows; a particle the page writes ± is drawn positive. Nothing is drawn of scattering, of the spread of the loss, of δ rays, decays or interactions.</p>
+    <p><strong>A material of your own</strong> gets its mean excitation energy from its elements' by Bragg's rule as ICRU Report 37 extends it (its own values for H, C, N, O, F and Cl in a compound, 1.13 times the element's for the others), unless you give one, and its density effect by Sternheimer and Peierls' recipe.</p>
+    </details>
+
+    <details>
+    <summary>How far to trust it</summary>
+    <ul>
+      <li><strong>Against the PDG's muon tables</strong>, 10 MeV to 1 TeV: the ionization loss is the same to the tables' four figures in 350 of the 358 materials that have a table. In four (bismuth silicate and three rocks at standard density) it differs by up to 0.8%, because the PDG's table moves the density-effect parameters to the material's density once more than this page does; in four superheavy elements by up to 0.13%, because their tables were made with other parameters than the file now has.</li>
+      <li><strong>Against NIST's PSTAR</strong> (protons, 73 materials): the median difference is +0.6% at 10 MeV, +0.06% at 100 MeV and 0.00% at 1 GeV. Elements up to germanium are within 0.5% from 10 MeV up; argon within 0.3%. The simple shell correction is too strong in heavy elements (lead and uranium are 4% low at 30 MeV, 0.6% at 100 MeV) and is not made in compounds (caesium iodide is 6% high at 10 MeV). Polypropylene (2% low) and calcium fluoride (2% high) differ at every energy.</li>
+      <li><strong>Against NIST's ASTAR</strong> (alpha particles): the same picture at four times the energy.</li>
+      <li><strong>Range</strong>: against PSTAR the median is 1.9% short at 10 MeV, 0.1% at 100 MeV and exact at 1 GeV. A 10 MeV muon's range in argon comes out 0.9975 g/cm², against 0.9983 from PSTAR's proton of the same speed and 0.9833 in the PDG's muon table, which the PDG calls not dependable below 10 MeV.</li>
+      <li><strong>Against NIST's ESTAR</strong> (electrons, 250 materials): the collision loss, 10 keV to 1 GeV, is within 0.1% in nine materials of ten once NIST's own density effect is put in place of the fit. From 0.1 MeV to 1 GeV the radiative loss is within 1.5% in 247 of them, the total loss within 1% in 237 and the range within 1% in 238; plutonium is furthest, 3%. In liquid argon the radiative loss is within 1.0%, the total within 0.4% and the range within 0.3%; the critical energy by Rossi's definition comes out at the PDG's 32.84 MeV. The positron's ratio has not been compared with anything.</li>
+      <li><strong>Water</strong>: the PDG's file has a mean excitation energy of 79.7 eV where NIST's tables use ICRU Report 37's 75.0 eV, so a proton loses 0.7% less here than in PSTAR.</li>
+    </ul>
+    <p class="hint">NIST's tables are its Standard Reference Database 124 and are not reproduced here: the page was compared with them, and they are at <a href="https://physics.nist.gov/PhysRefData/Star/Text/intro.html">physics.nist.gov</a>.</p>
+    </details>
+
+    <details>
+    <summary>Where the numbers are from</summary>
+    <p>Materials: <a href="https://pdg.lbl.gov/2026/AtomicNuclearProperties/">Atomic and Nuclear Properties of Materials</a>, Particle Data Group (D. E. Groom), 2026 edition, whose density-effect parameters are those of Sternheimer, Berger and Seltzer, <cite>Atomic Data and Nuclear Data Tables</cite> 30, 261 (1984). Bremsstrahlung of electrons: S. M. Seltzer's file of 1984, as the <a href="https://github.com/openmc-dev/openmc">OpenMC</a> code distributes it. Masses of the particles: the PDG's 2026 values; of the light nuclei, NIST's atomic masses less their electrons. <span id="masses"></span></p>
+    </details>
+  </section>
+</main>
+
+<script type="module">
+import { ask, scripts } from '../static/app-data.js';
+const wait = document.querySelector('#wait');
+window.STOP_DATA = await ask('../api/stopping-power/materials', wait, 'the materials');
+wait.remove();
+await scripts('core.js', 'app.js');
+</script>
+</body>
+</html>
