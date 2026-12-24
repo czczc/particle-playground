@@ -220,7 +220,7 @@ uv sync
 uv run uvicorn playground.app:app --reload
 ```
 
-Then open http://127.0.0.1:8000/health or http://127.0.0.1:8000/docs.
+Then open http://127.0.0.1:8000/health.
 
 ## Test
 

@@ -16,7 +16,9 @@ from .apps import APPS, HERE as APPS_DIR, address
 from .data import APPDATA, NUCLEAR, PDG, connect
 
 HERE = Path(__file__).parent
-app = FastAPI(title="Particle Playground", description="Nuclear data from NNDC (NuDat 3, ENSDF) and particle data from the PDG.")
+# The API is for this site's own pages and apps: no page of documentation, no list of its addresses.
+app = FastAPI(title="Particle Playground", description="Nuclear data from NNDC (NuDat 3, ENSDF) and particle data from the PDG.",
+              docs_url=None, redoc_url=None, openapi_url=None)
 app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
 

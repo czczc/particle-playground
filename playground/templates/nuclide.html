@@ -90,7 +90,7 @@
       </tbody>
     </table>
     </div>
-    <p class="facts">Table {{ t.file }} was made on {{ t.made }}{% if t.erratum %} and is the one of the library's erratum of 2026-06-15{% endif %}; its grid has {{ "{:,}".format(t.points) }} energies up to {{ t.top }}. The numbers behind a curve: <a href="{{ root }}/api/lib81/{{ x.slug }}/1?state={{ t.state_number }}">{{ root }}/api/lib81/{{ x.slug }}/1?state={{ t.state_number }}</a> is the total, in MeV and barns; put another reaction's number in place of the 1 (<a href="{{ root }}/api/lib81/{{ x.slug }}">the list</a>).</p>
+    <p class="facts">Table {{ t.file }} was made on {{ t.made }}{% if t.erratum %} and is the one of the library's erratum of 2026-06-15{% endif %}; its grid has {{ "{:,}".format(t.points) }} energies up to {{ t.top }}.</p>
   </article>
   {% endfor %}
 </section>

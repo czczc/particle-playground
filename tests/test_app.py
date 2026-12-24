@@ -202,6 +202,15 @@ def test_a_redirect_to_a_page_of_this_site_names_no_host():
     assert client.get("/s-process").headers["location"] == "/s-process/"
 
 
+@built
+def test_the_api_is_not_advertised():
+    for address in ("/docs", "/redoc", "/openapi.json"):
+        assert client.get(address).status_code == 404, address
+    for page in ("/", "/nuclide/U-238"):
+        text = client.get(page).text
+        assert 'href="/api/' not in text and "/docs" not in text and "github.com" not in text, page
+
+
 def test_apps_are_served_here():
     from playground.apps import APPS
     for folder, *_ in APPS:
