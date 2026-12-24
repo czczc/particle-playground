@@ -1,6 +1,6 @@
 """Build data/nuclear.sqlite from the sources under data/raw/.
 
-    python -m playground.build fetch [name]   download the sources, or one: nudat, ensdf, capgam, endf, lib81, arxiv, materials, photoat
+    python -m playground.build fetch [name]   download the sources, or one: nudat, ensdf, capgam, endf, lib81, arxiv, materials, photoat, hadronxs
     python -m playground.build                build the database
     python -m playground.build apps [name]    build the apps' data bundles from the databases
 """
@@ -10,11 +10,11 @@ import sys
 
 from playground.data import DATA, NUCLEAR
 
-from . import apps, arxiv, capgam, endf, ensdf, lib81, materials, nudat, photoat
+from . import apps, arxiv, capgam, endf, ensdf, hadronxs, lib81, materials, nudat, photoat
 
 RAW = DATA / "raw"
 
-FETCH = {"nudat": (nudat, RAW / "nudat"), "ensdf": (ensdf, RAW / "ensdf"), "capgam": (capgam, RAW), "endf": (endf, RAW / "endf"), "lib81": (lib81, RAW / "lib81"), "arxiv": (arxiv, RAW / "arxiv"), "materials": (materials, RAW / "materials"), "photoat": (photoat, RAW / "photoat")}
+FETCH = {"nudat": (nudat, RAW / "nudat"), "ensdf": (ensdf, RAW / "ensdf"), "capgam": (capgam, RAW), "endf": (endf, RAW / "endf"), "lib81": (lib81, RAW / "lib81"), "arxiv": (arxiv, RAW / "arxiv"), "materials": (materials, RAW / "materials"), "photoat": (photoat, RAW / "photoat"), "hadronxs": (hadronxs, RAW / "hadronxs")}
 
 if sys.argv[1:2] == ["fetch"]:
     for name in sys.argv[2:] or FETCH:

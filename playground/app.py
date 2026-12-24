@@ -430,6 +430,19 @@ def api_sprocess(con: sqlite3.Connection = Depends(app_db)) -> Response:
     return Response(json.dumps(appdata.sprocess(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
 
 
+@app.get("/api/hadron-cross-sections/data")
+def api_hadron_cross_sections(con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """Hadron Cross Sections: every measured point the page draws. `data`: one set a table of a source, with its
+    `beam`, `target`, `kind` (total, elastic, inelastic, or part of the inelastic), the `word` the source uses for it,
+    and `points`: [beam momentum, the low and high end of its bin (GeV/c), cross section, + and − error, + and −
+    statistical error, + and − systematic error (mb), index into `refs`]; an error the source does not give apart is
+    null. `given`: T where the source gives kinetic energy and the momentum is worked out from it. `source`: pdg (the
+    PDG's data files), hepdata, or paper (read from the paper's own table). `fit`: the PDG's fit of 2016 to the total
+    cross sections above √s = 5 GeV. `targets`: atomic weight, and the PDG material and its density (g/cm³) a mean
+    free path is worked out for."""
+    return Response(json.dumps(appdata.hadron_cross_sections(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+
+
 @app.get("/api/stopping-power/materials")
 def api_stopping_materials(con: sqlite3.Connection = Depends(app_db)) -> dict:
     """Stopping Power: the particles (mass in MeV, charge) and the materials of the PDG's Atomic and Nuclear

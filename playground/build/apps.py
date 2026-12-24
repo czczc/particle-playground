@@ -29,6 +29,8 @@ BUILDS = {
     # the photo-atomic sublibrary of ENDF/B-VIII.1 (`fetch photoat`) and CapGam's lines; the page takes its neutrons from neutron-in-matter
     "shielding": [*PYTHON, "tools/bake.py", DATA / "raw" / "photoat" / "photoat-version.VIII.1.tar.gz", NUCLEAR, APPDATA],
     "stopping-power": [*PYTHON, "tools/bake.py", DATA / "raw" / "materials" / "pdg", DATA / "raw" / "materials" / "openmc" / "BREMX.DAT", PDG, NUCLEAR, APPDATA],
+    # measured cross sections (`fetch hadronxs`); after stopping-power, whose densities it reads
+    "hadron-cross-sections": [*PYTHON, "tools/bake.py", DATA / "raw" / "hadronxs", APPDATA],
 }
 
 

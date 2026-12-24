@@ -7,7 +7,7 @@ Center (nuclides, levels, gamma rays, decays, cross sections) and the Particle
 Data Group (particles, their properties and the measurements behind them).
 
 So far: the data layer for nuclides and particles, a page for every nuclide and every particle, one
-search across both, the same data as JSON, and the twelve apps.
+search across both, the same data as JSON, and the thirteen apps.
 
 ## Apps
 
@@ -45,6 +45,7 @@ uv run python -m playground.build apps decay-chains
 | `s-process` | the same tables; NuDat as the chart has it in `apps.sqlite`; solar abundances and a table to compare with from two papers (`fetch arxiv`) | its nuclides in `apps.sqlite` |
 | `shielding` | the photo-atomic sublibrary of ENDF/B-VIII.1 (`fetch photoat`); CapGam's lines from `nuclear.sqlite`; its neutrons are `neutron-in-matter`'s, its sources' lines the decay data in `nuclear.sqlite` | each element's photon cross sections and its nuclides' capture γ rays in `apps.sqlite`; what gets through a wall is worked out in the page |
 | `stopping-power` | the PDG's *Atomic and Nuclear Properties of Materials*: its material file and muon tables (`fetch materials`); particle masses from the PDG's database | its materials and muon tables in `apps.sqlite`; the loss and range are worked out in the page |
+| `hadron-cross-sections` | the PDG's data files of total and elastic cross sections, eleven records of HEPData and the sources of two papers (`fetch hadronxs`); densities from `stopping-power`'s tables | every measured point in `apps.sqlite`; the page only draws them |
 
 The last two read Los Alamos's tables and not the database: one needs the angular and energy distributions,
 which the database does not hold, and the other averages the capture cross section over the tables' full
@@ -58,7 +59,7 @@ the shapes they were written for: NuDat's records, and ENSDF datasets and ENDF f
 returned them.
 `uv run pytest` checks the apps too (`tests/test_apps.py`): what four of them are given against the
 databases, and every app's calculations. Those are JavaScript that runs in the browser, so their checks
-are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node. Eleven of them ask the site for data as
+are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node. Twelve of them ask the site for data as
 their pages do (PDG History's reads `data/work/`, since it goes over every entry): pytest starts a site for them; run by hand they ask
 `http://127.0.0.1:8000`, or the address in `PLAYGROUND`.
 
@@ -78,6 +79,7 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/api/s-process/nuclides` | for The s-process: the nuclides from iron to polonium with Maxwellian-averaged capture cross sections at 14 thermal energies, half-lives, decays followed and solar abundances |
 | `/api/shielding/element/{symbol}`, `/api/shielding/capture/{symbol}` | for Shielding: one element's cross sections for photons of 1 keV to 20 MeV (coherent, incoherent, photoelectric, pair), thinned to 0.1%; the γ rays of thermal neutron capture in its nuclides, one CapGam dataset a target, with the energy the capture releases |
 | `/api/stopping-power/materials`, `/api/stopping-power/muons/{material}` | for Stopping Power: the particles, the 359 materials with their mean excitation energies and density-effect parameters, and the PDG's muon table of a material |
+| `/api/hadron-cross-sections/data` | for Hadron Cross Sections: every measured point (beam momentum and its bin, cross section, errors, reference) of nine beams on 29 targets, set by set, with the PDG's fit of 2016 and each target's material and density |
 | `/api/decay-chains/nuclides`, `/api/decay-chains/lines?states=`, `/api/decay-chains/lines/near?energy=&window=&kind=&least=` | for Decay Chains: every nuclide with its half-life, modes, isomers and isomer feeding; the γ and α lines of the decays of the states asked for; the lines near an energy |
 | `/api/capture-skyline/datasets`, `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Capture Skyline: every CapGam dataset with its lines, cross section and the product's neutron separation energy, packed from the CapGam and NIST tables; the level schemes there are, in brief; one of them whole |
 | `/api/pdg-history/index`, `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: the tree of identifiers; every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
@@ -112,7 +114,7 @@ Three SQLite files in `data/` (not in git), opened read-only by the app:
 
 ```bash
 uv run python -m playground.build fetch    # downloads into data/raw/ (6.1 GB kept; see below)
-uv run python -m playground.build fetch endf   # or one source: nudat, ensdf, capgam, endf, lib81, arxiv, materials, photoat
+uv run python -m playground.build fetch endf   # or one source: nudat, ensdf, capgam, endf, lib81, arxiv, materials, photoat, hadronxs
 uv run python -m playground.build          # writes data/nuclear.sqlite (292 MB, about 75 s; needs numpy)
 ```
 
@@ -124,7 +126,8 @@ apart, ten minutes and 22 MB; NIST's
 tables are its Standard Reference Data, kept on the build machine for the Stopping Power app's check and never
 served or committed (see `apps/stopping-power/README.md`). `fetch photoat` is one archive of 34 MB from NNDC and 95
 pages of NIST's attenuation tables a second apart, two minutes; those pages are Standard Reference Data too, kept
-for the Shielding app's check alone. All the rest is 106 MB.
+for the Shielding app's check alone. `fetch hadronxs` is 30 small files from the PDG, 139 requests to HEPData
+2.5 s apart (it slows a client that asks faster) and two papers' sources from arXiv: seven minutes, 3 MB. All the rest is 106 MB.
 
 `nuclear.sqlite` so far has five sources. `source` records the address, date and checksum of each.
 
@@ -218,6 +221,7 @@ The column comments are in `playground/build/nudat.py`, `ensdf.py`, `capgam.py`,
 | `s_process_nuclide`, `_element`, `_info` | 399, 85, 7 | per nuclide from iron to polonium: half-life, decays followed, the Maxwellian-averaged (n,γ) cross section at 14 thermal energies, solar abundance, KADoNiS at 30 keV | `apps/s-process/tools/bake.py` |
 | `shielding_photon`, `_capture`, `_info` | 100, 254, 9 | per element up to fermium: the cross sections of coherent and incoherent scattering, photoelectric absorption and pair production for photons of 1 keV to 20 MeV, on a grid thinned to 0.1% (40,490 points in all); per target nuclide the lines of one CapGam dataset (63,088 in all) | `apps/shielding/tools/bake.py` |
 | `stopping_power_material`, `_element`, `_atom`, `_muon`, `_b`, `_brems`, `_particle`, `_info` | 359, 912, 118, 51,910, 5,370, 5,700, 10, 7 | the PDG's materials (density, mean excitation energy, Sternheimer's density-effect parameters), what each is made of, the elements, the rows of the muon tables and of the tables of b(E), an electron's radiative loss in each element up to fermium at 57 energies (Seltzer and Berger's spectra, integrated), the particles' masses |
+| `hadron_xs_set`, `_target`, `_info` | 229, 29, 6 | per table of a source: a beam, a target, what is counted and the source's word for it, and its measured points (6,204 in all: momentum and bin, cross section, errors, reference); the targets with atomic weight and the PDG material a mean free path is worked out for; the PDG's fit of 2016 | `apps/hadron-cross-sections/tools/bake.py` |
 | `particle_pins_pin`, `_left`, `_info` | 397, 41, 5 | per particle entry with a mass: the mass and the width or lifetime taken (MeV, seconds, and the Review's text), quantum numbers, charges, quark content; the entries left out and why; the PDG's citation | `apps/particle-pins/tools/bake.py` |
 
 The column comments are in those scripts. `data/work/` holds what one stage of an app's build hands to the next
