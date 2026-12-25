@@ -666,6 +666,44 @@ def test_hadron_cross_sections_asks_for_its_measurements():
 
 
 @apps_built
+def test_neutrino_cross_sections_asks_for_its_constants_and_measurements():
+    d = client.get("/api/neutrino-cross-sections/data").json()
+    assert list(d) == ["constants", "deep", "materials", "genie", "marley", "sets", "points", "data"]
+    assert (d["sets"], d["points"], len(d["data"]), sum(len(s["points"]) for s in d["data"])) == (55, 256, 55, 256)
+    c = d["constants"]
+    assert (c["GF"], c["Vud"], c["gLV"], c["gLA"], c["sin2"], c["MV2"], c["MA"], c["helm"]) == (1.1663785e-05, 0.97367, -0.0395, -0.5063, 0.23873, 0.71, 1.0, 0.9)
+    assert c["mass"]["e"] == 0.00051099895069 and c["mass"]["W"] == 80.3625 and c["WtoMuNu"] == 0.1063 and round(c["gA"], 4) == -1.2753
+    # Cooper-Sarkar, Mertsch and Sarkar's two tables: 31 energies each, the first and the last row as printed
+    assert [len(d["deep"][k]) for k in ("nu", "nubar")] == [31, 31]
+    assert d["deep"]["nu"][0] == [50.0, 3.2e-37, 4.1, 2.3, 1e-37, 3.8, 1.9] and d["deep"]["nubar"][-1] == [5e11, 7.5e-32, 4.2, 2.0, 3.1e-32, 4.2, 2.0]
+    assert [(m["key"], m["density"], [(a["sym"], a["count"], a["a"], a["radius"]) for a in m["atoms"]]) for m in d["materials"]] == [
+        ("lead", 11.35, [("Pb", 1, 208, 5.5012)]), ("argon", 1.396, [("Ar", 1, 40, 3.4274)]), ("water", 1.0, [("H", 2, 1, None), ("O", 1, 16, 2.6991)]),
+        ("scintillator", 1.06, [("C", 1, 12, 2.4702), ("H", 1, 1, None)]), ("iron", 7.874, [("Fe", 1, 56, 3.7377)])]
+    first = d["data"][0]                                    # Gargamelle's neutrino cross section of 1973
+    assert {k: first[k] for k in ("nu", "kind", "per", "target", "given", "reaction", "note")} == {
+        "nu": "numu", "kind": "cc", "per": "nucleon", "target": None, "given": "ratio", "reaction": "νμ N → μ⁻ X", "note": None}
+    assert first["ref"] == "Eichten et al., Phys.Lett.B 46 (1973) 274-280 · HEPData ins84484, table 1"
+    assert first["points"] == [[6.0, 2.0, 10.0, 7.4e-39, 8.54400375e-40, 8.54400375e-40, 3e-40, 3e-40, 8e-40, 8e-40]]
+    argon = [s for s in d["data"] if s["target"] == "argon"]
+    assert len(argon) == 1 and argon[0]["given"] == "sigma" and argon[0]["points"][0] == [0.3818, 0.2, 0.54, 3.367e-39, 4.369e-40, 4.369e-40, None, None, None, None]
+    assert sorted({(s["nu"], s["kind"]) for s in d["data"]}) == [("numu", "cc"), ("numu", "e"), ("numu", "qe"), ("numubar", "cc"), ("numubar", "e"), ("numubar", "qe")]
+    assert tuple(connect(APPDATA).execute("SELECT count(*), sum(n), count(DISTINCT ref) FROM neutrino_xs_set").fetchone()) == (55, 256, 52)
+    # GENIE's cross sections by kind, for one atom, GeV^-2: the value at 1 GeV lies between the file's own two knots
+    g = d["genie"]
+    assert (g["tune"], g["release"], len(g["E"]), g["E"][0], g["E"][50], g["E"][-1]) == ("AR23_20i_00_000", "3.6.0", 199, 0.1, 1.0, 912.011)
+    assert sorted(g["atoms"]) == ["Ar40", "C12", "Fe56", "H1", "O16", "Pb208"] and sorted(g["atoms"]["Ar40"]) == ["nue", "nuebar", "numu", "numubar"]
+    assert sorted(g["atoms"]["Ar40"]["numu"]) == ["cc:coh", "cc:dis", "cc:mec", "cc:other", "cc:qe", "cc:res", "e:IMD", "e:NuEEL", "nc:coh", "nc:dis", "nc:mec", "nc:qe", "nc:res"]
+    assert "cc:qe" not in g["atoms"]["H1"]["numu"] and "cc:mec" not in g["atoms"]["H1"]["numubar"]          # a neutrino finds no neutron in hydrogen
+    assert g["atoms"]["Ar40"]["numu"]["cc:qe"][50] == 4.7643e-10 and g["atoms"]["Ar40"]["numu"]["cc:qe"][0] == 0.0
+    assert g["models"]["cc:qe"] == ["NievesQELCCPXSec/ZExp"] and g["models"]["cc:mec"] == ["SuSAv2MECPXSec/Default"]
+    # MARLEY's table of strengths for 40Ar -> 40K
+    m = d["marley"]
+    assert (m["file"], m["z"], m["a"], m["mass"], m["daughter"], len(m["levels"])) == ("ve40ArCC_Bhattacharya1998.react", 18, 40, 37.224724498, 37.226228901, 98)
+    assert m["levels"][0] == [2.289868, 0.9, 1] and [l for l in m["levels"] if l[2] == 0] == [[4.3837, 4.0, 0]]
+    assert 'href="/neutrino-cross-sections/"' in client.get("/").text
+
+
+@apps_built
 def test_stopping_power_asks_for_its_materials():
     s = client.get("/api/stopping-power/materials").json()
     assert (len(s["materials"]), len(s["particles"]), len(s["atoms"])) == (359, 10, 118)

@@ -256,6 +256,24 @@ def hadron_cross_sections(con: sqlite3.Connection) -> dict:
     }
 
 
+def neutrino_cross_sections(con: sqlite3.Connection) -> dict:
+    """The neutrino cross-section app's whole set: {constants, deep, materials, genie, marley, sets (a count), points (a
+    count), data}.
+    constants: what the page calculates with (GeV, fm, cm). deep: {nu, nubar}, each a list of [E (GeV), charged-current
+    cross section (cm2), + and - uncertainty (%), neutral-current cross section, + and - uncertainty] on an isoscalar
+    nucleon, as Cooper-Sarkar, Mertsch and Sarkar calculated them. materials: [{key, name, density (g/cm3), atoms:
+    [{sym, z, count, a, weight (g/mol), radius (fm)}]}], a and radius being the most abundant isotope's mass number and
+    its rms charge radius (null for hydrogen). genie: {tune, release, E: 199 energies (GeV), models, atoms: {Ar40: {numu:
+    {"cc:qe": [...]}}}}, GENIE's cross sections for one atom in its own unit, GeV^-2, at those energies, added up by
+    kind. marley: {file, z, a, sym, mass and daughter (the atoms' masses, GeV), radius (fm, times A^(1/3)), levels: [[the
+    excitation energy of 40K (MeV), the strength, 0 Fermi or 1 Gamow-Teller]]}. A set of `data`: {id, nu, kind, per, target, given, reaction, note, ref,
+    points}, a point being [E, E low, E high (GeV), value, + error, - error, + stat, - stat, + syst, - syst], the value
+    a cross section in cm2 where `given` is sigma, and one divided by the energy, in cm2/GeV, where it is ratio."""
+    out = {k: json.loads(v) for k, v in con.execute("SELECT name, value FROM neutrino_xs_info")}
+    return out | {"data": [dict(r) | {"points": json.loads(r["points"])}
+                           for r in con.execute("SELECT id, nu, kind, per, target, given, reaction, note, ref, points FROM neutrino_xs_set ORDER BY id")]}
+
+
 def stopping_materials(con: sqlite3.Connection) -> dict:
     """The stopping-power app's whole set but the muon tables: {source, url, method, parameters, bremsstrahlung,
     electron, u, particles, atoms, radiative, materials}. radiative: {t: kinetic energies in MeV, z: {Z: an electron's

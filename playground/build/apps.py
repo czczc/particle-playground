@@ -31,6 +31,9 @@ BUILDS = {
     "stopping-power": [*PYTHON, "tools/bake.py", DATA / "raw" / "materials" / "pdg", DATA / "raw" / "materials" / "openmc" / "BREMX.DAT", PDG, NUCLEAR, APPDATA],
     # measured cross sections (`fetch hadronxs`); after stopping-power, whose densities it reads
     "hadron-cross-sections": [*PYTHON, "tools/bake.py", DATA / "raw" / "hadronxs", APPDATA],
+    # measured cross sections and one published calculation (`fetch neutrinoxs`), constants from the PDG's database;
+    # after stopping-power, whose densities it reads
+    "neutrino-cross-sections": [*PYTHON, "tools/bake.py", DATA / "raw" / "neutrinoxs", PDG, NUCLEAR, APPDATA],
 }
 
 

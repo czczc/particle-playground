@@ -444,6 +444,21 @@ def api_hadron_cross_sections(con: sqlite3.Connection = Depends(app_db)) -> Resp
     return Response(json.dumps(appdata.hadron_cross_sections(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
 
 
+@app.get("/api/neutrino-cross-sections/data")
+def api_neutrino_cross_sections(con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """Neutrino Cross Sections: what the page calculates from, and every measured point it draws. `constants`: the
+    Fermi constant, masses, couplings and form-factor parameters (GeV, fm). `deep`: the charged- and neutral-current
+    cross sections on an isoscalar nucleon from 50 GeV to 5 × 10¹¹ GeV that Cooper-Sarkar, Mertsch and Sarkar
+    calculated (JHEP 08 (2011) 042), for neutrinos and antineutrinos: [energy (GeV), σ CC (cm²), its uncertainty up
+    and down (%), σ NC, up, down]. `materials`: what a mean free path is worked out in, with density (g/cm³) and
+    atoms. `data`: one set a column of a table of HEPData, with the neutrino `nu`, the `kind` (cc: charged current,
+    everything; qe: quasi-elastic; e: elastic off an electron), what one target is (`per`), and `points`: [neutrino
+    energy, the low and high end of its bin (GeV), value, + and − error, + and − statistical error, + and −
+    systematic error]; an error the source does not give apart is null. The value is a cross section in cm² where
+    `given` is sigma, and a cross section divided by the energy, in cm²/GeV, where it is ratio."""
+    return Response(json.dumps(appdata.neutrino_cross_sections(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+
+
 @app.get("/api/stopping-power/materials")
 def api_stopping_materials(con: sqlite3.Connection = Depends(app_db)) -> dict:
     """Stopping Power: the particles (mass in MeV, charge) and the materials of the PDG's Atomic and Nuclear

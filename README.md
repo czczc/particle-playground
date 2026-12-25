@@ -7,7 +7,7 @@ Center (nuclides, levels, gamma rays, decays, cross sections) and the Particle
 Data Group (particles, their properties and the measurements behind them).
 
 So far: the data layer for nuclides and particles, a page for every nuclide and every particle, one
-search across both, the same data as JSON, and the thirteen apps.
+search across both, the same data as JSON, and the fourteen apps.
 
 ## Apps
 
@@ -46,6 +46,7 @@ uv run python -m playground.build apps decay-chains
 | `shielding` | the photo-atomic sublibrary of ENDF/B-VIII.1 (`fetch photoat`); CapGam's lines from `nuclear.sqlite`; its neutrons are `neutron-in-matter`'s, its sources' lines the decay data in `nuclear.sqlite` | each element's photon cross sections and its nuclides' capture γ rays in `apps.sqlite`; what gets through a wall is worked out in the page |
 | `stopping-power` | the PDG's *Atomic and Nuclear Properties of Materials*: its material file and muon tables (`fetch materials`); particle masses from the PDG's database | its materials and muon tables in `apps.sqlite`; the loss and range are worked out in the page |
 | `hadron-cross-sections` | the PDG's data files of total and elastic cross sections, eleven records of HEPData, the sources of two papers and the IAEA's table of nuclear charge radii (`fetch hadronxs`); densities from `stopping-power`'s tables | every measured point in `apps.sqlite`, drawn as it is; the one thing worked out in the page is a Glauber calculation on a nucleus, drawn apart as dashed curves |
+| `neutrino-cross-sections` | 38 records of HEPData, the source of one paper, the IAEA's table of nuclear charge radii, GENIE's pre-computed cross sections for one tune and MARLEY's table of strengths for argon (`fetch neutrinoxs`); constants from the PDG's database; two atomic masses from `nuclear.sqlite`; densities from `stopping-power`'s tables | the constants, a published table of deep-inelastic cross sections, GENIE's cross sections on six nuclei added up by kind, MARLEY's table and every measured point in `apps.sqlite`; the page calculates the cross sections off an electron, off a whole nucleus, off a free nucleon and of νe on argon from their formulas, and shares a hundred interactions out among everything it has |
 
 The last two read Los Alamos's tables and not the database: one needs the angular and energy distributions,
 which the database does not hold, and the other averages the capture cross section over the tables' full
@@ -80,6 +81,7 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/api/shielding/element/{symbol}`, `/api/shielding/capture/{symbol}` | for Shielding: one element's cross sections for photons of 1 keV to 20 MeV (coherent, incoherent, photoelectric, pair), thinned to 0.1%; the γ rays of thermal neutron capture in its nuclides, one CapGam dataset a target, with the energy the capture releases |
 | `/api/stopping-power/materials`, `/api/stopping-power/muons/{material}` | for Stopping Power: the particles, the 359 materials with their mean excitation energies and density-effect parameters, and the PDG's muon table of a material |
 | `/api/hadron-cross-sections/data` | for Hadron Cross Sections: every measured point (beam momentum and its bin, cross section, errors, reference) of nine beams on 29 targets, set by set, with the PDG's fit of 2016, each target's material and density, and each nucleus's rms charge radius |
+| `/api/neutrino-cross-sections/data` | for Neutrino Cross Sections: the constants its calculations take, the deep-inelastic cross sections on a nucleon from 50 GeV to 5 × 10¹¹ GeV as Cooper-Sarkar, Mertsch and Sarkar calculated them, five materials with their atoms, GENIE's cross sections on their six nuclei by kind of interaction from 100 MeV to 912 GeV, MARLEY's strengths of ⁴⁰Ar → ⁴⁰K, and every measured point (neutrino energy and its bin, the value as the source gives it, errors, reference), set by set |
 | `/api/decay-chains/nuclides`, `/api/decay-chains/lines?states=`, `/api/decay-chains/lines/near?energy=&window=&kind=&least=` | for Decay Chains: every nuclide with its half-life, modes, isomers and isomer feeding; the γ and α lines of the decays of the states asked for; the lines near an energy |
 | `/api/capture-skyline/datasets`, `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Capture Skyline: every CapGam dataset with its lines, cross section and the product's neutron separation energy, packed from the CapGam and NIST tables; the level schemes there are, in brief; one of them whole |
 | `/api/pdg-history/index`, `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: the tree of identifiers; every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
@@ -114,7 +116,7 @@ Three SQLite files in `data/` (not in git), opened read-only by the app:
 
 ```bash
 uv run python -m playground.build fetch    # downloads into data/raw/ (6.1 GB kept; see below)
-uv run python -m playground.build fetch endf   # or one source: nudat, ensdf, capgam, endf, lib81, arxiv, materials, photoat, hadronxs
+uv run python -m playground.build fetch endf   # or one source: nudat, ensdf, capgam, endf, lib81, arxiv, materials, photoat, hadronxs, neutrinoxs
 uv run python -m playground.build          # writes data/nuclear.sqlite (292 MB, about 75 s; needs numpy)
 ```
 
@@ -127,7 +129,7 @@ tables are its Standard Reference Data, kept on the build machine for the Stoppi
 served or committed (see `apps/stopping-power/README.md`). `fetch photoat` is one archive of 34 MB from NNDC and 95
 pages of NIST's attenuation tables a second apart, two minutes; those pages are Standard Reference Data too, kept
 for the Shielding app's check alone. `fetch hadronxs` is 30 small files from the PDG, 139 requests to HEPData
-2.5 s apart (it slows a client that asks faster), two papers' sources from arXiv and the IAEA's table of charge radii: seven minutes, 3 MB. All the rest is 106 MB.
+2.5 s apart (it slows a client that asks faster), two papers' sources from arXiv and the IAEA's table of charge radii: seven minutes, 3 MB. `fetch neutrinoxs` is 91 requests to HEPData, one paper's source from arXiv, the same table of charge radii, one file of MARLEY from GitHub and GENIE's cross sections for one tune from a public CVMFS mirror: four minutes, 180 MB, nearly all of it GENIE's. All the rest is 106 MB.
 
 `nuclear.sqlite` so far has five sources. `source` records the address, date and checksum of each.
 
@@ -222,6 +224,7 @@ The column comments are in `playground/build/nudat.py`, `ensdf.py`, `capgam.py`,
 | `shielding_photon`, `_capture`, `_info` | 100, 254, 9 | per element up to fermium: the cross sections of coherent and incoherent scattering, photoelectric absorption and pair production for photons of 1 keV to 20 MeV, on a grid thinned to 0.1% (40,490 points in all); per target nuclide the lines of one CapGam dataset (63,088 in all) | `apps/shielding/tools/bake.py` |
 | `stopping_power_material`, `_element`, `_atom`, `_muon`, `_b`, `_brems`, `_particle`, `_info` | 359, 912, 118, 51,910, 5,370, 5,700, 10, 7 | the PDG's materials (density, mean excitation energy, Sternheimer's density-effect parameters), what each is made of, the elements, the rows of the muon tables and of the tables of b(E), an electron's radiative loss in each element up to fermium at 57 energies (Seltzer and Berger's spectra, integrated), the particles' masses |
 | `hadron_xs_set`, `_target`, `_info` | 229, 29, 7 | per table of a source: a beam, a target, what is counted and the source's word for it, and its measured points (6,204 in all: momentum and bin, cross section, errors, reference); the targets with atomic weight, the PDG material a mean free path is worked out for and, for a nucleus, the measured rms charge radius of its most abundant isotope; the PDG's fit of 2016 and what the page's calculation on a nucleus takes as given | `apps/hadron-cross-sections/tools/bake.py` |
+| `neutrino_xs_set`, `_info` | 55, 7 | per column of a table of HEPData: a neutrino, what is counted (charged current, quasi-elastic, off an electron), what one target is, and its measured points (256 in all: energy and bin, the value as given, errors), with its reference; the constants the page calculates with, each from its source, the published deep-inelastic table, five materials with their atoms, GENIE's cross sections on six nuclei by kind at 199 energies, and MARLEY's 98 strengths | `apps/neutrino-cross-sections/tools/bake.py` |
 | `particle_pins_pin`, `_left`, `_info` | 397, 41, 5 | per particle entry with a mass: the mass and the width or lifetime taken (MeV, seconds, and the Review's text), quantum numbers, charges, quark content; the entries left out and why; the PDG's citation | `apps/particle-pins/tools/bake.py` |
 
 The column comments are in those scripts. `data/work/` holds what one stage of an app's build hands to the next

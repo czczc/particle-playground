@@ -19,6 +19,7 @@ APPS = [
     ("shielding", "Shielding", "Put a wall of lead, concrete, water or anything else between a γ-ray or neutron source and a counter, and see what gets through.", "ENDF/B-VIII.1"),
     ("stopping-power", "Stopping Power", "Send a muon, pion or proton into liquid argon or any material and see how far it gets, as tracks in a bubble chamber.", "PDG 2026"),
     ("hadron-cross-sections", "Hadron Cross Sections", "How big a target a proton or a nucleus is to a pion, a kaon or a proton: every measured point, from the Δ resonance to the LHC.", "PDG 2026, HEPData"),
+    ("neutrino-cross-sections", "Neutrino Cross Sections", "What a neutrino does when it does hit something, from reactor energies to the highest in cosmic rays: a hundred interactions shared out, and every cross section calculated, predicted or measured.", "PDG 2026, HEPData, GENIE, MARLEY"),
     ("particle-pins", "Particle Pins", "Every particle with a measured mass as an enamel pin: mass against lifetime, spin against mass squared.", "PDG 2026"),
     ("particle-flora", "A Flora of the Particle Table", "Each particle that decays as a plant whose forks are its decay channels.", "PDG 2026"),
     ("pdg-history", "PDG History", "How every value in the Review of Particle Physics changed, edition by edition.", "PDG 2026"),

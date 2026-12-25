@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>Neutrino Cross Sections: a hundred interactions</title>
+<meta name="description" content="What a neutrino does when it does hit something, from 100 keV to 5 × 10²⁰ eV, in lead, liquid argon, water, scintillator or iron: a hundred interactions shared out among the ways it can happen, and every cross section against the energy, calculated from the published formulas, predicted by the generators GENIE and MARLEY, or measured.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=DM+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/home-link.css">
+</head>
+<body>
+<main>
+  <header class="mast">
+    <a class="playground-home flow" href="../">← Particle Playground</a>
+    <p class="eyebrow">One hundred interactions</p>
+    <h1>Neutrino Cross Sections</h1>
+    <p class="lede">A neutrino almost never hits anything. This page is about what happens when it does: pick a neutrino, what it flies through and an energy, and a hundred interactions are shared out among the ways it can happen. Below them is every cross section against the energy, calculated from its formula, predicted by the generators MARLEY and GENIE, or measured.</p>
+    <p id="wait" class="hint"></p>
+  </header>
+
+  <div id="result" hidden>
+    <form id="ask" class="console" novalidate>
+      <fieldset>
+        <legend>The neutrino</legend>
+        <div id="nus" class="picks"></div>
+        <p id="nu-note" class="hint"></p>
+      </fieldset>
+      <fieldset>
+        <legend>What it flies through</legend>
+        <div id="materials" class="picks"></div>
+        <p id="material-note" class="hint"></p>
+      </fieldset>
+    </form>
+
+    <figure class="hundred">
+      <div class="screen">
+        <svg id="hundred" role="img" aria-labelledby="hundred-cap"></svg>
+        <div class="dial">
+          <label for="energy">Energy of the neutrino</label>
+          <input type="range" id="energy" min="0" max="1000" step="1" value="500">
+          <output id="energy-out" for="energy"></output>
+        </div>
+      </div>
+      <figcaption id="hundred-cap"></figcaption>
+    </figure>
+    <p class="hint">The slider runs from 100 keV at the left to 5 × 10²⁰ eV at the right, each step 3.7% further, and is the same energy as the crosshair of the chart below. Each mark is one interaction, sketched as a detector might see it, the neutrino coming in from the left: a long line is a muon, a short fan an electron’s shower, a thick stub a proton, a bent line a pion, a dot something too small to leave a track. They are sketches of the kind, not simulated events. <span id="hundred-note"></span></p>
+    <div class="scroll" tabindex="0" role="region" aria-label="The hundred interactions, as numbers">
+      <table id="ledger"><thead></thead><tbody></tbody><tfoot></tfoot></table>
+    </div>
+
+    <section aria-labelledby="chart-h">
+      <h2 id="chart-h">Every way to hit something</h2>
+      <form id="chart-ask" class="row options" novalidate>
+        <fieldset class="plain">
+          <legend class="visually-hidden">What the neutrino hits</legend>
+          <div id="groups" class="chips"></div>
+        </fieldset>
+        <fieldset class="plain">
+          <legend class="visually-hidden">How the chart is drawn</legend>
+          <label><input type="checkbox" id="per"> divided by the energy</label>
+          <label><input type="checkbox" id="ylog" checked> logarithmic up</label>
+        </fieldset>
+      </form>
+      <figure id="figure">
+        <figcaption id="caption"></figcaption>
+        <ul id="legend" class="legend" role="list"></ul>
+        <div class="plot"><svg id="plot" role="img" tabindex="0" aria-labelledby="caption" aria-describedby="plot-help"></svg></div>
+        <p id="plot-help" class="hint">Point at an energy to read every curve there, and at a measured point to read it; the hundred interactions above follow. Drag across the chart to look closer at a part of it, and double-click for the whole range again. With the chart in focus the left and right arrow keys move the crosshair, up and down go from one curve to the next, + and − look closer and wider, and 0 gives the whole range. The bands along the top say roughly where the neutrinos of each source are. <button type="button" id="whole" hidden>Whole range</button></p>
+      </figure>
+    </section>
+
+    <section aria-labelledby="read-h">
+      <h2 id="read-h">At the crosshair</h2>
+      <p id="at" class="at"></p>
+      <p id="say" class="visually-hidden" role="status"></p>
+      <div class="scroll" tabindex="0" role="region" aria-labelledby="read-h">
+        <table id="read"><thead></thead><tbody></tbody></table>
+      </div>
+    </section>
+
+    <section aria-labelledby="numbers-h">
+      <details class="numbers">
+        <summary id="numbers-h">What is in view, as numbers</summary>
+        <p id="numbers-note" class="hint"></p>
+        <div class="scroll" tabindex="0" role="region" aria-labelledby="numbers-h">
+          <table id="numbers"><thead></thead><tbody></tbody></table>
+        </div>
+      </details>
+    </section>
+  </div>
+
+  <section aria-label="What is shown, and where it is from" class="prose about">
+    <details>
+    <summary>What is drawn</summary>
+    <p>A cross section is how big a target is: for a neutrino that crosses a slab, the chance of hitting something is σ times the number of targets behind each square centimetre of the slab’s face. For a neutrino the areas are so small that the natural unit is 10⁻³⁸ cm², a hundred thousand million times smaller than the millibarn of the <a href="../hadron-cross-sections/">hadrons’ page</a>.</p>
+    <p><strong>The hundred interactions</strong> take the material as it is. For one formula unit of it (an atom of lead or argon, a molecule of water, a CH of scintillator) every cross section the page has is multiplied by the number of its targets in that unit, electrons, nuclei or nucleons, and the shares of the sum are what is drawn, rounded to a hundred. The table under the panel has each share and its cross section for one nucleon of the material, which is the same as for a given mass of it. The marks are sketches: what kind of thing happened, not what a detector would record.</p>
+    <p><strong>The chart</strong> has one curve for each thing that can happen, with the cross section for <strong>one</strong> of what it happens to, as papers give them:</p>
+    <ul>
+      <li><strong>an electron</strong>: the neutrino scatters off it and both go on, ν e⁻ → ν e⁻. Every neutrino does this through the Z; a ν<sub>e</sub> or ν̄<sub>e</sub> also through the W, which makes its cross section several times larger. Above 10.9 GeV a ν<sub>μ</sub> can turn the electron into a muon, ν<sub>μ</sub> e⁻ → μ⁻ ν<sub>e</sub>. And at <span data-say="resonance">6.3 PeV</span> a ν̄<sub>e</sub> and an electron at rest have just the energy to make a W, the Glashow resonance: there the electrons of a material take nearly every interaction.</li>
+      <li><strong>a whole nucleus</strong>: below some tens of MeV the neutrino cannot tell the nucleons apart, and the nucleus recoils as one, ν A → ν A. The neutrons add up before the square is taken, so the cross section goes as <var>N</var>², the square of their number: among reactor and supernova neutrinos in anything heavy this is most of what happens, and a detector sees almost none of it, the nucleus taking a few keV. Above 100 MeV it stops growing. The curve is for the heaviest nucleus of the material.</li>
+      <li><strong>a nucleon, turned over</strong>: ν̄ p → l⁺ n on a proton, ν n → l⁻ p on a neutron, the charged lepton being an electron or a muon. For a ν̄<sub>e</sub> on a free proton this is inverse beta decay, how reactor antineutrinos are caught. The solid curve is the formula for a free nucleon. Bound in a nucleus it is something else: for ν<sub>e</sub> on argon up to 100 MeV, ν<sub>e</sub> ⁴⁰Ar → e⁻ ⁴⁰K*, the curve is calculated as the generator MARLEY does it; from 100 MeV, for any of the materials, the broken curves are GENIE’s, the quasi-elastic one for one neutron (or proton, for an antineutrino) and beside it what GENIE has for a neutrino that hits two nucleons at once (2p2h).</li>
+      <li><strong>a nucleon, excited</strong>: from a few hundred MeV the nucleon can be left as a Δ or a heavier resonance, which gives a pion. GENIE’s.</li>
+      <li><strong>a nucleon, broken up</strong>: above a few GeV the neutrino hits a quark and the nucleon goes to pieces. GENIE’s curve up to <span data-say="genieTo"></span>, and from 50 GeV to the top of the chart the published calculation for an isoscalar nucleon, which is the whole charged-current cross section there. From 10 to 300 GeV it grows as the energy, which is why it is so often quoted divided by it: tick “divided by the energy” to see the points fall on a level line.</li>
+      <li><strong>the neutrino flying on</strong>: the neutral current on a nucleon, the same things without a charged lepton. GENIE’s sum, then the published table’s.</li>
+      <li><strong>all charged-current, added up</strong>: GENIE’s sum of everything that gives a charged lepton, for one nucleon of the material: the curve to hold against the measured points.</li>
+    </ul>
+    <p>The points are measurements, of ν<sub>μ</sub> and ν̄<sub>μ</sub> only: nearly everything measured against the neutrino’s own energy was measured in beams of them. Each is on its own experiment’s target, not on the material chosen above.</p>
+    </details>
+
+    <details>
+    <summary>How it is calculated</summary>
+    <p><strong>Off an electron.</strong> With <var>y</var> the share of the neutrino’s energy that the electron takes: <span class="formula">dσ/dy = (G<sub>F</sub>² m<sub>e</sub> E / 2π) [L² + R² (1 − y)² − L R y m<sub>e</sub>/E]</span> for a ν<sub>μ</sub>, with L and R exchanged for a ν̄<sub>μ</sub>, where L = g<sub>V</sub> + g<sub>A</sub> and R = g<sub>V</sub> − g<sub>A</sub>; a ν<sub>e</sub> has L + 2 in place of L (the PDG’s 2024 Review, eq. 10.30). Here g<sub>V</sub> = <span data-say="gLV"></span> and g<sub>A</sub> = <span data-say="gLA"></span>, the Standard Model’s values at low energy with their radiative corrections (its table 10.3), and G<sub>F</sub> = <span data-say="GF"></span> × 10⁻⁵ GeV⁻². At high energy each term has its propagator, and the ν̄<sub>e</sub> its resonance, as Gandhi, Quigg, Reno and Sarcevic write them (<cite>Astropart. Phys.</cite> 5, 81 (1996)); the resonance into anything is its cross section into μ ν̄<sub>μ</sub> over the W’s branching fraction to μ ν.</p>
+    <p><strong>Off a whole nucleus.</strong> <span class="formula">dσ/dT = (G<sub>F</sub>²/4π) Q<sub>W</sub>² M (1 − M T/2E²) F(q)²</span>, with <var>T</var> the energy the nucleus takes, q² = 2MT and the weak charge <span class="formula">Q<sub>W</sub> = N − (1 − 4 sin²θ<sub>W</sub>) Z</span> (Formaggio and Zeller, <cite>Rev. Mod. Phys.</cite> 84, 1307 (2012)). Here sin²θ<sub>W</sub> = <span data-say="sin2"></span>, its value at zero momentum transfer (the same Review’s table 10.2), and F is Helm’s form factor: a uniform sphere with a surface <span data-say="helm"></span> fm thick, given the measured rms charge radius of the nucleus (<a href="https://www-nds.iaea.org/radii/">Angeli and Marinova’s table of 2013</a>), <span data-say="argon"></span> fm for ⁴⁰Ar. M is the mass number times the atomic mass unit, and the most abundant isotope of an element stands for all of them. The integral stops at q = 4 fm⁻¹, past which the form factor leaves nothing.</p>
+    <p><strong>Off a free nucleon.</strong> Strumia and Vissani’s formula (<cite>Phys. Lett. B</cite> 564, 42 (2003)), which keeps the masses of the lepton and of both nucleons and so holds from the threshold at 1.806 MeV up: <span class="formula">dσ/dt = G<sub>F</sub>² |V<sub>ud</sub>|² [A ∓ (s − u) B + (s − u)² C] / 2π (s − m²)²</span>, with A, B and C made of the nucleon’s four form factors. The vector ones are dipoles with M<sub>V</sub>² = <span data-say="MV2"></span> GeV² and the nucleons’ magnetic moments (κ<sub>p</sub> − κ<sub>n</sub> = <span data-say="xi"></span>); the axial one is a dipole with g<sub>A</sub> = <span data-say="gA"></span>, from the decay of the neutron, and M<sub>A</sub> = <span data-say="MA"></span> GeV; |V<sub>ud</sub>| = <span data-say="Vud"></span>. For ν<sub>e</sub> and ν̄<sub>e</sub> up to 200 MeV their radiative correction is applied, which raises ν̄<sub>e</sub> p → e⁺ n by 3.8% at 2 MeV and 1.7% at 200 MeV, and for ν<sub>e</sub> n → e⁻ p the attraction of the electron and the proton that come out besides, 2.3%. Above 200 MeV neither is applied, so the curves step down there by as much.</p>
+    <p><strong>ν<sub>e</sub> on argon below 100 MeV</strong> is calculated here as <a href="https://www.marleygen.org/">MARLEY</a> 1.2 does it (S. Gardiner, <cite>Comput. Phys. Commun.</cite> 269, 108123 (2021)), from the table of strengths that MARLEY uses by default: <span data-say="levels"></span> levels of ⁴⁰K, each with its Fermi or Gamow–Teller strength, those below 7 MeV from the beta decay of the mirror nucleus ⁴⁰Ti (Bhattacharya and others, <cite>Phys. Rev. C</cite> 58, 3677 (1998)), the Fermi strength to the analogue state at 4.38 MeV from the sum rule, and those above from a QRPA calculation (Cheoun and others, <cite>Eur. Phys. J. A</cite> 48, 137 (2012)). For each level in reach <span class="formula">σ = (G<sub>F</sub>² |V<sub>ud</sub>|² / π) F<sub>C</sub> (E<sub>i</sub> E<sub>f</sub> / s) E<sub>e</sub> p<sub>e</sub> B</span>, with F<sub>C</sub> for the pull of the nucleus on the electron as it leaves: Fermi’s function or the modified effective-momentum approximation, whichever is nearer 1. The first level is reached at <span data-say="capAt"></span>. This is the allowed approximation: the nucleus is treated as a point and only its spin and isospin can flip.</p>
+    <p><strong>From 100 MeV to <span data-say="genieTo"></span> on a nucleus nothing is calculated here.</strong> The broken curves are what the generator <a href="https://genie-mc.github.io/">GENIE</a> <span data-say="release"></span> gives for its tune <span data-say="tune"></span>, the one made for argon that DUNE and the Fermilab short-baseline experiments start from: its pre-computed cross sections for ¹H, ¹²C, ¹⁶O, ⁴⁰Ar, ⁵⁶Fe and ²⁰⁸Pb, added up here by kind. Quasi-elastic scattering is the Valencia group’s calculation with a z-expansion axial form factor, 2p2h is SuSAv2, resonances are Berger and Sehgal’s, and the rest is GENIE’s deep-inelastic model with charm. A compound is the sum of its atoms. GENIE’s file gives each cross section at 250 energies; the page keeps 50 in each decade and joins them by straight lines on logarithmic paper. Its last energy, 1000 GeV, is left out: on every nucleus but hydrogen’s the deep-inelastic numbers there are a fraction of those one step below.</p>
+    <p><strong>A nucleon broken up, above that,</strong> is not calculated here either. The curves are the cross sections on an isoscalar nucleon, half proton and half neutron, that Cooper-Sarkar, Mertsch and Sarkar worked out from the parton distributions measured at HERA (<cite>JHEP</cite> 08 (2011) 042, <a href="https://arxiv.org/abs/1106.3723">arXiv:1106.3723</a>): 31 energies from 50 GeV to 5 × 10¹¹ GeV, joined by straight lines on logarithmic paper. The same numbers serve for ν<sub>e</sub> and ν<sub>μ</sub>.</p>
+    <p><strong>The hundred</strong> are the sum of all of it for one formula unit: every electron and every nucleus but hydrogen’s at all energies; below 100 MeV the protons of hydrogen by the free-nucleon formula and, for ν<sub>e</sub>, argon by MARLEY’s; from 100 MeV to <span data-say="genieTo"></span> GENIE on each atom; above that the published table for each nucleon. Near the Glashow resonance the W that goes back to ν̄<sub>e</sub> e⁻ is already in the elastic cross section, so the resonance is counted without it. The neutrinos needed for one interaction in a kiloton are 1/(<var>n</var>σ), with <var>n</var> the formula units in 10⁹ g from the atomic weights.</p>
+    </details>
+
+    <details>
+    <summary>Where the points are from</summary>
+    <p><span data-say="points"></span> points from <span data-say="papers"></span> papers, as <a href="https://www.hepdata.net/">HEPData</a> has them, chosen by hand from what a search by reaction found there: every table that gives a cross section, or a cross section divided by the energy, at stated neutrino energies. Most are bubble chambers and counter experiments at CERN, Fermilab, Brookhaven, Argonne and Serpukhov from 1973 to 1996; the newer ones are NOMAD, T2K (on iron, and quasi-elastic on carbon), MicroBooNE on argon and FASER at the LHC, on tungsten. A point given as σ/E is multiplied by its energy, or by the middle of its bin where it gives no energy, to draw it as a cross section.</p>
+    <p>This is far from all that was measured. The experiments of today mostly publish something else: a cross section averaged over the energies of their own beam, against the angle and momentum of the muon. Such a number has no place on a chart against the neutrino’s energy without a model of the beam, and none is here: nothing of MINERvA, MiniBooNE or NOvA, nor T2K’s and MicroBooNE’s other results. Nor are the totals of reactor and stopped-pion experiments, which are sums over a spectrum, nor IceCube’s measurements at TeV and PeV energies, which HEPData does not have.</p>
+    </details>
+
+    <details>
+    <summary>How far to trust it</summary>
+    <ul>
+      <li><strong>Off an electron</strong>: the formulas are the Standard Model’s at lowest order, with the couplings the PDG gives for low energies used at all energies. Against Gandhi and his colleagues’ own table at the resonance, with their constants, the six cross sections come out within 2%. The four measurements of ν<sub>μ</sub> and ν̄<sub>μ</sub> here are between 0.86 and 1.16 of the curves, each within its error. GENIE’s own numbers for the same scattering, which the page does not draw, are within 3% of these, and 2% above for ν<sub>μ</sub> e⁻ → μ⁻ ν<sub>e</sub>.</li>
+      <li><strong>Inverse beta decay</strong>: with Strumia and Vissani’s constants the calculation here gives their table of 43 values from 2.25 to 200 MeV to within 1.1%; the table gives its energies to three figures. With today’s constants it is <span data-say="shift"></span>. Their own estimate of its uncertainty at low energy is 0.4%.</li>
+      <li><strong>ν<sub>e</sub> on argon</strong>: with MARLEY’s own constants the calculation here gives the six flux-averaged cross sections its author published for supernova spectra and for muons decaying at rest, 44.9 and 356 × 10⁻⁴² cm² among them, to within 0.01%, if the supernova spectra are cut off at 60 MeV; the paper does not say where its own end (S. Gardiner, <cite>Phys. Rev. C</cite> 103, 044604 (2021)). With today’s constants it is 0.12% lower. That says the arithmetic is MARLEY’s, not that the cross section is right: no experiment has measured it. The table’s strengths are from a mirror decay and a model, and the allowed approximation overshoots as the energy goes up. MARLEY’s author’s newer calculation with forbidden transitions and a form factor (<a href="https://arxiv.org/abs/2604.26801">arXiv:2604.26801</a>) agrees with this one below about 30 MeV and gives 35.3 and 238 in place of 44.9 and 356. At 100 MeV, where the page goes from one generator to the other, the curve here stands at <span data-say="seamM"></span> × 10⁻³⁹ cm² and GENIE’s charged current at <span data-say="seamG"></span>: neither is made for that energy.</li>
+      <li><strong>GENIE’s curves are one tune of one generator</strong>, and generators do not agree among themselves, least of all between 0.2 and 5 GeV, where a neutrino makes resonances and where DUNE’s beam is. Held against the measured charged-current points here, each on its own target: the ν<sub>μ</sub> points are on average 1.01 of GENIE’s curve from 1 to 10 GeV, 1.00 from 10 to 50 GeV and 0.99 above; the ν̄<sub>μ</sub> points 0.94, 0.96 and 1.00; MicroBooNE’s ten on argon are on average 1.26 of it, between 0.92 and 1.76. The old quasi-elastic points, mostly on deuterium, are on average 0.90 of the free-nucleon curve and 1.20 of GENIE’s for a neutron bound in carbon, which is 0.78 of the free one at 1 GeV and 0.68 at 0.6 GeV. Where GENIE and the published table overlap, GENIE’s charged current on carbon is 7% above the table at 50 GeV and 1% at 900 GeV for neutrinos, and from 8% above to 7% below for antineutrinos.</li>
+      <li><strong>Quasi-elastic on a free nucleon</strong> depends on the axial form factor, taken as a dipole with M<sub>A</sub> = 1 GeV: with 0.9 or 1.1 GeV the ν<sub>μ</sub> cross section at 1 GeV is <span data-say="axial"></span>.</li>
+      <li><strong>Off a nucleus</strong>: the weak charge is known far better than the form factor, which takes the neutrons to be spread as the protons’ charge is. For lead at 50 MeV the form factor halves the cross section, so a neutron skin matters there; below 10 MeV it takes off less than 4%.</li>
+      <li><strong>The hundred below 100 MeV</strong> leave out what the page has no prediction for: a neutrino turning a bound nucleon over or exciting the nucleus, in anything but ν<sub>e</sub> on argon. In oxygen, carbon, iron and lead those are real and grow fast above 20 MeV, so the shares shown there are of what is listed, not of everything. The neutral current on hydrogen’s proton is left out below 100 MeV as well.</li>
+      <li><strong>The deep-inelastic table</strong> leaves out collisions softer than Q² = 1 GeV², which its authors put at some 10% at its lowest energies: at 50 GeV the ν curve is 5% under the measured world average of σ/E, 0.677 × 10⁻³⁸ cm²/GeV, and the ν̄ curve 10% under 0.334 (the PDG’s 2026 Review), and the points here between 50 and 400 GeV, FASER’s apart, are on average 6% and 4% above it. The table has two figures. Its authors’ uncertainty, shown beside each value, is +4% −2% at 50 GeV for neutrinos and +15% −9% for antineutrinos, under 2% from 10⁵ to 10⁶ GeV, and +4% −2% at the top, or −20% there if the gluon density is let go negative, which the page’s figure leaves out. It is for an isoscalar nucleon: at <span data-say="genieTo"></span>, where the hundred go over from GENIE to the table, GENIE’s charged current in argon, which has eleven neutrons to nine protons, is <span data-say="join"></span> above it.</li>
+      <li>Nothing measured is fitted, averaged or interpolated. A point is what HEPData has for its paper, with the statistical and systematic errors added in quadrature, and two experiments that disagree are both drawn. A bin of energies that starts at zero is drawn from a tenth of its point’s energy. The tables were read as HEPData gives them and not compared with the papers; where HEPData writes a reaction without its muon, the row says so.</li>
+      <li>There is nothing for ν<sub>τ</sub>, though GENIE’s file has it.</li>
+    </ul>
+    </details>
+  </section>
+</main>
+
+<script type="module">
+import { ask, scripts } from '../static/app-data.js';
+const wait = document.querySelector('#wait');
+window.NXS_DATA = await ask('../api/neutrino-cross-sections/data', wait, 'the cross sections');
+wait.remove();
+await scripts('core.js', 'app.js');
+</script>
+</body>
+</html>
