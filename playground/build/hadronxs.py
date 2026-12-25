@@ -13,6 +13,10 @@ app is built from.
                 (one .tar.gz a version, never unpacked: the build reads the table out of the TeX inside):
                 LArIAT's pi- on argon (Phys. Rev. D 106, 052009) and ProtoDUNE-SP's K+ on argon
                 (Phys. Rev. D 110, 092011).
+    radii/      the table of measured rms charge radii of nuclei that the IAEA's Nuclear Data Services serve
+                (https://www-nds.iaea.org/radii/, charge_radii.csv: I. Angeli and K. P. Marinova, At. Data Nucl.
+                Data Tables 99, 69 (2013)), one row an isotope. The app takes from it the size of each nucleus
+                it calculates a cross section for.
 
 Nothing of this goes into the nuclear database: the app's own build reads it
 (python -m playground.build apps hadron-cross-sections).
@@ -40,6 +44,8 @@ FILES = [f"rpp2022-{name}.dat" for name in (
 ARXIV = "https://arxiv.org/e-print/"
 PAPERS = {"2108.00040v2": "e8c5eb15ccd9df268588a25ec51dad9cd7c30599f09724cf92915144c0c420b0",        # sha256 as downloaded on 2026-12-24
           "2408.00582v1": "8c30010cf9c6b6f4814457bcd0a83bf2eb0135907c4b07ccb58f9bb6bc785964"}
+
+RADII = "https://www-nds.iaea.org/radii/charge_radii.csv"
 
 RECORDS = [944999, 1389662, 928257, 83895, 80943, 2076, 215359, 214120, 1392556, 263460, 362848, 411141, 509036,
            530755, 1377940, 3084014, 84864, 63289, 215612, 209026, 363976]
@@ -92,8 +98,10 @@ def fetch(raw: Path) -> None:
             time.sleep(3)
         same = hashlib.sha256(to.read_bytes()).hexdigest() == sha
         print(f"hadronxs: arXiv:{paper}" + ("" if same else ": NOT the source of 2026-12-24, by its checksum"))
+    (raw / "radii").mkdir(exist_ok=True)
+    print("hadronxs: the IAEA's table of charge radii" + ("" if curl(RADII, raw / "radii" / "charge_radii.csv", 1.0) else ": NOT fetched"))
     files = sorted(p for p in raw.rglob("*") if p.is_file() and p.name != "sources.json")
     (raw / "sources.json").write_text(json.dumps({
-        "fetched": time.strftime("%Y-%m-%d"), "pdg": PDG, "hepdata": HEPDATA, "arxiv": ARXIV,
+        "fetched": time.strftime("%Y-%m-%d"), "pdg": PDG, "hepdata": HEPDATA, "arxiv": ARXIV, "radii": RADII,
         "sha256": {str(p.relative_to(raw)): hashlib.sha256(p.read_bytes()).hexdigest() for p in files},
     }, indent=1))

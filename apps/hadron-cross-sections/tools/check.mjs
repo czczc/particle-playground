@@ -6,7 +6,8 @@
 // `uv run pytest` starts one of its own for this.
 // The numbers the points are compared with were read from the sources themselves: the PDG's files, HEPData's
 // tables and the tables of the two papers. A number the build works out is kept to nine figures, so those are
-// compared to a part in 10^8.
+// compared to a part in 10^8. What the page calculates on a nucleus is checked against the same integrals done
+// another way, and then compared with the measured sets: the ranges it must stay in are the ones it was found in.
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const SITE = (process.env.PLAYGROUND || 'http://127.0.0.1:8000').replace(/\/$/, '');
@@ -26,6 +27,7 @@ console.log('what there is');
   const by = {};
   for (const s of D.data) by[s.source] = (by[s.source] || 0) + s.points.length;
   ok(D.data.length === 229 && D.points === 6204 && D.targets.length === 29, `${D.data.length} sets, ${D.points} points, ${D.targets.length} targets`);
+  ok(X.targetsOf().flatMap(t => X.series(t.sym)).every(s => !s.calc && s.points.every(q => q.source !== 'calculated')), 'no calculated value is among the measured series');
   ok(by.pdg === 5403 && by.hepdata === 779 && by.paper === 22, `${by.pdg} points of the PDG's files, ${by.hepdata} of HEPData, ${by.paper} of the two papers`);
   let wrong = 0, unsorted = 0, n = 0;
   for (const t of D.targets) for (const s of X.series(t.sym)) {
@@ -74,6 +76,7 @@ console.log('the PDG’s fit of 2016');
   const byHand = 0.2720 * Math.log(s / sm) ** 2 + 34.41 + 13.07 * (s / sm) ** -0.4473 - 7.394 * (s / sm) ** -0.5486;
   ok(near(pp.at(X.momentumAt(10, mp, mp)), byHand, 1e-12) && near(byHand, 38.37, 2e-3), `pp at √s = 10 GeV: ${byHand.toFixed(2)} mb`);
   ok(near(X.rootS(pp.from, mp, mp), 5, 1e-12) && X.fit('Lambda', 'p') === null && X.fit('pi+', 'Ar') === null, `it starts at √s = 5 GeV (${pp.from.toFixed(2)} GeV/c for pp), and there is none for Λp or for a nucleus`);
+  ok(near(X.momentumAt(5, mpi, mp), 12.84, 1e-3) && near(X.momentumAt(5, mk, mp), 12.71, 1e-3), `√s = 5 GeV is a pion of ${X.momentumAt(5, mpi, mp).toFixed(2)} GeV/c and a kaon of ${X.momentumAt(5, mk, mp).toFixed(2)} GeV/c`);
   const said = [];
   let lo = Infinity, hi = 0;
   for (const sym of ['p', 'n', 'd']) for (const set of X.series(sym)) {
@@ -138,6 +141,91 @@ console.log('nuclei');
   // a nucleus is nearly black to a hadron: at tens of GeV the absorption cross section of lead is near the area of a disc of radius 1.2 A^(1/3) fm
   const pb = one('Pb', 'p', 'absorption').points.find(q => q.p === 20), disc = 10 * Math.PI * (1.2 * 207.2 ** (1 / 3)) ** 2;
   ok(pb && near(pb.s, disc, 0.15), `a proton of 20 GeV/c on lead is absorbed with ${pb.s} mb; a disc of radius 1.2 A^⅓ fm is ${disc.toFixed(0)} mb`);
+}
+
+console.log('what is calculated on a nucleus');
+{
+  const G = D.glauber, C = X.target('C'), Pb = X.target('Pb'), Ar = X.target('Ar');
+  ok(Ar.isotope === 40 && Ar.radius === 3.4274 && Pb.isotope === 208 && Pb.radius === 5.5012 && C.radius === 2.4702 && X.target('p').radius === null && X.target('d').radius === null,
+    `the size of a nucleus is its measured rms charge radius: ⁴⁰Ar ${Ar.radius} fm, ²⁰⁸Pb ${Pb.radius} fm, ¹²C ${C.radius} fm; none for a nucleon or the deuteron`);
+  // a nucleus that hardly stops the beam: each of its A nucleons counts in full
+  const thin = X.optical('Pb', 1e-6);
+  ok(near(thin.total, Pb.weight * 1e-6, 1e-5) && near(thin.inelastic, Pb.weight * 1e-6, 1e-5), `a cross section of 10⁻⁶ mb on a nucleon gives ${(thin.total / 1e-6).toFixed(2)} times that on lead, its atomic weight ${Pb.weight}`);
+  // carbon again, another way: for the oscillator density the integral along the beam's line is known in closed form
+  {
+    const al = (C.z - 2) / 3, a = C.radius / Math.sqrt(1.5 * (2 + 5 * al) / (2 + 3 * al)), k = C.weight / (Math.PI ** 1.5 * a ** 3 * (1 + 1.5 * al));
+    const T = b => k * Math.sqrt(Math.PI) * a * Math.exp(-((b / a) ** 2)) * (1 + al * (b / a) ** 2 + al / 2);
+    let tot = 0, inel = 0;
+    for (let i = 0; i < 20000; i++) { const b = (i + 0.5) * 0.001, ring = 2 * Math.PI * b * 0.001; tot += ring * 2 * (1 - Math.exp(-3.9 * T(b) / 2)); inel += ring * (1 - Math.exp(-3.9 * T(b))); }
+    const got = X.optical('C', 39);
+    ok(near(got.total, 10 * tot, 1e-4) && near(got.inelastic, 10 * inel, 1e-4), `39 mb a nucleon on carbon: ${got.total.toFixed(2)} mb in all and ${got.inelastic.toFixed(2)} mb inelastic, the same to a part in 10⁴ from the closed form of the oscillator density`);
+  }
+  // lead again, on a grid five times as fine, with the half-density radius found anew
+  {
+    const d = G.surface / (4 * Math.log(3)), h = 0.02, n = 1000, f = c => r => 1 / (1 + Math.exp((r - c) / d));
+    const rms = c => { let m0 = 0, m2 = 0; for (let i = 0; i < n; i++) { const r = (i + 0.5) * h, w = r * r * f(c)(r); m0 += w; m2 += w * r * r; } return Math.sqrt(m2 / m0); };
+    let lo = 1, hi = 9; for (let i = 0; i < 60; i++) { const c = (lo + hi) / 2; rms(c) < Pb.radius ? lo = c : hi = c; }
+    const c = (lo + hi) / 2, rho = f(c);
+    let all = 0; for (let i = 0; i < n; i++) { const r = (i + 0.5) * h; all += 4 * Math.PI * r * r * rho(r) * h; }
+    let tot = 0, inel = 0;
+    for (let i = 0; i < n; i++) {
+      const b = (i + 0.5) * h; let T = 0;
+      for (let j = 0; j < n; j++) T += 2 * rho(Math.hypot(b, (j + 0.5) * h)) * h;
+      T *= Pb.weight / all;
+      tot += 2 * Math.PI * b * h * 2 * (1 - Math.exp(-3.9 * T / 2)); inel += 2 * Math.PI * b * h * (1 - Math.exp(-3.9 * T));
+    }
+    const got = X.optical('Pb', 39);
+    ok(near(got.total, 10 * tot, 1e-4) && near(got.inelastic, 10 * inel, 1e-4) && near(d, 0.5461, 1e-4) && near(rms(c), Pb.radius, 1e-9),
+      `on lead, a Fermi shape ${G.surface} fm thick at the surface (d = ${d.toFixed(4)} fm) with half its central density at ${c.toFixed(3)} fm has the rms radius ${Pb.radius} fm; 39 mb a nucleon gives ${got.total.toFixed(1)} mb and ${got.inelastic.toFixed(1)} mb, the same on a grid five times as fine`);
+  }
+  const g = X.glauber('p', 'Ar').at(20), byHand = (18 * X.fit('p', 'p').at(20) + (Ar.weight - 18) * X.fit('p', 'n').at(20)) / Ar.weight;
+  ok(near(g.nucleon, byHand, 1e-12) && near(g.nucleon, 39.06, 5e-4) && near(g.total, 861.6, 5e-4) && near(g.inelastic, 585.0, 5e-4) && near(X.free('Ar', g.inelastic), 81.2, 2e-3),
+    `a proton of 20 GeV/c on argon: ${g.nucleon.toFixed(2)} mb on a nucleon, ${g.total.toFixed(1)} mb in all, ${g.inelastic.toFixed(1)} mb inelastic, a collision every ${X.free('Ar', g.inelastic).toFixed(1)} cm of liquid argon`);
+  const pim = X.glauber('pi-', 'Ar').at(20), mean = (18 * X.fit('pi-', 'p').at(20) + (Ar.weight - 18) * X.fit('pi+', 'p').at(20)) / Ar.weight;
+  ok(near(pim.nucleon, mean, 1e-12) && near(X.glauber('n', 'Pb').at(100).nucleon, (82 * X.fit('n', 'p').at(100) + (Pb.weight - 82) * X.fit('p', 'p').at(100)) / Pb.weight, 1e-12),
+    'a π⁻ on a neutron is taken as a π⁺ on a proton, and a neutron on a neutron as a proton on a proton');
+  const calc = X.calculated('Ar');
+  ok(G.from === 5 && G.to === 1000 && calc.length === 14 && calc.every(s => s.calc && s.points.length === 27 && s.points[0].p === 5 && s.points.at(-1).p === 1000 && s.points.every(q => q.source === 'calculated' && q.up === 0))
+    && calc[8].key === 'p|total|calculated' && near(calc[9].at(20).s, g.inelastic, 1e-12) && calc[9].at(4.9) === null && calc[9].at(1001) === null,
+    `from ${G.from} to ${G.to} GeV/c, for seven beams: ${calc.length} curves on argon of ${calc[0].points.length} points each, marked as calculated`);
+  ok(X.glauber('Lambda', 'C') === null && X.glauber('Sigma-', 'C') === null && X.glauber('p', 'p') === null && X.glauber('p', 'd') === null && X.calculated('p').length === 0 && X.calculated('d').length === 0,
+    'none for Λ or Σ⁻, which the fit does not have on both nucleons, and none on a nucleon or the deuteron');
+
+  // against what was measured between 5 GeV/c and 1 TeV/c: for each measured set the mean of measured / calculated, weighted by the errors
+  const sets = [];
+  for (const t of D.targets) for (const s of X.series(t.sym)) {
+    const c = (s.kind === 'total' || s.kind === 'inelastic') && X.glauber(s.beam, t.sym);
+    const pts = c ? s.points.filter(q => q.p >= c.from && q.p <= c.to && q.up > 0) : [];
+    if (!pts.length) continue;
+    let w = 0, r = 0;
+    for (const q of pts) { const v = c.at(q.p)[s.kind], e = (q.up + q.dn) / 2 / v; w += 1 / e / e; r += q.s / v / e / e; }
+    sets.push({ sym: t.sym, beam: s.beam, kind: s.kind, n: pts.length, ratio: r / w });
+  }
+  const span = (test, lo, hi, what) => {
+    const got = sets.filter(test), a = Math.min(...got.map(s => s.ratio)), b = Math.max(...got.map(s => s.ratio));
+    ok(got.length && a >= lo && b <= hi, `${what}: measured / calculated from ${a.toFixed(3)} to ${b.toFixed(3)} (${got.length} sets, ${got.reduce((n, s) => n + s.n, 0)} points)`);
+  };
+  ok(sets.length === 70 && sets.reduce((n, s) => n + s.n, 0) === 369, `${sets.length} measured sets have points there, ${sets.reduce((n, s) => n + s.n, 0)} points`);
+  const heavy = s => s.sym !== 'He';
+  span(s => heavy(s) && s.kind === 'inelastic' && ['pi+', 'pi-', 'K-', 'p'].includes(s.beam), 0.95, 1.04, 'inelastic, π⁺, π⁻, K⁻ and p on lithium to uranium');
+  span(s => heavy(s) && s.kind === 'inelastic' && s.beam === 'pbar', 0.97, 1.11, 'inelastic, p̄');
+  span(s => heavy(s) && s.kind === 'inelastic' && s.beam === 'K+', 0.82, 1.03, 'inelastic, K⁺');
+  span(s => heavy(s) && s.kind === 'total' && s.sym !== 'Li', 0.97, 1.04, 'total, n, π⁻ and p on beryllium to uranium');
+  span(s => s.kind === 'total' && s.sym === 'Li', 1.09, 1.10, 'total, n on lithium (one point)');
+  span(s => s.sym === 'He', 1.09, 1.20, 'helium, where four nucleons are too few for it');
+  const kaon = sets.find(s => s.sym === 'Ar');
+  ok(kaon.beam === 'K+' && kaon.n === 6 && near(kaon.ratio, 0.928, 2e-3), `ProtoDUNE-SP's K⁺ on argon, the one measurement on argon in this range: measured / calculated ${kaon.ratio.toFixed(3)}`);
+  // below √s = 5 GeV the fit is outside the range it was fitted in: how far it is there from the totals measured on nucleons
+  const off = [];
+  for (const sym of ['p', 'n']) for (const s of X.series(sym)) {
+    const F = s.kind === 'total' && X.fit(s.beam, sym), pts = F ? s.points.filter(q => q.p >= G.from && q.p < F.from && q.up > 0 && q.up < 0.05 * q.s) : [];
+    if (!pts.length) continue;
+    let w = 0, r = 0;
+    for (const q of pts) { const e = (q.up + q.dn) / 2 / F.at(q.p); w += 1 / e / e; r += q.s / F.at(q.p) / e / e; }
+    off.push([`${D.beams[s.beam].label}${sym}`, r / w, pts.length]);
+  }
+  ok(off.length === 11 && off.every(([who, r]) => Math.abs(r - 1) < (who === 'p̄p' ? 0.06 : 0.03)),
+    `between ${G.from} GeV/c and √s = 5 GeV, measured / fit on a nucleon (points good to 5%): ${off.map(([who, r, n]) => `${who} ${r.toFixed(3)} (${n})`).join(', ')}`);
 }
 
 console.log('the nearest point');

@@ -1,6 +1,7 @@
 /* Hadron Cross Sections: the page. What is worked out is core.js (window.HXS); this file asks, draws and writes.
-   The chart is every measured point of the beams and the target chosen. The wall above it paints, for the
-   measurements nearest the chart's crosshair, each cross section as a disc of that area. */
+   The chart is every measured point of the beams and the target chosen, and on a nucleus the cross sections
+   core.js calculates, as dashed curves. The wall above it paints, for the measurements nearest the chart's
+   crosshair, each cross section as a disc of that area, and a calculated one as a dotted ring. */
 (function () {
   'use strict';
   const X = window.HXS, $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
@@ -73,18 +74,22 @@
     }
   }
   // how a series looks: its beam's colour, and the mark of what it counts
+  // a calculated one is a dashed line instead, long dashes for the total and dots for the inelastic
   function look(s, all) {
-    const words = [...new Set(all.filter(a => a.kind === s.kind).map(a => a.word))], marks = MARKS[s.kind];
+    if (s.calc) return { colour: COLOUR[s.beam], line: s.kind };
+    const words = [...new Set(all.filter(a => a.kind === s.kind && !a.calc).map(a => a.word))], marks = MARKS[s.kind];
     const [mark, hollow] = marks[words.indexOf(s.word) % marks.length];
     return { colour: COLOUR[s.beam], mark, hollow };
   }
-  const sample = k => g('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' },
-    g('path', { class: `marks c${k.colour} ${k.hollow ? 'hollow' : `f${k.colour}`}`, d: shape(k.mark, 8, 8, 4.6), 'stroke-width': 1.5 }));
+  const sample = k => k.line
+    ? g('svg', { class: 'line', viewBox: '0 0 30 16', 'aria-hidden': 'true' }, g('line', { class: `calc ${k.line} c${k.colour}`, x1: 1, x2: 29, y1: 8, y2: 8 }))
+    : g('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' },
+      g('path', { class: `marks c${k.colour} ${k.hollow ? 'hollow' : `f${k.colour}`}`, d: shape(k.mark, 8, 8, 4.6), 'stroke-width': 1.5 }));
 
   // ---- what is shown ----
 
-  let all = [];                 // every series of the target
-  const shown = () => all.filter(s => beams().has(s.beam) && state.kinds.has(s.kind));
+  let all = [];                 // every series of the target: the measured ones, then on a nucleus the calculated ones
+  const shown = () => all.filter(s => beams().has(s.beam) && state.kinds.has(s.kind) && (!s.calc || state.fit));
   function beams() {            // the beams ticked that the target has; all it has, if none of those ticked is among them
     const has = new Set(all.map(s => s.beam)), mine = [...state.want].filter(b => has.has(b));
     return new Set(mine.length || state.want.size === 0 ? mine : has);
@@ -127,7 +132,7 @@
     $('#whole').hidden = !state.zoom;
     drawn = null;
     const who = [...new Set(visible.map(s => s.beam))].map(label);
-    $('#caption').textContent = visible.length ? `Cross sections of ${list(who)} on ${onWhat()}, in millibarns, against the ${what}` : 'Tick a beam, and something to count, to draw its measurements.';
+    $('#caption').textContent = visible.length ? `Cross sections of ${list(who)} on ${onWhat()}, in millibarns, against the ${what}${visible.some(s => s.calc) ? '; the dashed curves are calculated, not measured' : ''}` : 'Tick a beam, and something to count, to draw its measurements.';
     if (!visible.length) { state.pick = null; read(); numbers(); return; }
 
     for (const s of visible) {
@@ -183,6 +188,10 @@
     const r = W < 520 ? 2.3 : 2.8;
     for (const s of visible) {
       const bars = [], marks = [], k = s.look;
+      if (s.calc) {             // a curve through its points, the whole of it: the chart's frame cuts it
+        plot.append(g('path', { class: `calc ${k.line} c${k.colour}`, d: s.points.map((q, i) => `${i ? 'L' : 'M'}${px(q.x).toFixed(1)} ${py(q.s).toFixed(1)}`).join('') }));
+        continue;
+      }
       for (const q of s.points) {
         if (q.x < x[0] || q.x > x[1]) continue;
         const X0 = px(q.x), Y0 = py(q.s), top = py(Math.min(y[1], q.s + q.up)), low = py(Math.max(y[0], q.s - q.dn));
@@ -194,12 +203,15 @@
       if (marks.length) plot.append(g('path', { class: `marks c${k.colour} ${k.hollow ? 'hollow' : `f${k.colour}`}`, d: marks.join('') }));
       $('#legend').append(el('li', {}, sample(k), named(s), el('small', {}, `${s.points.length} point${s.points.length > 1 ? 's' : ''}`)));
     }
+    // the curves of a kind share one entry: the colour is the beam's, as on its points and beside its name above
+    for (const kind of ['total', 'inelastic']) if (visible.some(s => s.calc && s.kind === kind))
+      $('#legend').append(el('li', {}, g('svg', { class: 'line', viewBox: '0 0 30 16', 'aria-hidden': 'true' }, g('line', { class: `calc ${kind}`, stroke: 'currentColor', x1: 1, x2: 29, y1: 8, y2: 8 })), `calculated ${kind}`));
     if (fitted) $('#legend').append(el('li', {}, g('svg', { class: 'line', viewBox: '0 0 30 16', 'aria-hidden': 'true' }, g('line', { class: 'fit', stroke: 'currentColor', x1: 1, x2: 29, y1: 8, y2: 8 })), 'the PDG’s fit of 2016'));
     svg.append(plot, g('rect', { class: 'band', id: 'band', y: T, height: H - T - B, visibility: 'hidden' }),
       g('line', { class: 'cross', id: 'cross', y1: T, y2: H - B, visibility: 'hidden' }), g('circle', { class: 'picked', id: 'picked', r: r + 4, visibility: 'hidden' }));
 
-    if (!state.pick || !inside.some(i => i.q === state.pick.q)) {        // to begin with: the highest point of the first series
-      const first = inside.filter(i => i.s === visible[0]);
+    if (!state.pick || !inside.some(i => i.q === state.pick.q)) {        // to begin with: the highest point of the first series, a measured one if there is one
+      const lead = visible.find(s => !s.calc) || visible[0], first = inside.filter(i => i.s === lead);
       state.pick = (first.length ? first : inside).reduce((a, b) => b.q.s > a.q.s ? b : a);
     } else state.pick = inside.find(i => i.q === state.pick.q);
     read();
@@ -211,11 +223,16 @@
   function readings() {
     if (!drawn || !state.pick) return [];
     const at = state.pick.q.x;
-    // of every series drawn, its measurement nearest the crosshair; `far` where that is more than 10% away
+    // of every series drawn, its measurement nearest the crosshair; `far` where that is more than 10% away. A
+    // calculated series is worked out at the crosshair itself, and left out where that is outside its range
     return drawn.list.map(s => {
+      if (s.calc && s !== state.pick.s) {
+        const q = s.at(X.across(state.axis, s.beam, state.target).from(at));
+        return q && { s, q: Object.assign(q, { x: at }), far: false };
+      }
       const q = s === state.pick.s ? state.pick.q : X.near(s.points, s.to, at, Infinity);
       return { s, q, far: Math.abs(Math.log(q.x / at)) > Math.log(WITHIN) };
-    });
+    }).filter(Boolean);
   }
   // where a measurement is, in the chart's own variable
   const spot = q => state.axis === 'p' ? gev(q.x, '/c') : state.axis === 'T' ? gev(q.x) : `√s = ${gev(q.x)}`;
@@ -230,7 +247,7 @@
     cross.setAttribute('x1', pick.X); cross.setAttribute('x2', pick.X); cross.setAttribute('visibility', 'visible');
     ring.setAttribute('cx', pick.X); ring.setAttribute('cy', pick.Y); ring.setAttribute('visibility', 'visible');
     $('#at').textContent = `${named(pick.s)} on ${onWhat()} at ${where()}: ${measured(pick.q)} mb`;
-    head.append(el('tr', {}, ...['Measured', 'Momentum', 'Kinetic energy', nucleon() ? '√s' : null, 'Cross section, mb', 'As an area', mat ? `A collision every` : null, 'From']
+    head.append(el('tr', {}, ...['Beam, and what is counted', 'Momentum', 'Kinetic energy', nucleon() ? '√s' : null, 'Cross section, mb', 'As an area', mat ? `A collision every` : null, 'From']
       .filter(Boolean).map(h => el('th', { scope: 'col', class: h === '√s' ? 'asis' : null }, h))));
     for (const { s, q, far } of got) {
       const m = X.beams[s.beam].mass, bin = q.hi > q.lo ? `, bin ${gev(q.lo, '/c')} to ${gev(q.hi, '/c')}` : '', free = X.free(state.target, q.s);
@@ -294,13 +311,16 @@
       for (const rows of line) {
         const r0 = across(rows) * k / 2, cx = x + r0;
         // each disc in its beam's colour, as on the chart, with a pale edge; one from further off than 10% is faint, its edge broken
+        // a calculated one is a dotted ring, with nothing painted
         for (const row of rows) {
           const at = { cx, cy: mid, r: Math.max(0.6, X.radius(row.q.s) * k) };
+          if (row.s.calc) { board.append(g('circle', { ...at, class: 'under' }), g('circle', { ...at, class: 'ring' })); continue; }
           if (row.far) board.append(g('circle', { ...at, class: 'pale' }));            // so that a faint disc is a tint of its own colour, not of the wall's red
           board.append(g('circle', { ...at, class: `disc f${COLOUR[row.s.beam]}${row.far ? ' far' : ''}` }), g('circle', { ...at, class: 'under' }), g('circle', { ...at, class: `edge${row.far ? ' far' : ''}` }));
         }
-        board.append(g('text', { class: 'who', x: cx, y: base + rowH - foot + 26, 'text-anchor': 'middle' }, label(rows[0].s.beam)),
-          g('text', { x: cx, y: base + rowH - foot + 42, 'text-anchor': 'middle' }, narrow && line.length > 3 ? '' : rows[0].far ? `${narrow ? '' : 'at '}${spot(rows[0].q)}` : millibarn(rows[0].q.s)));
+        const top = rows.find(r => !r.s.calc) || rows[0];           // the number under a beam: its largest measured one, if it has one
+        board.append(g('text', { class: 'who', x: cx, y: base + rowH - foot + 26, 'text-anchor': 'middle' }, label(top.s.beam)),
+          g('text', { x: cx, y: base + rowH - foot + 42, 'text-anchor': 'middle' }, narrow && line.length > 3 ? '' : top.far ? `${narrow ? '' : 'at '}${spot(top.q)}` : millibarn(top.q.s)));
         x += 2 * r0 + gap + slack;
       }
     });
@@ -318,18 +338,24 @@
     const n = drawn.points.length;
     $('#numbers-note').textContent = n > LISTED ? `${n} points are in view; the ${LISTED} of lowest momentum are listed. Look closer at a part of the chart for the others.` : `${n} point${n > 1 ? 's' : ''} in view.`;
     if (!box.open) return;
-    head.append(el('tr', {}, ...['Measured', 'Momentum, GeV/c', 'Kinetic energy, GeV', 'Cross section, mb', '+', '−', 'From'].map(h => el('th', { scope: 'col' }, h))));
+    head.append(el('tr', {}, ...['Beam, and what is counted', 'Momentum, GeV/c', 'Kinetic energy, GeV', 'Cross section, mb', '+', '−', 'From'].map(h => el('th', { scope: 'col' }, h))));
     for (const { q, s } of [...drawn.points].sort((a, b) => a.q.p - b.q.p).slice(0, LISTED))
       body.append(el('tr', {}, el('th', { scope: 'row' }, named(s)), el('td', {}, fig(q.p, 6)), el('td', {}, fig(X.kinetic(q.p, X.beams[s.beam].mass), 6)),
-        el('td', {}, fig(q.s, 5)), el('td', {}, fig(q.up, 3)), el('td', {}, fig(q.dn, 3)), el('td', { class: 'words' }, q.ref)));
+        el('td', {}, fig(q.s, 5)), el('td', {}, s.calc ? '–' : fig(q.up, 3)), el('td', {}, s.calc ? '–' : fig(q.dn, 3)), el('td', { class: 'words' }, q.ref)));
   }
   $('.numbers').addEventListener('toggle', numbers);
 
   // ---- the controls ----
 
-  const fitted = () => { $('#fit-row').hidden = !(nucleon() && shown().some(s => s.kind === 'total' && X.fit(s.beam, state.target))); };
+  // the one tick for what is not a measurement: on a nucleon the PDG's fit, on a nucleus the calculation
+  function fitted() {
+    const calc = all.some(s => s.calc), G = X.data.glauber;
+    $('#fit-row').hidden = !(calc || nucleon() && shown().some(s => s.kind === 'total' && X.fit(s.beam, state.target)));
+    $('#fit-what').textContent = calc ? `calculated from ${gev(G.from, '/c')} to ${gev(G.to, '/c')}` : 'the PDG’s fit above √s = 5 GeV';
+  }
   function controls() {            // built again for each target: the beams and the things counted that it has
     const t = target(), has = X.BEAMS.filter(b => all.some(s => s.beam === b)), on = beams(), mat = stuff();
+    const bare = has.filter(b => !all.some(s => s.beam === b && !s.calc));      // beams with nothing measured here
     $('#beams').replaceChildren(...has.map(b => {
       const box = el('input', { type: 'checkbox', value: b });
       box.checked = on.has(b);
@@ -340,10 +366,11 @@
       });
       return el('label', {}, box, el('i', { style: `--c: var(--s${COLOUR[b]})` }), label(b));
     }));
-    $('#beam-note').textContent = has.length === 1 ? `Only ${label(has[0])} has been measured here on ${onWhat()}.` : '';
+    $('#beam-note').textContent = bare.length ? `Nothing measured is here for ${list(bare.map(label))} on ${onWhat()}: for ${bare.length > 1 ? 'them' : 'it'} there is the calculation alone.`
+      : has.length === 1 ? `Only ${label(has[0])} has been measured here on ${onWhat()}.` : '';
     const kinds = X.KINDS.filter(k => all.some(s => s.kind === k));
     $('#kinds').replaceChildren(...kinds.map(k => {
-      const box = el('input', { type: 'checkbox', value: k }), words = [...new Set(all.filter(s => s.kind === k).map(s => s.word))].filter(w => w !== k);
+      const box = el('input', { type: 'checkbox', value: k }), words = [...new Set(all.filter(s => s.kind === k && !s.calc).map(s => s.word))].filter(w => w !== k);
       box.checked = state.kinds.has(k);
       box.addEventListener('change', () => { box.checked ? state.kinds.add(k) : state.kinds.delete(k); state.zoom = null; state.pick = null; fitted(); draw(); });
       const mark = MARKS[k][0];
@@ -358,9 +385,9 @@
   }
   function choose(sym) {
     state.target = sym; state.zoom = null; state.pick = null;
-    all = X.series(sym);
-    // on a nucleus, where the measurements are few, every beam it has is ticked to begin with; on a nucleon, the beams last ticked there
-    state.want = nucleon() ? state.asked : new Set(all.map(s => s.beam));
+    all = X.series(sym).concat(X.calculated(sym));
+    // on a nucleus, where the measurements are few, every beam measured on it is ticked to begin with; on a nucleon, the beams last ticked there
+    state.want = nucleon() ? state.asked : new Set(all.filter(s => !s.calc).map(s => s.beam));
     if (state.axis === 'w' && !nucleon()) { state.axis = 'p'; $('[name=axis][value=p]').checked = true; }
     controls(); draw();
   }
@@ -374,7 +401,7 @@
   for (const form of [$('#ask'), $('#chart-ask')]) form.addEventListener('submit', e => e.preventDefault());
   for (const radio of document.querySelectorAll('[name=axis]')) radio.addEventListener('change', () => { state.axis = radio.value; state.zoom = null; draw(); });
   for (const key of ['xlog', 'ylog']) $(`#${key}`).addEventListener('change', e => { state[key] = e.target.checked; if (key === 'xlog') state.zoom = null; draw(); });
-  $('#fit').addEventListener('change', e => { state.fit = e.target.checked; draw(); });
+  $('#fit').addEventListener('change', e => { state.fit = e.target.checked; if (!nucleon()) { state.zoom = null; state.pick = null; } draw(); });
 
   // ---- reading the chart, and looking closer ----
 

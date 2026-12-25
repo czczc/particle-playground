@@ -19,13 +19,18 @@ the beams and the target chosen, against beam momentum, kinetic energy or √s, 
 momentum, kinetic energy, √s, the cross section with its errors, its area, the mean free path in the target's
 material, and the reference.
 
-Nothing is fitted, averaged or interpolated by this app. The one curve is the PDG's own fit.
+Nothing measured is fitted, averaged or interpolated by this app. Two things are drawn that are not
+measurements, and both are curves, not points: on a nucleon the PDG's own fit, and on a nucleus, from 5 GeV/c to
+1 TeV/c, a total and an inelastic cross section calculated here (below), dashed, for seven beams whether or not
+anything was measured for them there. On the wall a calculated cross section is a dotted ring with nothing painted
+in it.
 
 ## What can be set
 
 - **Target**: proton, neutron, deuteron, or one of 26 nuclei from helium to uranium (⁶Li apart from lithium).
-- **Beam**: π⁺, π⁻, K⁺, K⁻, p, p̄, n, Λ, Σ⁻, those the target has measurements for. A colour each; the neutron is
-  the ink.
+- **Beam**: π⁺, π⁻, K⁺, K⁻, p, p̄, n, Λ, Σ⁻, those the target has measurements for, and on a nucleus the seven
+  the calculation covers. A colour each; the neutron is the ink.
+- **The fit, or the calculation**: one tick, for the PDG's fit on a nucleon and the calculation on a nucleus.
 - **What is counted**: total, elastic, inelastic (under the papers' own words: absorption, reaction, inelastic),
   or one channel of the inelastic. A mark each.
 - **Axes**: momentum, kinetic energy or (for a nucleon or deuteron) √s; logarithmic or linear each way. Drag to look
@@ -34,8 +39,8 @@ Nothing is fitted, averaged or interpolated by this app. The one curve is the PD
 ## Files
 
 - `index.html`, `style.css`, `app.js`: the page (SVG for the wall and the chart).
-- `core.js`: grouping the points into series, kinematics, the PDG's fit, area and mean free path, the nearest
-  point. Runs under node too.
+- `core.js`: grouping the points into series, kinematics, the PDG's fit, the calculation on a nucleus, area and
+  mean free path, the nearest point. Runs under node too.
 - `tools/bake.py`: reads the sources and writes the tables `hadron_xs_set`, `hadron_xs_target` and
   `hadron_xs_info`.
 - `tools/check.mjs`: the checks; it asks a running site for the measurements.
@@ -70,6 +75,11 @@ Nothing is fitted, averaged or interpolated by this app. The one curve is the PD
 - **The fit**: the 2016 *Review of Particle Physics*, section 51, "Plots of cross sections and related quantities"
   (updated June 2016 by the COMPAS group), the last edition to print the parameters; the formula and the numbers
   are in `tools/bake.py`. A neutron beam on a proton takes the row of a proton on a neutron.
+- **Nuclear charge radii**: I. Angeli and K. P. Marinova, At. Data Nucl. Data Tables 99, 69 (2013), the table the
+  IAEA's Nuclear Data Services serve as `charge_radii.csv` (https://www-nds.iaea.org/radii/): one radius a nucleus,
+  that of the element's most abundant isotope (⁴⁰Ar 3.4274 fm, ²⁰⁸Pb 5.5012 fm). The page of that address answers a
+  script with a browser check and was not read here; the file itself downloads, and the reference is given from
+  the literature.
 - **Densities and atomic weights**: the PDG's *Atomic and Nuclear Properties of Materials*, as Stopping Power's
   tables have them: liquid hydrogen, deuterium, helium, oxygen and argon, graphite for carbon, the solid element
   for the others.
@@ -92,6 +102,46 @@ Nothing is fitted, averaged or interpolated by this app. The one curve is the PD
 - The header of the π⁺p file says 412 points; the file has 428, all kept.
 - The tables of HEPData were read as HEPData gives them and not compared with the journals.
 
+## What is calculated on a nucleus
+
+Glauber's optical limit (`core.js`), for π⁺, π⁻, K⁺, K⁻, p, p̄ and n on the 26 nuclei, from 5 GeV/c to 1 TeV/c:
+
+    inelastic = ∫ d²b [1 − exp(−σN T(b))]         total = 2 ∫ d²b [1 − exp(−σN T(b)/2)]
+
+with T(b) the nucleons per fm² along the beam's line at the distance b from the centre, and σN the beam's total
+cross section on a nucleon.
+
+- **σN** is the PDG's fit, on a proton and a neutron in the proportion Z to A − Z, the atomic weight standing for
+  A. A pion on a neutron is taken as the other pion on a proton and a neutron on a neutron as a proton on a proton,
+  for which the fit has no rows; for Λ and Σ⁻ it does not have both nucleons and nothing is calculated.
+- **The density** has the measured rms charge radius. For aluminium and heavier it is a Fermi shape
+  1/(1 + exp((r − c)/d)) with the surface 2.4 fm thick from 90% to 10% (Hahn, Ravenhall and Hofstadter,
+  Phys. Rev. 101, 1131, 1956), so d = 2.4/(4 ln 3) = 0.5461 fm, and c found from the radius (6.601 fm for lead).
+  Up to oxygen it is the oscillator shell model's (1 + α r²/a²) exp(−r²/a²), α = (Z − 2)/3. Neutrons get the
+  protons' density, and the charge density is used as it is, not unfolded from the proton's own size.
+- **Inelastic** is everything but elastic scattering off the whole nucleus: a collision that only knocks a nucleon
+  out counts. That is what it is compared with in the papers' absorption cross sections.
+- **Left out**: inelastic screening, the real part of the amplitude, a neutron skin. Each is a matter of a few
+  percent. A surface of 2.2 or 2.6 fm instead of 2.4 moves the result by about 1% at most.
+- **Below √s = 5 GeV** (12 to 13 GeV/c) the fit is used outside the range it was fitted in. Between 5 GeV/c and
+  there the measured totals on nucleons average within 3% of it, but for p̄p (5% above it).
+- **Against the measurements here** between 5 GeV/c and 1 TeV/c (70 sets, 369 points; for each set the mean of
+  measured / calculated, weighted by the errors):
+
+  | What | Sets, points | Measured / calculated |
+  |---|---|---|
+  | inelastic, π⁺, π⁻, K⁻, p on Li to U | 32, 201 | 0.953 to 1.036 |
+  | inelastic, p̄ on Li to U | 8, 50 | 0.972 to 1.103 |
+  | inelastic, K⁺ on Li to U and Ar | 9, 15 | 0.827 to 1.021 (argon, ProtoDUNE-SP: 0.928) |
+  | total, n, π⁻, p on Be to U | 16, 93 | 0.978 to 1.037 |
+  | total, n on Li | 1, 1 | 1.095 |
+  | helium (inelastic π⁻, K⁻, p̄; total n) | 4, 9 | 1.093 to 1.191 |
+
+  It is not good for helium, and no better than 10% for antiprotons and K⁺. Where nothing was measured (protons on
+  argon, for one) nothing here tests it.
+- A calculated value is never among the measured points: the API serves none, and the series the page makes of
+  them are marked (`calc`) and drawn as curves.
+
 ## Conventions
 
 - The momentum kept is the one the source gives, or sqrt(T² + 2Tm) where it gives kinetic energy, with the beam
@@ -113,6 +163,9 @@ the LHC's 13 TeV is 9.006×10⁷ GeV/c on a proton at rest, where the last pp el
 files above √s = 5 GeV has a χ² per point from 0.25 (pn) to 2.22 (np) over 18 reactions; LArIAT's and
 ProtoDUNE-SP's numbers as their tables print them; ProtoDUNE-SP's three channels add up to its inelastic cross
 section in every bin; a 20 GeV/c proton's absorption cross section on lead (1739 mb) against a disc of radius
-1.2 A^⅓ fm (1584 mb).
+1.2 A^⅓ fm (1584 mb). For the calculation: a nucleus that hardly stops the beam counts each of its nucleons in
+full; carbon agrees to a part in 10⁴ with the closed form of the oscillator density, and lead with a grid five
+times as fine; a 20 GeV/c proton on argon has 39.06 mb on a nucleon, 861.6 mb in all and 585.0 mb inelastic, a
+collision every 81.2 cm of liquid argon; and the comparison with the measured sets in the table above.
 
 Tried in Chrome at 1440 and 390 wide, light and dark. Not tried in Safari or Firefox.

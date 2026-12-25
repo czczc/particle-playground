@@ -642,7 +642,7 @@ def test_shielding_asks_for_an_element_s_photon_cross_sections():
 @apps_built
 def test_hadron_cross_sections_asks_for_its_measurements():
     d = client.get("/api/hadron-cross-sections/data").json()
-    assert list(d) == ["beams", "nucleons", "fit", "pdg", "sets", "points", "targets", "data"]
+    assert list(d) == ["beams", "nucleons", "fit", "glauber", "pdg", "sets", "points", "targets", "data"]
     assert (d["sets"], d["points"], len(d["data"]), len(d["targets"]), sum(len(s["points"]) for s in d["data"])) == (229, 6204, 229, 29, 6204)
     assert list(d["beams"]) == ["pi+", "pi-", "K+", "K-", "p", "pbar", "n", "Lambda", "Sigma-"] and d["beams"]["pi+"] == {"label": "π⁺", "mass": 0.13957}
     first = d["data"][0]                                    # the PDG's file of the π⁺p total cross section
@@ -657,6 +657,9 @@ def test_hadron_cross_sections_asks_for_its_measurements():
     assert argon[4]["points"][0][3:6] == [1460.0, 100.0, 100.0] and argon[6]["points"][0][3:] == [369.0, 47.0, 47.0, 16.4012195, 16.4012195, 44.0, 44.0, 0]
     assert {t["sym"]: (t["material"], t["density"]) for t in d["targets"] if t["sym"] in ("p", "n", "Ar")} == {
         "p": ("hydrogen_liquid", 0.0708), "n": (None, None), "Ar": ("argon_liquid", 1.396)}
+    # what the page calculates on a nucleus from: the rms charge radius of the most abundant isotope
+    assert {t["sym"]: (t["isotope"], t["radius"]) for t in d["targets"] if t["sym"] in ("d", "Ar", "Pb")} == {"d": (None, None), "Ar": (40, 3.4274), "Pb": (208, 5.5012)}
+    assert {k: d["glauber"][k] for k in ("from", "to", "oscillator", "surface")} == {"from": 5.0, "to": 1000.0, "oscillator": 8, "surface": 2.4}
     assert d["fit"]["rows"]["pi/p"] == [18.75, 9.56, 1.767] and (d["fit"]["M"], d["fit"]["H"]) == (2.1206, 0.272)
     assert tuple(connect(APPDATA).execute("SELECT count(*), sum(n), count(DISTINCT target) FROM hadron_xs_set").fetchone()) == (229, 6204, 29)
     assert 'href="/hadron-cross-sections/"' in client.get("/").text

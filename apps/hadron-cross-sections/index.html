@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Hadron Cross Sections: how big a target a proton or a nucleus is</title>
-<meta name="description" content="Every measured total and elastic cross section of pions, kaons, protons, antiprotons, neutrons and hyperons on protons, neutrons and deuterons from the PDG's data files, with measurements on nuclei from helium to uranium and on argon, drawn point by point with their errors and references, and each one shown as the area it is.">
+<meta name="description" content="Every measured total and elastic cross section of pions, kaons, protons, antiprotons, neutrons and hyperons on protons, neutrons and deuterons from the PDG's data files, with measurements on nuclei from helium to uranium and on argon, drawn point by point with their errors and references, and each one shown as the area it is. Where nothing was measured on a nucleus above 5 GeV/c, a Glauber calculation, marked as one.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=IBM+Plex+Mono:wght@400;500&family=Zilla+Slab:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -27,7 +27,7 @@
       <div class="boards"><svg id="board" role="img" aria-labelledby="board-cap"></svg></div>
       <figcaption id="board-cap"></figcaption>
     </figure>
-    <p class="hint">Each disc has the area of one measured cross section, all to the one scale of the bar, in its beam’s colour; the discs of a beam lie on one another, the largest underneath. The square is there to compare them with. They are the measurements nearest the crosshair of the chart below: where a beam has none within 10% of it, its nearest one is painted faint, with a broken edge.</p>
+    <p class="hint">Each disc has the area of one measured cross section, all to the one scale of the bar, in its beam’s colour; the discs of a beam lie on one another, the largest underneath. The square is there to compare them with. They are the measurements nearest the crosshair of the chart below: where a beam has none within 10% of it, its nearest one is painted faint, with a broken edge. A dotted ring with nothing painted in it is not a measurement: it is a cross section calculated here.</p>
 
     <form id="ask" class="console" novalidate>
       <fieldset>
@@ -44,7 +44,7 @@
       <fieldset>
         <legend>What is counted</legend>
         <div id="kinds" class="ticks"></div>
-        <label id="fit-row"><input type="checkbox" id="fit" checked> the PDG’s fit above √s = 5 GeV</label>
+        <label id="fit-row"><input type="checkbox" id="fit" checked> <span id="fit-what">the PDG’s fit above √s = 5 GeV</span></label>
       </fieldset>
     </form>
 
@@ -67,7 +67,7 @@
         <figcaption id="caption"></figcaption>
         <ul id="legend" class="legend"></ul>
         <div class="plot"><svg id="plot" role="img" tabindex="0" aria-labelledby="caption" aria-describedby="plot-help"></svg></div>
-        <p id="plot-help" class="hint">Point at a measurement to read it; drag across the chart to look closer at a part of it, and double-click for the whole range again. With the chart in focus the left and right arrow keys go from point to point, + and − look closer and wider, and 0 gives the whole range. <button type="button" id="whole" hidden>Whole range</button></p>
+        <p id="plot-help" class="hint">Point at a measurement, or at a place on a calculated curve, to read it; drag across the chart to look closer at a part of it, and double-click for the whole range again. With the chart in focus the left and right arrow keys go from point to point, + and − look closer and wider, and 0 gives the whole range. <button type="button" id="whole" hidden>Whole range</button></p>
       </figure>
     </section>
 
@@ -106,17 +106,23 @@
     <p><strong>On nuclei</strong>: 779 points of eleven records of <a href="https://www.hepdata.net/">HEPData</a>, chosen by hand from what a search by reaction found there, from helium to uranium and from 0.2 to 640 GeV/c. This is far from everything that was measured: much of the older work on nuclei is not in HEPData, and of what is there some was left out because the record did not say plainly which reaction a column holds.</p>
     <p><strong>On argon</strong> there are three measurements, all from liquid-argon chambers in test beams: ProtoDUNE-SP’s π⁺ between 500 and 800 MeV (one of the eleven records), and two that HEPData does not have, read here from the tables of the papers themselves, 22 points: LArIAT’s π⁻ (<cite>Phys. Rev. D</cite> 106, 052009) and ProtoDUNE-SP’s K⁺ (<cite>Phys. Rev. D</cite> 110, 092011). ProtoDUNE-SP’s π⁺ and proton cross sections below 1 GeV (arXiv:2511.11925) are published as figures only and are not here.</p>
     <p><strong>The curve</strong> is the PDG’s own fit to the total cross sections above √s = 5 GeV, as the 2016 Review printed it, the last edition to print its numbers: <span class="formula">σ = H ln²(s/s<sub>M</sub>) + P + R₁ (s/s<sub>M</sub>)<sup>−η₁</sup> ± R₂ (s/s<sub>M</sub>)<sup>−η₂</sup></span>, with s<sub>M</sub> = (m<sub>beam</sub> + m<sub>target</sub> + M)², the plus sign for p̄, π⁻ and K⁻ and the minus sign for the others. <span id="fit-numbers"></span> It was fitted in 2016 to the data of that time, not to these files; against these files it has a χ² per point between 0.25 and 2.2, reaction by reaction.</p>
+    <p><strong>The dashed curves on a nucleus</strong> are calculated here, not measured: Glauber’s optical limit, from 5 GeV/c to 1 TeV/c, for π⁺, π⁻, K⁺, K⁻, p, p̄ and n. The beam goes straight through a nucleus of <var>A</var> nucleons spread with a density ρ(<var>r</var>), and meets each with the total cross section σ<sub>N</sub> it has on a nucleon. With <var>T</var>(<var>b</var>) the nucleons per unit area along the line that passes the centre at the distance <var>b</var>: <span class="formula">σ<sub>inelastic</sub> = ∫ d²b [1 − e<sup>−σ<sub>N</sub>T(b)</sup>]</span> and <span class="formula">σ<sub>total</sub> = 2 ∫ d²b [1 − e<sup>−σ<sub>N</sub>T(b)/2</sup>]</span>. Inelastic means here every collision but elastic scattering off the nucleus as a whole, so one that only knocks a nucleon out counts: that is what the papers’ absorption cross sections at these momenta are compared with.</p>
+    <p>σ<sub>N</sub> is the PDG’s fit above, on a proton and on a neutron in the proportion of <var>Z</var> to <var>A</var> − <var>Z</var>, with the atomic weight for <var>A</var>. The fit has no row for a pion on a neutron, which is taken as the other pion on a proton, nor for a neutron on a neutron, taken as a proton on a proton; for Λ and Σ⁻ it does not have both nucleons, and nothing is calculated. The density has the measured rms charge radius of the element’s most abundant isotope (<a href="https://www-nds.iaea.org/radii/">Angeli and Marinova’s table of 2013</a>, as the IAEA serves it): 3.4274 fm for ⁴⁰Ar. Its shape, for aluminium and heavier, is a Fermi distribution whose surface falls from 90% to 10% of the central density over 2.4 fm, the thickness Hofstadter’s group found for all of them (<cite>Phys. Rev.</cite> 101, 1131); up to oxygen it is the oscillator shell model’s (1 + α<var>r</var>²/<var>a</var>²) e<sup>−r²/a²</sup> with α = (<var>Z</var> − 2)/3. Neutrons are given the density of the protons, and the charge density is used as it is, the proton’s own size standing for the range of the force.</p>
     </details>
 
     <details>
     <summary>How far to trust it</summary>
     <ul>
-      <li>Nothing is fitted, averaged or interpolated here. A point is what its paper published, and two experiments that disagree are both drawn.</li>
+      <li>Nothing measured is fitted, averaged or interpolated here. A point is what its paper published, and two experiments that disagree are both drawn. The only things worked out are the curves: the PDG’s fit on a nucleon, solid, and the calculation on a nucleus, dashed.</li>
       <li>The error bar is the statistical and the systematic error added in quadrature, or the one error the source gives. A systematic error given in percent is taken of the value.</li>
       <li>Where a source gives kinetic energy, the momentum is worked out from it with the beam’s mass as the PDG’s files have it, and the other way round for the chart’s other axes.</li>
       <li>Five rows of the PDG’s files give a momentum bin that does not hold the momentum. In four (K⁺ on deuterium, Weiss 94) the two ends are the wrong way round and are put right; in one (π⁻ p, Carter 71, at 0.3193 GeV/c) the point is drawn without its bin.</li>
       <li>HEPData’s records of the older papers were typed in from the journals. The tables used here were read as HEPData gives them and not compared with the papers.</li>
       <li>LArIAT’s cross section leaves out elastic scattering by less than 5°, so it is somewhat less than the whole total.</li>
+      <li>The calculation on a nucleus was compared with the 70 measured sets here that have points between 5 GeV/c and 1 TeV/c, 369 points, set by set, as the mean of measured over calculated. Inelastic, for π⁺, π⁻, K⁻ and protons on lithium to uranium: 0.95 to 1.04. Total, for neutrons, π⁻ and protons on beryllium to uranium: 0.98 to 1.04. It is worse for antiprotons, 0.97 to 1.10, and for K⁺, 0.83 to 1.02 from 15 points, among them ProtoDUNE-SP’s on argon at 0.93, within their errors. On helium it is 9 to 19% too low: four nucleons are too few for it.</li>
+      <li>It leaves out what would move it by a few percent: the nucleons’ own diffractive excitation on the way through (inelastic screening), the real part of the scattering amplitude, and a neutron skin. Making the surface 2.2 or 2.6 fm thick instead of 2.4 changes it by about 1% at most.</li>
+      <li>Below √s = 5 GeV, which is 12 to 13 GeV/c on a nucleon at rest, the calculation uses the PDG’s fit outside the range it was fitted in. Between 5 GeV/c and there the totals measured on protons and neutrons are within 3% of it on average, but for p̄p, which is 5% above it.</li>
+      <li>Where nothing was measured the curve is the only thing on the chart, and nothing here tests it: for protons on argon, for one.</li>
     </ul>
     </details>
   </section>

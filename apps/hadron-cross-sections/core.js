@@ -1,6 +1,8 @@
 /* Hadron Cross Sections: what the page works out from the measured points (window.HXS in the page, module.exports
    under node). Nothing here changes a measurement: it groups them, changes the variable they are drawn against,
-   finds the one nearest a place, and turns a cross section into an area and a mean free path. */
+   finds the one nearest a place, and turns a cross section into an area and a mean free path. Apart from the
+   measurements, and kept apart from them, it calculates the total and the inelastic cross section of a beam on a
+   nucleus (glauber, calculated). */
 (function (root) {
   'use strict';
   function make(D) {
@@ -59,6 +61,81 @@
     };
   }
 
+  // ---- a calculated cross section on a nucleus: Glauber's optical limit ----
+  // The beam goes straight through a nucleus of A nucleons spread with the density rho(r), meeting each with the
+  // mean total cross section sN it has on a nucleon. With T(b) = the integral of rho along the line at the distance
+  // b from the centre (nucleons per fm²):
+  //   inelastic = ∫ d²b [1 − exp(−sN T(b))]            every collision but elastic scattering off the whole nucleus
+  //   total     = 2 ∫ d²b [1 − exp(−sN T(b) / 2)]      the forward amplitude taken as imaginary
+  // rho has the measured rms charge radius of the element's most abundant isotope, the same for protons and
+  // neutrons, and the shape D.glauber names: to oxygen the oscillator shell model's (1 + α r²/a²) exp(−r²/a²) with
+  // α = (Z − 2)/3, above it a Fermi shape 1/(1 + exp((r − c)/d)) whose surface is D.glauber.surface fm thick from
+  // 90% to 10%, so d = surface / (4 ln 3). The atomic weight stands for A.
+  const STEP = 0.1, REACH = 20;            // fm: the grid of r, b and z, and how far out it goes
+  const mids = Array.from({ length: Math.round(REACH / STEP) }, (_, i) => (i + 0.5) * STEP);
+  const thick = new Map();
+  function thickness(t) {                  // T at each b of `mids`, per fm²
+    if (thick.has(t.sym)) return thick.get(t.sym);
+    const G = D.glauber, rms = r => { let n = 0, m = 0; for (const x of mids) { const w = x * x * r(x); n += w; m += w * x * x; } return Math.sqrt(m / n); };
+    let shape;
+    if (t.z <= G.oscillator) {
+      const al = (t.z - 2) / 3, a = t.radius / Math.sqrt(1.5 * (2 + 5 * al) / (2 + 3 * al));
+      shape = r => (1 + al * (r / a) ** 2) * Math.exp(-((r / a) ** 2));
+    } else {
+      const d = G.surface / (4 * Math.log(3)), fermi = c => r => 1 / (1 + Math.exp((r - c) / d));
+      let lo = 0, hi = REACH / 2;          // the half-density radius c that gives the measured rms radius
+      for (let i = 0; i < 50; i++) { const c = (lo + hi) / 2; if (rms(fermi(c)) < t.radius) lo = c; else hi = c; }
+      shape = fermi((lo + hi) / 2);
+    }
+    const line = mids.map(b => mids.reduce((sum, z) => sum + shape(Math.hypot(b, z)), 0));
+    const k = t.weight / line.reduce((sum, v, i) => sum + 2 * Math.PI * mids[i] * STEP * v, 0);      // over all b it holds the A nucleons
+    const T = line.map(v => k * v);
+    thick.set(t.sym, T);
+    return T;
+  }
+  // the two integrals over b for a cross section of `mb` on a nucleon: {total, inelastic} in mb
+  function optical(sym, mb) {
+    const T = thickness(target(sym)), sN = mb / 10;       // fm²
+    let total = 0, inelastic = 0;
+    mids.forEach((b, i) => { const ring = 2 * Math.PI * b * STEP; total += ring * 2 * (1 - Math.exp(-sN * T[i] / 2)); inelastic += ring * (1 - Math.exp(-sN * T[i])); });
+    return { total: 10 * total, inelastic: 10 * inelastic };
+  }
+  // The beam's total cross section on a proton and on a neutron, from the PDG's fit. The fit has no row for a pion on
+  // a neutron, which by isospin is the other pion on a proton, nor for a neutron on a neutron, which is a proton on a
+  // proton. For Λ and Σ⁻ it has not both, and nothing is calculated.
+  function onNucleons(beam) {
+    const other = { 'pi+': 'pi-', 'pi-': 'pi+' }[beam];
+    const p = fit(beam, 'p'), n = other ? fit(other, 'p') : beam === 'n' ? fit('p', 'p') : fit(beam, 'n');
+    return p && n ? [p, n] : null;
+  }
+  // {from, to (GeV/c), at(p) -> {nucleon, total, inelastic} in mb}, or null where there is no calculation: on a
+  // nucleon or the deuteron, and for a beam the fit does not cover. Below sqrt(s) = 5 GeV on a nucleon (12 to 13
+  // GeV/c) the fit is used outside the range it was fitted in.
+  function glauber(beam, sym) {
+    const t = target(sym), on = t && t.radius ? onNucleons(beam) : null;
+    if (!on) return null;
+    const protons = t.z / t.weight;
+    return {
+      from: D.glauber.from, to: D.glauber.to,
+      at(p) { const nucleon = protons * on[0].at(p) + (1 - protons) * on[1].at(p); return { nucleon, ...optical(sym, nucleon) }; },
+    };
+  }
+  // The calculation as series like the measured ones, a point at each round momentum; `calc` marks them, and at(p)
+  // gives the point at any momentum in range.
+  const ROUND = [5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 80, 100, 120, 150, 200, 250, 300, 400, 500, 600, 700, 800, 1000];
+  function calculated(sym) {
+    const out = [];
+    for (const beam of BEAMS) {
+      const G = glauber(beam, sym);
+      if (!G) continue;
+      for (const kind of ['total', 'inelastic']) {
+        const at = p => p >= G.from && p <= G.to ? { p, lo: p, hi: p, s: G.at(p)[kind], up: 0, dn: 0, stat: null, syst: null, ref: 'Calculated here, not measured', note: null, source: 'calculated', given: 'p' } : null;
+        out.push({ beam, kind, word: `calculated ${kind}`, key: `${beam}|${kind}|calculated`, calc: true, at, points: ROUND.map(at).filter(Boolean) });
+      }
+    }
+    return out;
+  }
+
   // ---- a cross section as a size ----
   const area = mb => mb / 10;                                   // fm²: a millibarn is a tenth of a square femtometre
   const radius = mb => Math.sqrt(area(mb) / Math.PI);           // fm, of the disc with that area
@@ -79,7 +156,7 @@
     return best;
   }
 
-  return { data: D, KINDS, BEAMS, beams: D.beams, nucleons: D.nucleons, target, targetsOf, series, across, kinetic, momentum, rootS, momentumAt, fit, area, radius, free, near };
+  return { data: D, KINDS, BEAMS, beams: D.beams, nucleons: D.nucleons, target, targetsOf, series, across, kinetic, momentum, rootS, momentumAt, fit, optical, glauber, calculated, area, radius, free, near };
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = make;

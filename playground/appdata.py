@@ -242,14 +242,15 @@ def sprocess(con: sqlite3.Connection) -> dict:
 
 
 def hadron_cross_sections(con: sqlite3.Connection) -> dict:
-    """The hadron cross-section app's whole set: {beams, nucleons, fit, pdg, sets (a count), points (a count),
+    """The hadron cross-section app's whole set: {beams, nucleons, fit, glauber, pdg, sets (a count), points (a count),
     targets, data}. beams: code -> {label, mass in GeV}. targets: [{sym, name, z, weight (g/mol), material, density
-    (g/cm3)}], material and density null where no mean free path is worked out. A set of `data`: {id, beam, target,
+    (g/cm3), isotope, radius (fm)}], material and density null where no mean free path is worked out, isotope (the
+    most abundant one's mass number) and its rms charge radius null for a nucleon and the deuteron. A set of `data`: {id, beam, target,
     kind, word, source, given, note, refs, points}, a point being [p, p low, p high (GeV/c), sigma, + error, - error,
     + stat, - stat, + syst, - syst (mb), index into refs]."""
     out = {k: json.loads(v) for k, v in con.execute("SELECT name, value FROM hadron_xs_info")}
     return out | {
-        "targets": [dict(r) for r in con.execute("SELECT sym, name, z, weight, material, density FROM hadron_xs_target ORDER BY sort")],
+        "targets": [dict(r) for r in con.execute("SELECT sym, name, z, weight, material, density, isotope, radius FROM hadron_xs_target ORDER BY sort")],
         "data": [dict(r) | {"refs": json.loads(r["refs"]), "points": json.loads(r["points"])}
                  for r in con.execute("SELECT id, beam, target, kind, word, source, given, note, refs, points FROM hadron_xs_set ORDER BY id")],
     }

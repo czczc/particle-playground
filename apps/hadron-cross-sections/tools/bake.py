@@ -8,8 +8,11 @@ for (/api/hadron-cross-sections/data).
       pdg/      the PDG's files of total and elastic cross sections on protons, neutrons and deuterons
       hepdata/  records of HEPData with cross sections on nuclei
       arxiv/    the sources of two papers with measurements on argon that HEPData does not have
+      radii/    the IAEA's table of measured rms charge radii of nuclei
 
-Every point is a published measurement; nothing here is fitted, smoothed or interpolated. A point keeps the beam
+Every point is a published measurement; nothing here is fitted, smoothed or interpolated. (The page also draws
+cross sections it calculates on a nucleus, in core.js; for those each nucleus gets here the measured rms charge
+radius of its most abundant isotope, and GLAUBER below says the rest.) A point keeps the beam
 momentum and its bin, the cross section, its errors as the source gives them, and where it comes from. Numbers
 worked out here (a momentum from a kinetic energy, an error added in quadrature) are kept to nine figures.
 
@@ -28,7 +31,7 @@ column is unambiguous. Each column says its reaction as "<beam> <target> --> X" 
 "--> INELASTIC", which the experiments themselves call by different names (absorption, reaction, inelastic): the
 name kept is the paper's. Left out, and why, is in the app's README.
 """
-import io, json, math, re, sqlite3, sys, tarfile
+import csv, io, json, math, re, sqlite3, sys, tarfile
 from pathlib import Path
 
 SCHEMA = """
@@ -37,9 +40,11 @@ DROP TABLE IF EXISTS hadron_xs_target;
 DROP TABLE IF EXISTS hadron_xs_set;
 CREATE TABLE hadron_xs_info (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- what a beam is aimed at. weight: g/mol. material, density (g/cm3): the PDG's entry the page works a mean free
--- path out for, NULL where there is none (a free neutron, a separated isotope)
+-- path out for, NULL where there is none (a free neutron, a separated isotope). isotope: the mass number of the
+-- element's most abundant isotope, radius: that isotope's measured rms charge radius in fm (Angeli and Marinova 2013),
+-- from which the page takes the size of the nucleus in what it calculates; NULL for a nucleon and the deuteron
 CREATE TABLE hadron_xs_target (sym TEXT PRIMARY KEY, sort INTEGER NOT NULL, name TEXT NOT NULL, z INTEGER NOT NULL,
-    weight REAL NOT NULL, material TEXT, density REAL);
+    weight REAL NOT NULL, material TEXT, density REAL, isotope INTEGER, radius REAL);
 -- one table of one source. kind: total, elastic, inelastic or part (one channel of the inelastic). word: what the
 -- source calls it. given: p where the source gives momentum, T where kinetic energy. points: JSON, one row a point,
 -- [p, p low, p high (GeV/c), sigma, + error, - error, + stat, - stat, + syst, - syst (mb), index into refs]; an
@@ -88,19 +93,27 @@ FIT = {"M": 2.1206, "H": 0.2720, "eta1": 0.4473, "eta2": 0.5486, "lambda": 1.624
        "beams": {"p": ["N", -1], "pbar": ["N", 1], "n": ["N", -1], "pi+": ["pi", -1], "pi-": ["pi", 1],
                  "K+": ["K", -1], "K-": ["K", 1], "Sigma-": ["Sigma", -1]}}
 
-# targets in the order the page lists them: symbol -> name, Z, the PDG material a mean free path is worked out for
+# targets in the order the page lists them: symbol -> name, Z, the PDG material a mean free path is worked out for,
+# and for a nucleus the mass number of the element's most abundant isotope
 TARGETS = {
-    "p": ("proton", 1, "hydrogen_liquid"), "n": ("neutron", 0, None), "d": ("deuteron", 1, "deuterium_liquid"),
-    "He": ("helium", 2, "helium_liquid"), "6Li": ("lithium-6", 3, None), "Li": ("lithium", 3, "lithium_Li"),
-    "Be": ("beryllium", 4, "beryllium_Be"), "C": ("carbon", 6, "carbon_graphite_C"), "O": ("oxygen", 8, "oxygen_liquid"),
-    "Al": ("aluminium", 13, "aluminum_Al"), "S": ("sulfur", 16, "sulfur_S"), "Ar": ("argon", 18, "argon_liquid"),
-    "Ca": ("calcium", 20, "calcium_Ca"), "Ti": ("titanium", 22, "titanium_Ti"), "V": ("vanadium", 23, "vanadium_V"),
-    "Mn": ("manganese", 25, "manganese_Mn"), "Fe": ("iron", 26, "iron_Fe"), "Co": ("cobalt", 27, "cobalt_Co"),
-    "Cu": ("copper", 29, "copper_Cu"), "Zr": ("zirconium", 40, "zirconium_Zr"), "Ag": ("silver", 47, "silver_Ag"),
-    "Cd": ("cadmium", 48, "cadmium_Cd"), "Sn": ("tin", 50, "tin_Sn"), "Ce": ("cerium", 58, "cerium_Ce"),
-    "Ta": ("tantalum", 73, "tantalum_Ta"), "W": ("tungsten", 74, "tungsten_W"), "Pb": ("lead", 82, "lead_Pb"),
-    "Bi": ("bismuth", 83, "bismuth_Bi"), "U": ("uranium", 92, "uranium_U"),
+    "p": ("proton", 1, "hydrogen_liquid", None), "n": ("neutron", 0, None, None), "d": ("deuteron", 1, "deuterium_liquid", None),
+    "He": ("helium", 2, "helium_liquid", 4), "6Li": ("lithium-6", 3, None, 6), "Li": ("lithium", 3, "lithium_Li", 7),
+    "Be": ("beryllium", 4, "beryllium_Be", 9), "C": ("carbon", 6, "carbon_graphite_C", 12), "O": ("oxygen", 8, "oxygen_liquid", 16),
+    "Al": ("aluminium", 13, "aluminum_Al", 27), "S": ("sulfur", 16, "sulfur_S", 32), "Ar": ("argon", 18, "argon_liquid", 40),
+    "Ca": ("calcium", 20, "calcium_Ca", 40), "Ti": ("titanium", 22, "titanium_Ti", 48), "V": ("vanadium", 23, "vanadium_V", 51),
+    "Mn": ("manganese", 25, "manganese_Mn", 55), "Fe": ("iron", 26, "iron_Fe", 56), "Co": ("cobalt", 27, "cobalt_Co", 59),
+    "Cu": ("copper", 29, "copper_Cu", 63), "Zr": ("zirconium", 40, "zirconium_Zr", 90), "Ag": ("silver", 47, "silver_Ag", 107),
+    "Cd": ("cadmium", 48, "cadmium_Cd", 114), "Sn": ("tin", 50, "tin_Sn", 120), "Ce": ("cerium", 58, "cerium_Ce", 140),
+    "Ta": ("tantalum", 73, "tantalum_Ta", 181), "W": ("tungsten", 74, "tungsten_W", 184), "Pb": ("lead", 82, "lead_Pb", 208),
+    "Bi": ("bismuth", 83, "bismuth_Bi", 209), "U": ("uranium", 92, "uranium_U", 238),
 }
+# What the page calculates on a nucleus (core.js): Glauber's optical limit, between the beam momenta `from` and `to`
+# (GeV/c), from the fit above and a density of nucleons with the measured rms charge radius: for Z up to `oscillator`
+# the oscillator shell model's (1 + (Z - 2)/3 r^2/a^2) exp(-r^2/a^2), for heavier nuclei a Fermi shape whose surface
+# falls from 90% to 10% of the central density over `surface` fm (2.4 fm: Hahn, Ravenhall and Hofstadter,
+# Phys. Rev. 101, 1131 (1956)).
+GLAUBER = {"from": 5.0, "to": 1000.0, "oscillator": 8, "surface": 2.4,
+           "radii": "I. Angeli and K. P. Marinova, At. Data Nucl. Data Tables 99, 69 (2013), as the IAEA’s Nuclear Data Services serve it"}
 LI6 = 6.0151229           # u, the atomic mass of 6Li (AME2020)
 
 # HEPData's codes
@@ -339,18 +352,20 @@ def main(raw: Path, apps: Path) -> None:
     con = sqlite3.connect(apps)
     density = dict(con.execute("SELECT name, density FROM stopping_power_material"))
     weight = dict(con.execute("SELECT symbol, weight FROM stopping_power_atom"))
+    with open(raw / "radii" / "charge_radii.csv", newline="") as f:
+        radius = {(int(r["z"]), int(r["a"])): float(r["radius_val"]) for r in csv.DictReader(f) if r["radius_val"]}
     weight |= {"p": weight["H"], "n": 1.00866491595, "d": con.execute("SELECT weight FROM stopping_power_material WHERE name = 'deuterium_liquid'").fetchone()[0], "6Li": LI6}
     used = {s["target"] for s in sets}
     assert used <= set(TARGETS), used - set(TARGETS)
     con.executescript(SCHEMA)
-    con.executemany("INSERT INTO hadron_xs_target VALUES (?,?,?,?,?,?,?)", [
-        (sym, k, name, z, weight[sym], material, material and density[material])
-        for k, (sym, (name, z, material)) in enumerate(TARGETS.items()) if sym in used])
+    con.executemany("INSERT INTO hadron_xs_target VALUES (?,?,?,?,?,?,?,?,?)", [
+        (sym, k, name, z, weight[sym], material, material and density[material], a, a and radius[z, a])
+        for k, (sym, (name, z, material, a)) in enumerate(TARGETS.items()) if sym in used])
     con.executemany("INSERT INTO hadron_xs_set (beam, target, kind, word, source, given, note, n, points, refs) VALUES (?,?,?,?,?,?,?,?,?,?)", [
         (s["beam"], s["target"], s["kind"], s["word"], s["source"], s["given"], s["note"], len(s["points"]),
          json.dumps([[x if x is None or isinstance(x, int) else float(f"{x:.9g}") for x in r] for r in s["points"]], separators=(",", ":")),
          json.dumps(s["refs"], ensure_ascii=False)) for s in sets])
-    info = {"beams": {code: {"label": label, "mass": mass} for code, (label, mass) in BEAMS.items()}, "nucleons": NUCLEONS, "fit": FIT,
+    info = {"beams": {code: {"label": label, "mass": mass} for code, (label, mass) in BEAMS.items()}, "nucleons": NUCLEONS, "fit": FIT, "glauber": GLAUBER,
             "pdg": "the data files of the 2022 Review of Particle Physics, as the 2026 Review serves them (pdg.lbl.gov/2026/hadronic-xsections)",
             "sets": len(sets), "points": sum(len(s["points"]) for s in sets)}
     con.executemany("INSERT INTO hadron_xs_info VALUES (?,?)", [(k, json.dumps(v, ensure_ascii=False)) for k, v in info.items()])

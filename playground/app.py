@@ -438,8 +438,9 @@ def api_hadron_cross_sections(con: sqlite3.Connection = Depends(app_db)) -> Resp
     statistical error, + and − systematic error (mb), index into `refs`]; an error the source does not give apart is
     null. `given`: T where the source gives kinetic energy and the momentum is worked out from it. `source`: pdg (the
     PDG's data files), hepdata, or paper (read from the paper's own table). `fit`: the PDG's fit of 2016 to the total
-    cross sections above √s = 5 GeV. `targets`: atomic weight, and the PDG material and its density (g/cm³) a mean
-    free path is worked out for."""
+    cross sections above √s = 5 GeV. `targets`: atomic weight, the PDG material and its density (g/cm³) a mean
+    free path is worked out for, and for a nucleus the measured rms charge radius (fm) of its most abundant
+    `isotope`, which with `glauber` is what the page calculates a cross section on a nucleus from."""
     return Response(json.dumps(appdata.hadron_cross_sections(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
 
 
