@@ -1,0 +1,74 @@
+"""The home page: its map's data against the databases, and the apps on it."""
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+
+from playground import homemap
+from playground.app import app
+from playground.apps import APPS
+from playground.data import APPDATA, NUCLEAR, PDG, connect
+
+client = TestClient(app, follow_redirects=False)
+built = pytest.mark.skipif(not (NUCLEAR.exists() and PDG.exists()), reason="data/ not built")
+apps_built = pytest.mark.skipif(not (NUCLEAR.exists() and APPDATA.exists()), reason="data/apps.sqlite not built (python -m playground.build apps)")
+
+
+def test_every_app_has_one_place_and_a_sign():
+    placed = [folder for p in homemap.PLACES for folder in p[-1]] + homemap.ISLANDS + [homemap.WHOLE]
+    folders = [folder for folder, *_ in APPS]
+    assert sorted(placed) == sorted(folders) == sorted(homemap.WHERE)
+    assert set(folders) <= set(homemap.SIGNS)
+
+
+@built
+def test_the_page_links_every_app_from_the_map_and_from_the_list():
+    under = "/twister/particle-playground"
+    text = TestClient(app, root_path=under).get("/").text
+    for folder, title, *_ in APPS:
+        assert text.count(f'href="{under}/{folder}/"') == 3, title           # at its place, in the narrow page's grid, in the list
+    assert f'data-map="{under}/api/home/map"' in text and f'href="{under}/static/home.css"' in text
+    assert re.search(r"<h1>Particle Playground</h1>", text)
+    assert "home.css" not in client.get("/nuclide/Cs-137").text
+
+
+@apps_built
+def test_the_heights_are_masses_above_the_most_bound_isobar():
+    d = client.get("/api/home/map").json()
+    nuclides = {(z, n): (height, half) for z, n, height, half in d["nuc"]}
+    assert len(nuclides) == len(d["nuc"]) == connect(NUCLEAR).execute("SELECT count(*) FROM nuclide").fetchone()[0]
+    assert (d["sym"][55], d["sym"][92]) == ("Cs", "U")
+    assert nuclides[56, 81] == (0, "stable") and nuclides[55, 82] == (1.18, "30.01 y")        # Q(β⁻) of 137Cs: 1175.63 keV
+    assert nuclides[26, 30][0] == nuclides[18, 22][0] == 0
+    by_mass = {}
+    for (z, n), (height, _) in nuclides.items():
+        if height is not None:
+            by_mass.setdefault(z + n, []).append(height)
+    assert all(min(heights) == 0 for heights in by_mass.values())
+    assert sum(height is None for height, _ in nuclides.values()) == connect(APPDATA).execute(
+        "SELECT count(*) FROM chart_of_nuclides_nuclide WHERE me IS NULL").fetchone()[0]
+
+
+@apps_built
+def test_the_ways_over_the_land():
+    d = client.get("/api/home/map").json()
+    name = lambda at: f"{d['sym'][at[0]]}-{sum(at)}"
+    assert [name(at) for at in d["chain"]] == ["U-238", "Th-234", "Pa-234", "U-234", "Th-230", "Ra-226", "Rn-222", "Po-218", "Pb-214", "Bi-214",
+                                               "Po-214", "Pb-210", "Bi-210", "Po-210", "Pb-206"]
+    slow = [name(at) for at in d["slow"]]
+    assert (slow[:5], slow[-2:]) == (["Fe-56", "Fe-57", "Fe-58", "Fe-59", "Co-59"], ["Pb-209", "Bi-209"])
+    assert {"Sr-88", "Ba-138", "Pb-208"} <= set(slow)
+    steps = {(b[0] - a[0], b[1] - a[1]) for a, b in zip(d["slow"], d["slow"][1:])}
+    assert steps == {(0, 1), (1, -1), (-1, 1)}                                   # a neutron, β⁻, electron capture
+    humps = [sum(at) for at in d["humps"]]
+    assert {"I-133", "Cs-133", "Mo-99"} <= {name(at) for at in d["humps"]} and not [a for a in humps if 106 < a < 129]
+
+
+@apps_built
+def test_the_islands_are_the_particles_with_a_mass_and_a_lifetime():
+    isles = {i: (name, mass, lifetime) for i, name, mass, lifetime in client.get("/api/home/map").json()["isles"]}
+    assert isles["S017"][0] == "n" and isles["S017"][2] == pytest.approx(878.3, abs=0.2)
+    assert isles["S044"][1] == pytest.approx(91187.9, abs=0.2) and isles["S044"][2] == pytest.approx(6.582119569e-22 / 2495.5)
+    assert "S003" not in isles and "S016" not in isles                            # only limits on the electron and the proton
+    limits = connect(APPDATA).execute("SELECT count(*) FROM particle_pins_pin WHERE w_value IS NULL OR w_q IN ('U', 'L')").fetchone()[0]
+    assert len(isles) == connect(APPDATA).execute("SELECT count(*) FROM particle_pins_pin").fetchone()[0] - limits

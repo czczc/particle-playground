@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
-from . import appdata, capture, history, nuclear, particles
+from . import appdata, capture, history, homemap, nuclear, particles
 from .apps import APPS, HERE as APPS_DIR, address
 from .data import APPDATA, NUCLEAR, PDG, connect
 
@@ -479,13 +479,20 @@ def api_stopping_muons(name: str, con: sqlite3.Connection = Depends(app_db)) -> 
     raise HTTPException(404, f"No muon table for a material called {name!r}")
 
 
+@app.get("/api/home/map")
+def api_home_map(con: sqlite3.Connection = Depends(app_db)) -> dict:
+    """The home page's map: every nuclide with its height above the most bound one of its mass number (MeV) and its
+    half-life, the ways of the s-process and of 238U's decay, what fission of 235U makes most of, and the particles by
+    mass and lifetime."""
+    return homemap.land(con)
+
 
 # ---- pages ----
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def home(request: Request):
-    listed = [(address(folder, prefix(request)), title, line, data) for folder, title, line, data in APPS]
-    return page(request, "home.html", apps=listed)
+    listed = {folder: {"url": address(folder, prefix(request)), "title": title, "line": line, "data": data} for folder, title, line, data in APPS}
+    return page(request, "home.html", apps=listed, places=homemap.places(), map=homemap)
 
 
 @app.get("/search", response_class=HTMLResponse, include_in_schema=False)

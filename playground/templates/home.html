@@ -1,29 +1,94 @@
 {% extends "base.html" %}
+{% macro sign(key) %}<span class="sign"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ map.SIGNS[key] }}"/></svg></span>{% endmacro %}
+{% macro go(folder, text="") %}<a class="go" href="{{ apps[folder].url }}" data-line="{{ apps[folder].line }}">{{ sign(folder) }}<span>{{ text }}{{ apps[folder].title }}</span></a>{% endmacro %}
+{% block scheme %}light{% endblock %}
+{% block head %}
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Source+Serif+4:ital,wght@1,500&display=swap">
+<link rel="stylesheet" href="{{ root }}/static/home.css">
+<script src="{{ root }}/static/home.js" type="module"></script>
+{%- endblock %}
+{% block body %} class="home"{% endblock %}
+{% block name %}<h1>Particle Playground</h1>{% endblock %}
 {% block main %}
-<section class="hero">
-  <h1>Particle Playground</h1>
-  <p class="lead">Nuclides and particles to look up, and apps to play with them: {{ "{:,}".format(about.nuclides) }} nuclides and {{ "{:,}".format(about.gammas) }} gamma rays from Brookhaven's nuclear data center, {{ about.particles }} particles and {{ "{:,}".format(about.measurements) }} measurements from the Particle Data Group.</p>
-  <p class="try">Try
-    <a href="{{ root }}/nuclide/Cs-137">{{ "137Cs"|nuclide }}</a>,
-    <a href="{{ root }}/nuclide/K-40">{{ "40K"|nuclide }}</a>,
-    <a href="{{ root }}/nuclide/U-238">{{ "238U"|nuclide }}</a>,
-    <a href="{{ root }}/particle/S010">K<sup>±</sup></a>,
-    <a href="{{ root }}/particle/S126">the Higgs boson</a>,
-    <a href="{{ root }}/particle/S016">the proton</a>,
-    or <a href="{{ root }}/search?q=1460.8+keV">which nuclide emits a 1460.8 keV gamma ray</a>.
-  </p>
+<section class="first" aria-label="Map of the nuclides, with the apps on it">
+  <div class="map" data-map="{{ root }}/api/home/map" data-frame='{{ map.FRAME|tojson }}' data-root="{{ root }}">
+    <div class="intro">
+      <p>{{ "{:,}".format(about.nuclides) }} nuclides and {{ about.particles }} particles to look up, and {{ apps|length }} apps to play with them.</p>
+      <p class="try">Point at the land for a nuclide, or try
+        <a href="{{ root }}/nuclide/Cs-137">{{ "137Cs"|nuclide }}</a>,
+        <a href="{{ root }}/nuclide/K-40">{{ "40K"|nuclide }}</a>,
+        <a href="{{ root }}/particle/S010">K<sup>±</sup></a>,
+        <a href="{{ root }}/particle/S126">the Higgs boson</a>
+        or <a href="{{ root }}/search?q=1460.8+keV">whose γ ray is 1460.8 keV</a>.</p>
+      {{ go(map.WHOLE, "This map in full: ") }}
+      <p class="status"></p>
+    </div>
+    <div class="land">
+      <canvas aria-hidden="true"></canvas>
+      <svg class="ways" viewBox="0 0 {{ map.FRAME.w }} {{ map.FRAME.h }}" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <svg class="leads" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        {%- for p in places %}<path d="M{{ p.x }} {{ p.y }}L{{ p.lx }} {{ p.ly }}"/>{% endfor -%}
+      </svg>
+      {%- for p in places %}
+      <i class="spot" style="left: {{ p.x }}%; top: {{ p.y }}%"></i>
+      {%- endfor %}
+    </div>
+    {%- for p in places %}
+    <div class="place {{ p.side }}" style="left: {{ p.left }}%; top: {{ p.top }}%">
+      <em>{{ p.name }}</em>
+      {%- for folder in p.apps %}
+      {{ go(folder) }}
+      {%- endfor %}
+    </div>
+    {%- endfor %}
+    <p class="water" style="left: {{ map.across(128) }}%; top: {{ map.down(64) }}%">No nuclide known</p>
+    <nav class="all" aria-label="The apps">
+      {%- for folder in apps %}
+      {{ go(folder) }}
+      {%- endfor %}
+    </nav>
+    <aside class="islands" aria-labelledby="islands">
+      <h2 id="islands">The particle islands</h2>
+      <svg role="img" aria-label="The particles by mass and lifetime"></svg>
+      <nav aria-label="The apps on the particles">
+        {%- for folder in map.ISLANDS %}
+        {{ go(folder) }}
+        {%- endfor %}
+      </nav>
+    </aside>
+    <div class="tip" hidden></div>
+  </div>
+  <ul class="legend">
+    <li><canvas width="110" height="12" aria-hidden="true"></canvas>0 to 40 MeV above the most bound isobar</li>
+    <li><i class="stable"></i>stable</li>
+    <li><i class="slow"></i>s-process</li>
+    <li><i class="chain"></i><span>{{ "238U"|nuclide }} chain</span></li>
+    <li><i class="humps"></i><span>5% or more of {{ "235U"|nuclide }} fissions</span></li>
+    <li class="more"><a href="#apps">What each app does</a></li>
+  </ul>
 </section>
 
-<section aria-labelledby="apps">
-  <h2 id="apps">The apps</h2>
-  <ul class="apps">
-    {% for url, title, line, data in apps %}
-    <li>
-      <a href="{{ url }}">{{ title }}</a>
-      <p>{{ line }}</p>
-      <p class="from">{{ data }}</p>
-    </li>
-    {% endfor %}
+<section class="things" aria-labelledby="apps">
+  <h2 id="apps">Things to do</h2>
+  <ul>
+    {%- for folder, a in apps.items() %}
+    <li>{{ sign(folder) }}<div><a href="{{ a.url }}">{{ a.title }}</a>
+      <p>{{ a.line }}</p>
+      <p class="from">{{ map.WHERE[folder] }}. {{ a.data }}</p></div></li>
+    {%- endfor %}
+    <li>{{ sign("nuclide") }}<div><a href="{{ root }}/nuclide/Cs-137">Nuclide pages</a>
+      <p>Half-life and isomers, levels, decay radiation, neutron cross sections and fission yields, for every nuclide there is.</p>
+      <p class="from">Anywhere on the land. Here, {{ "137Cs"|nuclide }}</p></div></li>
+    <li>{{ sign("particle") }}<div><a href="{{ root }}/particle/S010">Particle pages</a>
+      <p>Summary Table values and decay modes, for every particle entry in the Review of Particle Physics.</p>
+      <p class="from">On the particle islands. Here, K<sup>±</sup></p></div></li>
   </ul>
 </section>
 {% endblock %}
+{% block counts %}
+
+  <p>{{ "{:,}".format(about.gammas) }} gamma rays from Brookhaven's nuclear data center and {{ "{:,}".format(about.measurements) }} measurements from the Particle Data Group are behind these pages.</p>
+{%- endblock %}
