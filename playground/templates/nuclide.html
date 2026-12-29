@@ -1,19 +1,52 @@
-{% extends "base.html" %}
+{% extends "entry.html" %}
 {% block title %}{{ x.symbol }}-{{ x.a }} · {% endblock %}
 {% block description %}{{ x.symbol }}-{{ x.a }}: half-life, decay modes, masses and Q values from NuDat 3, with its decay gamma rays and adopted levels from ENSDF, and its decay data, fission yields and neutron cross sections from ENDF/B-VIII.1.{% endblock %}
 {% macro nuc(n) %}<a href="{{ root }}/nuclide/{{ n.slug }}">{{ n.name|nuclide }}</a>{% endmacro %}
-{% block main %}
-<header class="entity">
-  <h1>{{ x.name|nuclide }}</h1>
-  <p class="facts">Z = {{ x.z }}, N = {{ x.n }}{% if x.discovery.year %}; first observed in {{ x.discovery.year }}{% if x.discovery.lab %} ({{ x.discovery.lab }}{% if x.discovery.country %}, {{ x.discovery.country }}{% endif %}){% endif %}{% endif %}</p>
-  <ul class="links">
-    {% for label, url in x.links.items() if url %}<li><a href="{{ url }}">{{ label }}</a></li>{% endfor %}
-  </ul>
-</header>
+{% macro modes(s) %}{% for m in s.decay_modes %}{{ m.label }}{% if m.share %} {{ m.share }}{% endif %}{% if not m.observed %} (predicted){% endif %}{% if m.product and m.mode != "IT" %} to {{ nuc(m.product) }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}{% endmacro %}
+{% block entry_name %}{{ x.name|nuclide }}{% endblock %}
+{% block facts %}
+  {%- set ground = x.states[0] if x.states else none %}
+  <p>Z = {{ x.z }}, N = {{ x.n }}</p>
+  <dl>
+    {% if ground %}
+    {% if ground.half_life %}<div><dt>Half-life</dt><dd>{{ ground.half_life }}</dd></div>{% endif %}
+    {% if ground.decay_modes %}<div><dt>Decays</dt><dd>{{ modes(ground) }}</dd></div>{% endif %}
+    {% if ground.spin_parity %}<div><dt>J<sup>π</sup></dt><dd>{{ ground.spin_parity|spin }}</dd></div>{% endif %}
+    {% if ground.abundance %}<div><dt>Abundance</dt><dd>{{ ground.abundance }}</dd></div>{% endif %}
+    {% endif %}
+    {% if x.parents %}<div><dt>Made in the decay of</dt><dd>{% for p in x.parents %}{{ nuc(p) }} ({{ p.mode }}){% if not loop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
+    {% if x.discovery.year %}<div><dt>First observed</dt><dd>{{ x.discovery.year }}{% if x.discovery.lab %}, {{ x.discovery.lab }}{% if x.discovery.country %}, {{ x.discovery.country }}{% endif %}{% endif %}</dd></div>{% endif %}
+  </dl>
+{% endblock %}
+{% block contents %}
+    {%- if x.states|length > 1 %}<li><a href="#states">Isomers</a> <span>{{ x.states|length - 1 }}</span></li>{% endif %}
+    {%- if x["values"] or x.states %}<li><a href="#numbers">Energies</a> <span>{{ x["values"]|length }}</span></li>{% endif %}
+    {%- if x.cross_sections %}<li><a href="#neutrons">Neutron cross sections</a> <span>{{ x.cross_sections|map(attribute="reactions")|map("length")|sum }}</span></li>{% endif %}
+    {%- if x.decays %}<li><a href="#decays">Decay radiation</a> <span>{{ x.decays|sum(attribute="n_gammas") }} γ</span></li>{% endif %}
+    {%- if x.endf.decays %}<li><a href="#endf-decay">Decay data in ENDF</a></li>{% endif %}
+    {%- if x.endf.fission %}<li><a href="#fission">What its fission makes</a></li>{% endif %}
+    {%- if x.endf.yields %}<li><a href="#yields">Made in fission</a> <span>{{ x.endf.yields|length }}</span></li>{% endif %}
+    {%- if x.adopted and x.adopted.levels %}<li><a href="#levels">Adopted levels</a> <span>{{ x.adopted.n_levels }}</span></li>{% endif %}
+{% endblock %}
+{% block data %}
+{% set drawn = x.decays|selectattr("scheme")|list %}
+{% if drawn or x.ladder or (x.states and x.states[0].decay_modes) %}
+<figure class="figure" hidden>
+  <div class="which" role="group" aria-label="Which decay" hidden></div>
+  <div class="drawing" tabindex="0" role="group" aria-label="The scheme"></div>
+  <figcaption></figcaption>
+</figure>
+<script type="application/json" id="drawn">{
+  "nuclide": {{ x.name|tojson }}, "root": {{ root|tojson }}, "state": {{ (x.states[0] if x.states else none)|tojson }}, "ladder": {{ x.ladder|tojson }}, "n_levels": {{ (x.adopted.n_levels if x.adopted else 0)|tojson }},
+  "decays": [{% for d in drawn %}{{ {"dsid": d.dsid, "mode": d.mode, "product": d.product, "parent_energy": d.parent_energy, "spin_parity": d.parent_spin_parity, "half_life": d.half_life, "q": d.q, "branching": d.share, "scheme": d.scheme}|tojson }}{% if not loop.last %},
+    {% endif %}{% endfor %}]
+}</script>
+<script type="module" src="{{ root }}/static/entry.js"></script>
+{% endif %}
 
-{% if x.states %}
+{% if x.states|length > 1 %}
 <section aria-labelledby="states">
-  <h2 id="states">Ground state{% if x.states|length > 1 %} and isomers{% endif %}</h2>
+  <h2 id="states">Ground state and isomers</h2>
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-states">
   <table>
     <caption id="c-states">From NuDat 3</caption>
@@ -22,9 +55,9 @@
     {% for s in x.states %}
     <tr>
       <th class="num">{{ "%g"|format(s.energy) }}{% if s.energy_offset %} + {{ s.energy_offset }}{% endif %}</th>
-      <td>{{ s.spin_parity or "" }}</td>
+      <td>{{ s.spin_parity|spin }}</td>
       <td class="num">{{ s.half_life }}</td>
-      <td>{% for m in s.decay_modes %}{{ m.label }}{% if m.share %} {{ m.share }}{% endif %}{% if not m.observed %} (predicted){% endif %}{% if m.product and m.mode != "IT" %} to {{ nuc(m.product) }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+      <td>{{ modes(s) }}</td>
       <td class="num">{{ s.abundance }}</td>
       <td class="num">{{ s.mass_excess }}{% if s.mass_excess_systematics %} (from systematics){% endif %}</td>
     </tr>
@@ -32,26 +65,37 @@
     </tbody>
   </table>
   </div>
-  {% if x.parents %}
-  <p>Made in the decay of {% for p in x.parents %}{{ nuc(p) }} ({{ p.mode }}){% if not loop.last %}, {% endif %}{% endfor %}.</p>
-  {% endif %}
 </section>
 {% endif %}
 
-{% if x["values"] %}
+{% if x["values"] or x.states %}
 <section aria-labelledby="numbers">
   <h2 id="numbers">Energies and cross sections</h2>
-  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-numbers">
-  <table>
-    <caption id="c-numbers">From NuDat 3; the uncertainty in the last digits is in parentheses</caption>
-    <thead><tr><th>Quantity</th><th>Value</th><th>Unit</th></tr></thead>
-    <tbody>
-    {% for v in x["values"] %}
-    <tr><th>{{ v.label }}</th><td class="num">{{ v.value }}{% if v.systematics %} (from systematics){% endif %}</td><td>{{ v.unit }}</td></tr>
+  <div class="columns">
+    {% if x.states and x.states[0].mass_excess %}{% set ns = namespace(mass=true) %}{% else %}{% set ns = namespace(mass=false) %}{% endif %}
+    {% for title, values in numbers.groups or ([("Binding", [])] if ns.mass else []) %}
+    <div>
+      <h3>{{ title }}</h3>
+      <dl class="pairs">
+        {% if ns.mass and loop.first %}<div><dt>Mass excess</dt><dd>{{ x.states[0].mass_excess }} <span class="aside">keV{% if x.states[0].mass_excess_systematics %}, from systematics{% endif %}</span></dd></div>{% endif %}
+        {% for v in values %}<div><dt>{{ v.label }}</dt><dd>{{ v.value }} <span class="aside">{{ v.unit or "" }}{% if v.systematics %}{% if v.unit %}, {% endif %}from systematics{% endif %}</span></dd></div>
+        {% endfor %}
+      </dl>
+    </div>
     {% endfor %}
-    </tbody>
-  </table>
+    {% if numbers.yields %}
+    <div>
+      <h3>Fission yields, per fission</h3>
+      <div class="table-wrap" tabindex="0" role="region" aria-label="Fission yields">
+      <table>
+        <thead><tr><th>Of</th><th>Independent</th><th>Cumulative</th></tr></thead>
+        <tbody>{% for of, y in numbers.yields.items() %}<tr><th>{{ of }}</th>{% for k in ("independent", "cumulative") %}<td class="num">{% if y[k] %}{{ y[k].value }}{% if y[k].systematics %} (from systematics){% endif %}{% endif %}</td>{% endfor %}</tr>{% endfor %}</tbody>
+      </table>
+      </div>
+    </div>
+    {% endif %}
   </div>
+  <p class="source">From NuDat 3; the uncertainty in the last digits is in parentheses.</p>
 </section>
 {% endif %}
 
@@ -103,7 +147,7 @@
   {% for d in x.decays %}
   <article class="decay">
     <h3>{{ d.mode }}{% if d.product %} to {{ nuc(d.product) }}{% endif %}</h3>
-    <p class="facts">From the {{ d.parent_energy or "?" }} keV state{% if d.parent_spin_parity %}, {{ d.parent_spin_parity }}{% endif %}{% if d.half_life %}; half-life {{ d.half_life }}{% endif %}{% if d.q %}; Q = {{ d.q }} keV{% endif %}{% if d.branching %}; share of this mode {{ d.branching }}{% endif %}.
+    <p class="facts">From the {{ d.parent_energy or "?" }} keV state{% if d.parent_spin_parity %}, {{ d.parent_spin_parity|spin }}{% endif %}{% if d.half_life %}; half-life {{ d.half_life }}{% endif %}{% if d.q %}; Q = {{ d.q }} keV{% endif %}{% if d.branching %}; share of this mode {{ d.branching }}{% endif %}.
       ENSDF dataset “{{ d.dsid }}”{% if d.authors %}, evaluated by {{ d.authors }}{% endif %}{% if d.citation %}, {{ d.citation }}{% endif %}.</p>
     {% if d.gammas %}
     <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-decay-{{ loop.index }}">
@@ -131,7 +175,7 @@
   {% set k = loop.index %}
   <article class="decay">
     <h3>{{ d.state|capitalize }}{% if d.level_energy != "0" %}, {{ d.level_energy }} keV{% endif %}</h3>
-    <p class="facts">{% if d.spin_parity %}J<sup>π</sup> = {{ d.spin_parity }}; {% endif %}{% if d.stable %}stable{% else %}half-life {{ d.half_life }}{% if d.half_life_converted %}, which is {{ d.half_life_converted }}{% endif %}{% endif %}.
+    <p class="facts">{% if d.spin_parity %}J<sup>π</sup> = {{ d.spin_parity|spin }}; {% endif %}{% if d.stable %}stable{% else %}half-life {{ d.half_life }}{% if d.half_life_converted %}, which is {{ d.half_life_converted }}{% endif %}{% endif %}.
       {% if not d.stable %}Mean energy per decay, keV: electrons and positrons {{ d.mean_energy.electrons }}; photons {{ d.mean_energy.photons }}; heavy particles {{ d.mean_energy.heavy_particles }}.{% endif %}
       File {{ d.file }}.</p>
     {% if d.modes %}
@@ -232,7 +276,7 @@
     <thead><tr><th>Energy, keV</th><th>J<sup>π</sup></th><th>Half-life</th><th>Gamma rays from it, keV</th>{% if x.adopted.xref %}<th>Seen in</th>{% endif %}</tr></thead>
     <tbody>
     {% for l in x.adopted.levels %}
-    <tr><th class="num">{{ l.energy }}</th><td>{{ l.spin_parity }}</td><td class="num">{{ l.half_life }}</td><td class="num wrap">{{ l.gammas }}</td>{% if x.adopted.xref %}<td>{{ l.seen_in }}</td>{% endif %}</tr>
+    <tr><th class="num">{{ l.energy }}</th><td>{{ l.spin_parity|spin }}</td><td class="num">{{ l.half_life }}</td><td class="num wrap">{{ l.gammas }}</td>{% if x.adopted.xref %}<td>{{ l.seen_in }}</td>{% endif %}</tr>
     {% endfor %}
     </tbody>
   </table>

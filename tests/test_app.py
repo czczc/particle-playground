@@ -163,8 +163,10 @@ def test_particle_api():
     x = client.get("/api/particle/K+").json()
     assert (x["pdgid"], x["name"], x["kind"]) == ("S010", "K±", "meson")
     assert [s["mcid"] for s in x["states"]] == [321, -321]
-    assert x["properties"][0] == {"pdgid": "S010M", "description": "K± MASS", "value": "493.677 ± 0.015 MeV"}
-    assert {"pdgid": "S010.1", "description": "K+ → mu+ nu_mu", "value": "(63.56 ± 0.11) %", "indent": 0, "inclusive": False} in x["decays"]
+    assert x["properties"][0] == {"pdgid": "S010M", "description": "K± MASS", "value": "493.677 ± 0.015 MeV", "type": "M"}
+    first = next(d for d in x["decays"] if d["pdgid"] == "S010.1")
+    assert first == {"pdgid": "S010.1", "description": "K+ → mu+ nu_mu", "value": "(63.56 ± 0.11) %", "indent": 0, "inclusive": False,
+                     "fraction": pytest.approx(0.6356, abs=1e-4), "limit": False, "range": None}
     assert client.get("/api/particle/321").json()["pdgid"] == "S010"
     assert client.get("/api/particle/J/psi(1S)").json()["pdgid"] == "M070"
     assert client.get("/api/particle/nope").status_code == 404

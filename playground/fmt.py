@@ -220,3 +220,54 @@ def reaction(mt: int) -> str:
             where = "the continuum" if k == (41 if base == 50 else 49) else "the ground state" if k == 0 else f"level {k}"
             return f"(n,{particle}) to {where}"
     return f"reaction {mt}"
+
+
+# ---- the PDG's plain-text names, typeset ----
+# The same steps as `pretty` in apps/pdg-history/core.js, which has long been read against the Review; tests/test_fmt.py
+# holds the two together over every name of the 2026 edition.
+
+GREEK = dict(zip(
+    "Upsilon Lambda Sigma Delta Omega Gamma Theta Xi Pi Psi Phi alpha beta gamma delta epsilon zeta eta theta kappa lambda mu nu xi pi rho sigma tau phi chi psi omega".split(),
+    "ΥΛΣΔΩΓΘΞΠΨΦαβγδεζηθκλμνξπρστφχψω"))
+GREEK_NAME = re.compile(r"(?<![A-Za-z])(" + "|".join(sorted(GREEK, key=len, reverse=True)) + r")(?=bar(?![a-z])|(?![a-z]))")
+CAPITALS = {"HFLAV", "CODATA", "ATLAS", "LHCB", "CKM", "PMNS", "CPT", "QCD", "QED", "LEP", "SLC", "SUSY"}
+A, G = re.ASCII, "A-Za-zΑ-ω"
+
+
+def pdg_html(text: str) -> str:
+    """'K+ --> pi0 mu+ nu_mu' as HTML with Greek letters, raised charges, lowered indices and barred antiparticles."""
+    s = (text or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    s = s.replace("±", "+-").replace("→", "--&gt;")                 # as pdg_name leaves them
+    s = re.sub(r"``|''", '"', s.replace("hboxbgroup", "").replace("egroup", ""))
+    s = re.sub(r"\s*--&gt;\s*", " → ", s)
+    s = re.sub(r"\b[A-Z]{4,}\b", lambda m: m[0] if m[0] in CAPITALS else m[0].lower(), s, flags=A)
+    s = re.sub(r"\b(OF|ON|IN|THE|AND|FOR|TO|WITH|FROM|BY|AT|PER|NOT)\b", lambda m: m[0].lower(), s, flags=A)
+    s = re.sub(r"\bG\(", "Γ(", s, flags=A)
+    s = re.sub(r"\bDelta\(m\)", "Δm", re.sub(r"\bDeltam(?=bar)", "Δm", re.sub(r"\bDeltam(ass)?\b", "Δm", s, flags=A), flags=A), flags=A)
+    s = GREEK_NAME.sub(lambda m: GREEK[m[1]], s)
+    for kaon in (r"\bK\(([LS])\)0", r"\bK0([LS])\b", r"\bK([LS])0\b"):
+        s = re.sub(kaon, r"K<sup>0</sup><sub>\1</sub>", s, flags=A)
+    s = re.sub(r"ν\((e|μ|τ)\)", r"ν<sub>\1</sub>", s)
+    s = re.sub(r"(θ|Δm)\((\d\d)\)", r"\1<sub>\2</sub>", s, flags=A)
+    s = re.sub(rf"([{G}])bar(?![a-z])", r'<span class="bar">\1</span>', s)
+    s = re.sub(rf"\*\*\(?(-?[\d/]+|[{G}]+)\)?", lambda m: f"<sup>{m[1].replace('-', '−', 1)}</sup>", s, flags=A)
+    s = re.sub(rf"([{G}])\*(?=[(\s+\-0,)/]|$)", r"\1<sup>*</sup>", s)
+    s = re.sub(r"\^\{([^}]*)\}", r"<sup>\1</sup>", s)
+    s = re.sub(r"\^(\*+|'+|[A-Za-z0-9]+)", lambda m: f"<sup>{m[1].replace(chr(39), '′')}</sup>", s)
+    s = re.sub(rf"(</span>|[{G}])_\{{([^}}]*)\}}", r"\1<sub>\2</sub>", s)
+
+    def lowered(m):
+        z = re.fullmatch(r"([a-z]+)0", m[2])
+        return f"{m[1]}<sub>{z[1]}</sub><sup>0</sup>" if z and re.fullmatch("[BDΞΣΛΩT]", m[1]) else f"{m[1]}<sub>{m[2]}</sub>"
+
+    s = re.sub(rf"(</span>|</sup>|[{G}])_([A-Za-z0-9Α-ω]+)", lowered, s)
+    s = s.replace("()", "").replace("'", "′")
+
+    def charge(m):
+        if m[2] == "-" and re.search(r"[a-z)]$", m[1]) and re.match(r"[a-z(]", m.string[m.end():]):
+            return m[0]                                               # a minus sign in a formula
+        return f"{m[1]}<sup>{m[2].replace('+-', '±', 1).replace('-+', '∓', 1).replace('-', '−')}</sup>"
+
+    s = re.sub(rf"([{G})]|</su[bp]>|</span>)(\+-|-\+|\+\+|--|\+|-|0)(?=$|[\s,)/\]]|<)", charge, s)
+    s = re.sub(r"<sub>([^<]*)</sub><sup>([^<]*)</sup>", r'<span class="ss"><sup>\2</sup><sub>\1</sub></span>', s.replace("</sup><sup>", ""))
+    return re.sub(r"\s+", " ", s).strip()

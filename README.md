@@ -69,8 +69,8 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | Address | What |
 |---|---|
 | `/` | home: search, and a map with the apps on it. The land is the chart of nuclides, each nuclide as high as its mass is above the most bound one of its mass number; the islands are the particles by mass and lifetime; below it, the list of apps |
-| `/nuclide/Cs-137` | a nuclide: ground state and isomers, energies and cross sections, a plot of its neutron cross sections against energy, decay radiation, ENDF decay data, what its fission makes, how much of it fission makes, adopted levels. `137Cs` and `cs137` lead to the same page. |
-| `/particle/S010` | a particle entry of the Review of Particle Physics, by PDG identifier: Summary Table values and decay modes. `K+` and `321` lead to the same page. |
+| `/nuclide/Cs-137` | a nuclide, with its decay scheme drawn from ENSDF (or its own lowest levels, or the decays NuDat names): ground state and isomers, energies and cross sections, a plot of its neutron cross sections against energy, decay radiation, ENDF decay data, what its fission makes, how much of it fission makes, adopted levels. `137Cs` and `cs137` lead to the same page. |
+| `/particle/S010` | a particle entry of the Review of Particle Physics, by PDG identifier: Summary Table values and decay modes, the modes drawn as wide as they are frequent. `K+` and `321` lead to the same page. |
 | `/search?q=` | a nuclide, an element, a particle name, or the energy in keV of a gamma ray or a β⁻ endpoint |
 | `/api/nuclide/{name}`, `/api/particle/{name}`, `/api/gammas?energy=&tolerance=`, `/api/betas?endpoint=&tolerance=`, `/api/search?q=` | the same as JSON; `/docs` describes them |
 | `/api/suggest?q=` | what a few typed characters could become (`cs`, `137`, `cs13`, `K`, `1460.8`), each with a note and the page it leads to; the search box shows them as you type. With `kind=nuclide`, nuclides only, for an app's own box |
@@ -96,11 +96,14 @@ Every answer under `/api/` carries a validator (`ETag`) made of the three databa
 and times of writing, and `Cache-Control: no-cache`: a browser keeps the answer, asks before using it again, and is
 told `304` with no body, and no query run, unless a database was rebuilt or the code updated.
 
-The pages are rendered on the server (`playground/templates/`, one stylesheet, and `static/home.css` on top of it for the home page). There are three scripts.
+The pages are rendered on the server (`playground/templates/`, one stylesheet, with `static/home.css` on top of it for the home page and `static/entry.css` for a nuclide's or a particle's). There are four scripts.
 `static/cross-sections.js` draws a nuclide page's plot of neutron cross sections: it asks for a curve when its
 reaction is ticked in the table under the plot, and without it the table is still there.
 `static/home.js` draws the home page's land and islands from `/api/home/map`; the places, the apps' names and their
 links are in the page (`playground/homemap.py` has where each stands), and work without it.
+`static/entry.js` draws the figure at the head of a nuclide's or a particle's page from what the page carries, chosen by
+`playground/scheme.py`: of a large decay the 9 busiest levels and 14 strongest γ rays among them, of a particle at most
+its 12 largest modes. The tables below hold what they held, and work without it.
 `static/suggest.js` adds the suggestions to any search form marked `data-suggest`; without it the form still searches.
 Three apps load it too, for the box that takes a nuclide (Decay Chains' Start from, the Chart of Nuclides' Find,
 Reactor Antineutrinos' Find a nuclide): the app keeps the suggestions it can open, writes each with its own

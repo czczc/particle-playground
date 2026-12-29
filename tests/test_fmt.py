@@ -1,3 +1,10 @@
+import json
+import shutil
+import subprocess
+from pathlib import Path
+
+import pytest
+
 from playground import fmt
 
 
@@ -85,3 +92,16 @@ def test_a_half_life_in_seconds_in_the_unit_that_suits_it():
     assert fmt.in_units(2.22102e16, 1.57788e13) == "(7.03799 ± 0.005) × 10⁸ y"
     assert fmt.in_units(0.0391, 0.0005) == "39.1 ± 0.5 ms"
     assert [fmt.in_units(4.492, 0.02), fmt.in_units(59.9), fmt.in_units(None)] == ["", "", ""]      # seconds suit it; stable
+
+
+def test_pdg_names_are_typeset_as_pdg_history_does():
+    from playground.data import PDG, connect
+    if not PDG.exists() or not shutil.which("node"):
+        pytest.skip("needs data/ and node")
+    names = [r[0] for r in connect(PDG).execute("SELECT DISTINCT description FROM pdgid UNION SELECT DISTINCT name FROM pdgparticle") if r[0]]
+    source = (Path(__file__).parent.parent / "apps/pdg-history/core.js").read_text()
+    pretty = source[source.index("  var GREEK = {"):source.index("  /* comments and notes")]
+    script = pretty + "console.log(JSON.stringify(JSON.parse(require('fs').readFileSync(0, 'utf8')).map(pretty)))"
+    theirs = json.loads(subprocess.run(["node", "-e", script], input=json.dumps(names), capture_output=True, text=True, check=True).stdout)
+    assert len(names) > 20000 and [fmt.pdg_html(n) for n in names] == theirs
+    assert fmt.pdg_html("K+ → pi0 mu+ nu_mu") == "K<sup>+</sup> → π<sup>0</sup> μ<sup>+</sup> ν<sub>μ</sub>"

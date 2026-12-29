@@ -1,0 +1,26 @@
+{# What a nuclide's page and a particle's have in common: a column with the facts and the contents, the figure, the data. #}
+{% extends "base.html" %}
+{% block scheme %}light{% endblock %}
+{% block head %}
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&display=swap">
+<link rel="stylesheet" href="{{ root }}/static/entry.css">
+{%- endblock %}
+{% block body %} class="entry"{% endblock %}
+{% block main %}
+<header class="who">
+  <h1 style="--letters: {{ x.name|length }}">{% block entry_name %}{% endblock %}</h1>
+  {% block facts %}{% endblock %}
+  <nav aria-label="On this page"><ul class="contents">{% block contents %}{% endblock %}</ul></nav>
+  <ul class="elsewhere">
+    {%- for label, url in x.links.items() if url %}
+    <li><a href="{{ url }}">{{ label }}</a></li>
+    {%- endfor %}
+  </ul>
+</header>
+<div class="data">
+{% block data %}{% endblock %}
+</div>
+{% endblock %}

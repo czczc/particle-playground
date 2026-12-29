@@ -11,7 +11,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
-from . import appdata, capture, history, homemap, nuclear, particles
+from . import appdata, capture, fmt, history, homemap, nuclear, particles, scheme
 from .apps import APPS, HERE as APPS_DIR, address
 from .data import APPDATA, NUCLEAR, PDG, connect
 
@@ -72,6 +72,15 @@ def nuclide_html(name: str) -> Markup:
 
 
 templates.env.filters["nuclide"] = nuclide_html
+templates.env.filters["pdgname"] = lambda text: Markup(fmt.pdg_html(text).replace("&gt;=", "≥").replace("--", "–"))
+
+
+def spin_html(text: str | None) -> Markup:
+    """7/2+ with the parity raised."""
+    return Markup(re.sub(r"(?<=[\d)])([+-])", lambda m: f"<sup>{m[1].replace('-', '−')}</sup>", str(escape(text or ""))))
+
+
+templates.env.filters["spin"] = spin_html
 
 
 def nuclear_db():
@@ -509,7 +518,8 @@ def nuclide(request: Request, name: str, con: sqlite3.Connection = Depends(nucle
     canonical = nuclear.slug(row["symbol"], row["a"])
     if name != canonical:
         return RedirectResponse(f"{prefix(request)}/nuclide/{canonical}")
-    return page(request, "nuclide.html", x=nuclear.nuclide(con, row, prefix(request)))
+    x = nuclear.nuclide(con, row, prefix(request))
+    return page(request, "nuclide.html", x=x, numbers=nuclear.grouped(x["values"]))
 
 
 @app.get("/particle/{name:path}", response_class=HTMLResponse, include_in_schema=False)
@@ -519,7 +529,8 @@ def particle(request: Request, name: str, con: sqlite3.Connection = Depends(pdg_
         return page(request, "missing.html", 404, what=f"a particle called “{name}”", q=name)
     if name != pdgid:
         return RedirectResponse(f"{prefix(request)}/particle/{pdgid}")
-    return page(request, "particle.html", x=particles.particle(con, pdgid, prefix(request)))
+    x = particles.particle(con, pdgid, prefix(request))
+    return page(request, "particle.html", x=x, facts=particles.facts(x["properties"]), listed=scheme.listed(x["decays"]))
 
 
 @app.get("/favicon.ico", include_in_schema=False)

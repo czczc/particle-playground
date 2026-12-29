@@ -1,7 +1,8 @@
 """What the pages and the API read from the PDG's file."""
+import re
 import sqlite3
 
-from . import apps, fmt
+from . import apps, fmt, scheme
 
 EDITION = "2026"
 KIND = {"G": "gauge or Higgs boson", "L": "lepton", "Q": "quark", "M": "meson", "B": "baryon"}
@@ -25,6 +26,17 @@ def shown(d: sqlite3.Row) -> str:
     return fmt.pdg(d["display_value_text"], d["display_power_of_ten"], d["display_in_percent"], d["unit_text"])
 
 
+def fraction(r: sqlite3.Row) -> dict:
+    """A mode's branching fraction as a number: `fraction`, None where the PDG prints none; `limit` says it is an upper
+    limit. A range, which the file has in words only (0.40 to 0.60, 7--12), is `range`."""
+    ends = None
+    if r["limit_type"] == "R" and (m := re.match(r"\(?([\d.]+)(?: to |--)([\d.]+)", r["display_value_text"] or "")):
+        scale = 10.0 ** r["display_power_of_ten"]
+        ends = [float(m[1]) * scale, float(m[2]) * scale]
+    known = r["value"] is not None and r["value"] > 0 and r["limit_type"] in (None, "U")
+    return {"fraction": r["value"] if known else None, "limit": r["limit_type"] == "U", "range": ends}
+
+
 def particle(con: sqlite3.Connection, pdgid: str, root: str = "") -> dict:
     entry = con.execute("SELECT * FROM pdgid WHERE pdgid = ?", (pdgid,)).fetchone()
     states = con.execute("SELECT * FROM pdgparticle WHERE pdgid = ? ORDER BY id", (pdgid,)).fetchall()
@@ -32,7 +44,7 @@ def particle(con: sqlite3.Connection, pdgid: str, root: str = "") -> dict:
     # the 2026 value of each quantity under this entry: the Summary Table's where there is one
     rows = con.execute(
         TREE + """SELECT i.pdgid, i.description, i.data_type, d.display_value_text, d.display_power_of_ten,
-                         d.display_in_percent, d.unit_text, d.in_summary_table
+                         d.display_in_percent, d.unit_text, d.in_summary_table, d.value, d.limit_type
                   FROM tree JOIN pdgid i ON i.id = tree.id
                   LEFT JOIN pdgdata d ON d.id = (SELECT id FROM pdgdata WHERE pdgid_id = i.id AND +edition = ?     -- +: use the index on pdgid_id
                                                  ORDER BY in_summary_table DESC, sort LIMIT 1)
@@ -44,9 +56,9 @@ def particle(con: sqlite3.Connection, pdgid: str, root: str = "") -> dict:
         item = {"pdgid": r["pdgid"], "description": fmt.pdg_name(r["description"]),
                 "value": shown(r) if r["display_value_text"] is not None else ""}
         if r["data_type"].startswith("BF"):
-            decays.append(item | {"indent": int(r["data_type"][3:] or 0), "inclusive": r["data_type"].startswith("BFI")})
+            decays.append(item | fraction(r) | {"indent": int(r["data_type"][3:] or 0), "inclusive": r["data_type"].startswith("BFI")})
         elif r["in_summary_table"]:
-            properties.append(item)
+            properties.append(item | {"type": r["data_type"]})
     mass = next((r["pdgid"] for r in rows if r["data_type"] == "M"), None)
     mcid = next((abs(s["mcid"]) for s in states if s["mcid"] is not None), None)
     measurements = con.execute(
@@ -56,7 +68,7 @@ def particle(con: sqlite3.Connection, pdgid: str, root: str = "") -> dict:
         "pdgid": pdgid, "name": fmt.pdg_name(entry["description"]), "kind": KIND.get(entry["flags"], ""),
         "states": [{"name": s["name"], "mcid": s["mcid"], "charge": s["charge"]} for s in states],
         "quantum_numbers": {k: first["quantum_" + k.lower()] for k in "IGJPC" if first and first["quantum_" + k.lower()]},
-        "properties": properties, "decays": decays, "n_measurements": measurements,
+        "properties": properties, "decays": decays, "drawn": scheme.modes(decays), "n_measurements": measurements,
         "links": {
             "Particle Pins": f"{apps.address('particle-pins', root)}#p={pdgid}" if mass else None,
             "PDG History: the mass": f"{apps.address('pdg-history', root)}#q={mass}" if mass else None,
@@ -64,6 +76,17 @@ def particle(con: sqlite3.Connection, pdgid: str, root: str = "") -> dict:
             "pdgLive": f"https://pdglive.lbl.gov/view/{pdgid}",
         },
     }
+
+
+def facts(properties: list[dict]) -> list[tuple[str, str]]:
+    """Mass, mean life and width from the Summary Table values, as the head of a page has them: the first of each kind,
+    for a mass the first in electronvolts where there is one."""
+    out = []
+    for kind, label in (("M", "Mass"), ("T", "Mean life"), ("G", "Width")):
+        found = [p["value"] for p in properties if p["type"] == kind]
+        if found:
+            out.append((label, next((v for v in found if v.endswith("eV")), found[0])))
+    return out
 
 
 def search(con: sqlite3.Connection, q: str, limit: int = 40) -> list[dict]:

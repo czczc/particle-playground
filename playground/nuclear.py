@@ -5,7 +5,7 @@ import sqlite3
 import struct
 from urllib.parse import quote
 
-from . import apps, fmt
+from . import apps, fmt, scheme
 
 NUDAT = "https://www.nndc.bnl.gov/nudat3"
 
@@ -95,6 +95,16 @@ def citation(history: str | None) -> dict:
     return {}
 
 
+# a nuclide's ENSDF decay datasets, each with its parent, its factors and its product
+DECAYS = """SELECT d.*, p.energy_text, p.energy_unc, p.spin_parity, p.half_life, p.half_life_unc, p.q_text, p.q_unc,
+                   nm.nr, nm.nb, nm.br, nm.br_text, nm.br_unc, p.energy, p.q, k.symbol AS dsym, k.a AS da, k.name AS dname
+            FROM ensdf_dataset d
+            LEFT JOIN ensdf_parent p ON p.dataset_id = d.id AND p.idx = 0
+            LEFT JOIN ensdf_normalization nm ON nm.dataset_id = d.id AND nm.idx = 0
+            LEFT JOIN nuclide k ON k.id = d.nuclide_id
+            WHERE d.parent_nuclide_id = ? AND d.kind = 'decay' ORDER BY p.energy, d.id"""
+
+
 def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels: int = 40, n_gammas: int = 12) -> dict:
     nid, z, n, a, sym = row["id"], row["z"], row["n"], row["a"], row["symbol"]
     links = json.loads(row["web_links"])
@@ -132,16 +142,7 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
 
     # ENSDF: the decays of this nuclide, each with its strongest gamma rays
     out["decays"] = []
-    for d in con.execute(
-        """SELECT d.*, p.energy_text, p.energy_unc, p.spin_parity, p.half_life, p.half_life_unc, p.q_text, p.q_unc,
-                  nm.nr, nm.br_text, nm.br_unc, k.symbol AS dsym, k.a AS da, k.name AS dname
-           FROM ensdf_dataset d
-           LEFT JOIN ensdf_parent p ON p.dataset_id = d.id AND p.idx = 0
-           LEFT JOIN ensdf_normalization nm ON nm.dataset_id = d.id AND nm.idx = 0
-           LEFT JOIN nuclide k ON k.id = d.nuclide_id
-           WHERE d.parent_nuclide_id = ? AND d.kind = 'decay' ORDER BY p.energy, d.id""",
-        (nid,),
-    ):
+    for d in con.execute(DECAYS, (nid,)):
         gammas = con.execute(
             """SELECT energy_text, energy_unc, ri FROM ensdf_gamma
                WHERE dataset_id = ? AND ri IS NOT NULL AND energy IS NOT NULL AND coalesce(ri_unc, '') NOT IN ('LT', 'LE')
@@ -155,6 +156,7 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
             "parent_energy": fmt.ensdf(d["energy_text"], d["energy_unc"]), "parent_spin_parity": d["spin_parity"],
             "half_life": fmt.ensdf_half_life(d["half_life"], d["half_life_unc"]),
             "q": fmt.ensdf(d["q_text"], d["q_unc"]), "branching": fmt.ensdf(d["br_text"], d["br_unc"]),
+            "share": None if d["br"] is None else d["br"] * 100,
             "normalized": d["nr"] is not None,
             "n_gammas": con.execute("SELECT count(*) FROM ensdf_gamma WHERE dataset_id = ?", (d["id"],)).fetchone()[0],
             "gammas": [{
@@ -163,6 +165,7 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
                 "intensity": fmt.number(float(f"{g['ri'] * d['nr'] if d['nr'] is not None else 100 * g['ri'] / top:.4g}")),
             } for g in gammas],
             **citation(d["history"]),
+            "scheme": scheme.decay(con, d),
         })
 
     # what decays into this nuclide, by the ENSDF decay datasets filed under it
@@ -175,7 +178,7 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
         )
     ]
 
-    out["adopted"] = None
+    out["adopted"], out["ladder"] = None, None
     if d := con.execute("SELECT * FROM ensdf_dataset WHERE nuclide_id = ? AND kind = 'adopted' ORDER BY id LIMIT 1", (nid,)).fetchone():
         count = lambda table: con.execute(f"SELECT count(*) FROM {table} WHERE dataset_id = ?", (d["id"],)).fetchone()[0]
         out["adopted"] = {
@@ -188,6 +191,9 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
                 "gammas": ", ".join(g[0] for g in con.execute("SELECT energy_text FROM ensdf_gamma WHERE level_id = ? ORDER BY idx", (lv["id"],))),
             } for lv in con.execute("SELECT * FROM ensdf_level WHERE dataset_id = ? ORDER BY idx LIMIT ?", (d["id"], n_levels))],
         }
+
+        if not any(x["scheme"] for x in out["decays"]):         # no decay to draw: its own levels instead
+            out["ladder"] = scheme.ladder(con, d["id"])
 
     out["endf"] = endf(con, nid, z, a)
     out["cross_sections"] = cross_sections(con, nid)
@@ -205,6 +211,21 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
 
 
 DRAWN = (1, 2, 102, 18, 4, 16, 103, 107)       # the reactions the page gives a colour of their own, in this order
+
+
+GROUPS = (("Binding", ("bindingEnergy", "separationEnergies", "pairingGap")), ("Q values", ("qValues",)), ("Levels and neutrons", ("",)))
+
+
+def grouped(values: list[dict]) -> dict:
+    """A nuclide's NuDat values as its page sets them: `groups` of [title, values], and `yields` of fission, a row for
+    each fissioning nuclide with its independent and cumulative yield."""
+    groups, yields = [(title, []) for title, _ in GROUPS], {}
+    for v in values:
+        if m := re.fullmatch(r"Fission yield from (\S+), (independent|cumulative)", v["label"]):
+            yields.setdefault(m[1], {})[m[2]] = v
+            continue
+        next(kept for (_, kept), (_, starts) in zip(groups, GROUPS) if v["quantity"].startswith(starts)).append(v)
+    return {"groups": [g for g in groups if g[1]], "yields": yields}
 
 
 def lib81(con: sqlite3.Connection, nid: int) -> list[dict]:
