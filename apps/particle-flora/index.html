@@ -20,7 +20,7 @@
     <h1><span class="sc">Particle</span> <span class="script">Garden</span></h1>
     <p class="lede" id="lede"></p>
     <p class="hand">Scroll sideways to see more plants. Move the speed lever to boost them. Choose a plant to open its sheet.</p>
-    <p class="src">From the table of the <a href="https://www.phy.bnl.gov/twister/bee/particles/">Particles app</a>.</p>
+    <p class="src">Values from PDG 2026. Gaps filled from the table of the <a href="https://www.phy.bnl.gov/twister/bee/particles/">Particles app</a>.</p>
   </section>
 
   <div id="front"></div>
@@ -29,14 +29,15 @@
     <h2 id="key-h">How to read a plant</h2>
     <ol class="grammar">
       <li><b>A stem</b> is a particle in flight.</li>
-      <li><b>A fork</b> is a decay channel. Its width shows the branching ratio.</li>
+      <li><b>A fork</b> is a decay channel. Its width shows the branching ratio.
+        <span class="twigs"><span><canvas class="twig" data-old="0"></canvas> PDG value</span> <span><canvas class="twig" data-old="1"></canvas> no PDG value</span></span></li>
       <li><b>A dark knot</b> is where the daughters of a channel leave. Daughters that decay grow on as stems. The others end as one of these.</li>
     </ol>
     <ul class="organs" id="organ-key"></ul>
     <p class="fine">An outline marks an antiparticle. A bare hair is a path rarer than 1 in <span id="key-pmin">250</span>.</p>
     <ul class="washes">
       <li><i style="--c:#5f7d3c"></i>lepton</li><li><i style="--c:#94803c"></i>meson</li><li><i style="--c:#8a5234"></i>baryon</li>
-      <li><i style="--c:#4f6f7d"></i>W, Z, Higgs</li><li><i style="--c:#7d5f80"></i>hypothetical</li><li><i style="--c:#77765f"></i>quark, generator code</li>
+      <li><i style="--c:#4f6f7d"></i>W, Z, Higgs</li><li><i style="--c:#77765f"></i>quark</li>
     </ul>
     <p class="fine"><b>Speed.</b> All plants fly up the sheet at the speed set on the rule below. Directions fold forward as for light, tan&thinsp;&frac12;&theta; = e<sup>&minus;y</sup>&thinsp;tan&thinsp;&frac12;&theta;*, where y is the rapidity. The first stem lengthens with &beta;&gamma;. This is a drawing and not a simulation of events.</p>
   </section>
@@ -51,10 +52,9 @@
 
   <section class="plate colophon" id="about" aria-labelledby="about-h">
     <h2 id="about-h">About this flora</h2>
-    <p>The plants are drawn from the table behind the Particles app, updated with the Particle Data Group&rsquo;s 2026 numbers. Each sheet shows the row of the table and its kinematics.</p>
-    <p>The table has the form of ROOT&rsquo;s <span class="tt">pdg_table.txt</span> and was made for an event generator. Some entries look odd for that reason.</p>
+    <p>The particles are those the Particle Data Group lists, with its 2026 numbers. Channels without a PDG value come from the table behind the Particles app. That table has the form of ROOT&rsquo;s <span class="tt">pdg_table.txt</span> and was made for an event generator, so some of these channels look odd.</p>
     <ul id="oddities"></ul>
-    <p class="fine">Masses, widths, mean lives and branching ratios are from F. Takahashi <i>et al.</i> (Particle Data Group), Int. J. Mod. Phys. A 41, 2630011 (2026), CC BY 4.0. Channels that the Review does not list keep their old proportions and are scaled so that each row adds to 1. This is not a PDG product.</p>
+    <p class="fine">Masses, widths, mean lives and branching ratios are from F. Takahashi <i>et al.</i> (Particle Data Group), Int. J. Mod. Phys. A 41, 2630011 (2026), CC BY 4.0. Channels without a PDG value keep their old proportions and are scaled so that each particle&rsquo;s channels add to 1. This is not a PDG product.</p>
     <p class="fine">Mean life is computed as &#8463;/&Gamma; where a width is given. End-product yields are also computed here.</p>
   </section>
 </main>

@@ -130,7 +130,7 @@ if apps_db.execute("SELECT 1 FROM sqlite_master WHERE name = 'particle_flora_par
         if len(r) > 7 and any(c[0] > 0 for c in r[6]): flora.setdefault(r[7]['id'], []).append((r[3] / 3, r[0]))
 apps_db.close()
 for o in out:
-    want = {'0': 0, '+': 1, '1+': 1, '2+': 2, '-': -1, '1-': -1}.get(o.get('cs'))
+    want = {'0': 0, '+': 1, '1+': 1, '2+': 2, '-': -1, '1-': -1}.get(o.get('cs'), o['c'][0] if len(o['c']) == 1 else None)
     ks = sorted(flora.get(o['i'], []), key=lambda a: (a[0] != want, a[1]))
     if ks: o['fl'] = ks[0][1]
 

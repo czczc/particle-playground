@@ -1,5 +1,5 @@
 /* The table and what can be worked out from it. No drawing here, so tools/check.mjs can run it too.
-   Everything comes from window.PDG_TABLE (the Particles app's table with the PDG's 2026 numbers, packed by tools/bake.py
+   Everything comes from window.PDG_TABLE (the PDG's particles in the Particles app's table, with the 2026 numbers, packed by tools/bake.py
    and asked of the site, /api/particle-flora/table). */
 (function (root) {
   'use strict';
@@ -9,7 +9,6 @@
   const NAME = new Map();    // any code -> the table's name
 
   for (const r of RAW.rows) {
-    if (r[0] <= 0) continue;                         // the app lists codes above 0 only (this drops ROOT's "Rootino")
     const dec = r[6].map((c, i) => ({ br: c[0], ds: c[1], i, src: c[2] }));
     const live = dec.filter(c => c.br > 0).sort((a, b) => b.br - a.br);
     P.set(r[0], { pdg: r[0], name: r[1], cls: r[2], q: r[3], m: r[4], w: r[5], dec, live, src: r[7] });
@@ -26,15 +25,16 @@
     return code > 0 ? p.live : p.live.map(c => ({ br: c.br, ds: c.ds.map(conj), i: c.i, src: c.src }));
   }
 
-  /* Which kind of thing a code is, from the numbering scheme (the table's own Class column calls 91 rows "Unknown"). */
+  /* Whether a channel's number is the PDG's. The others fill what the PDG leaves, from the older table. */
+  const fromPDG = c => !!(c.src && c.src[0]);
+
+  /* Which kind of thing a code is, from the numbering scheme (the table's own Class column calls 39 rows "Unknown"). */
   function family(code) {
     const a = Math.abs(code);
     if (a <= 8) return 'quark';
     if (a <= 18) return 'lepton';
     if (a <= 37) return 'boson';
-    if (a <= 66) return 'hypo';
-    if (a <= 100) return 'gen';
-    if (a >= 1000000) return 'hypo';
+    if (a <= 100) return 'gen';                      // the generator's codes at the end of some channels
     const th = Math.floor(a / 1000) % 10, te = Math.floor(a / 10) % 10;
     if (th === 0) return 'meson';
     if (te === 0) return 'diquark';
@@ -124,5 +124,5 @@
     return NaN;
   }
 
-  root.FLORA = { P, NAME, channels, family, organ, parts, nameHTML, harvest, kin, rapidity, HBAR, HBARC, conj };
+  root.FLORA = { P, NAME, channels, fromPDG, family, organ, parts, nameHTML, harvest, kin, rapidity, HBAR, HBARC, conj };
 })(typeof window !== 'undefined' ? window : globalThis);

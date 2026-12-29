@@ -86,6 +86,8 @@ sub, sup { font-size: .68em; line-height: 0; font-family: var(--text); font-vari
 .key { width: min(600px, 94vw); font-size: 17.5px; }
 .grammar { margin: 0; padding-left: 1.25em; display: grid; gap: .32em; line-height: 1.34; }
 .grammar b { font-weight: 600; }
+.twigs { display: flex; flex-wrap: wrap; gap: 0 1.1em; font-size: .93em; }
+.twigs span { display: inline-flex; align-items: center; gap: .4em; }
 .organs { list-style: none; margin: .1em 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: .1em 1.1em; }
 .organs li { display: grid; grid-template-columns: 34px 1fr; align-items: center; gap: .45em; line-height: 1.18; font-size: 16.5px; }
 .organs li.wide { grid-column: 1 / -1; }
@@ -235,6 +237,7 @@ input[type=range] { accent-color: #c9a45c; flex: 1 1 120px; min-width: 90px; hei
 .channels th { text-align: left; font: italic 16px var(--text); color: var(--ink-soft); padding: 0 .6em .15em 0; }
 .channels td { padding: .08em .6em .08em 0; vertical-align: baseline; border-top: 1px dotted rgba(59, 42, 26, .22); }
 .channels td:first-child { white-space: nowrap; }
+.channels tr.old td:first-child { text-decoration: underline dashed 1px rgba(59, 42, 26, .6); text-underline-offset: .22em; }
 .channels tr.on td { color: var(--red); }
 .channels tbody tr { cursor: default; }
 .links { margin-top: .6em !important; display: flex; flex-wrap: wrap; gap: .2em 1.2em; font-style: italic; }

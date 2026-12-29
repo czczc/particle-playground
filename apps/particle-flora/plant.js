@@ -35,7 +35,7 @@
       if (w < pMin || gen > 10 || n > cap) { node.organ = 'cut'; node.tips = 0.4; return node; }
       let tips = 0, hairs = 0;
       for (const c of ch) {
-        const wc = w * c.br, o = { br: c.br, w: wc, i: c.i, ds: c.ds, kids: null, tips: 0.3 };
+        const wc = w * c.br, o = { br: c.br, w: wc, i: c.i, ds: c.ds, old: !F.fromPDG(c), kids: null, tips: 0.3 };
         if ((wc >= pMin || gen === 0) && n <= cap) {          // the particle's own channels are always shown with their daughters
           o.kids = c.ds.map(d => particle(d, wc, gen + 1));
           o.tips = o.kids.reduce((s, k) => s + k.tips, 0);
@@ -100,7 +100,7 @@
         const br = add({ parent: stem, a: dir,
           len: c.kids ? 72 * Math.pow(0.84, node.gen) * (0.5 + 0.5 * Math.sqrt(c.br)) : 18 * Math.pow(0.9, node.gen) * (0.7 + rnd() * 0.6),
           t0: tc, t1: tc * 0.9, kind: c.kids ? 'branch' : 'hair', fam, code: node.code, w: c.w,
-          rootCh: isRoot ? c.i : rootCh, ch: c, knot: !!c.kids });
+          rootCh: isRoot ? c.i : rootCh, ch: c, old: c.old, knot: !!c.kids });
         if (!c.kids) continue;
         // the knot: the daughters of this channel leave together, the bushiest in the middle
         const kids = c.kids.slice().sort((p, q) => q.tips - p.tips), m = kids.length;
@@ -151,7 +151,6 @@
     quark: ['#77765f', '#83826a', '#6b6a55'],
     gen: ['#77765f', '#83826a', '#6b6a55'],
     diquark: ['#77765f', '#83826a', '#6b6a55'],
-    hypo: ['#7d5f80', '#896b8b', '#705473'],
   };
   const FLAVOUR = { 12: '#3c5c93', 14: '#4f8a4a', 16: '#b5452f' };
   const PAPER = '#f4ecd6';
@@ -263,7 +262,11 @@
         ctx.lineTo(bx - nx * h1, by - ny * h1);
         ctx.quadraticCurveTo(cx - nx * hm, cy - ny * hm, ax - nx * h0, ay - ny * h0);
         ctx.closePath();
+        const al = ctx.globalAlpha;
+        if (s.old) ctx.globalAlpha = al * 0.3;          // not from the PDG: a pale wash and a dashed edge
         ctx.fillStyle = wash; ctx.fill();
+        ctx.globalAlpha = al;
+        if (s.old) ctx.setLineDash([4 * px, 3.5 * px]);
         const lit = nx < 0 ? 1 : -1;                    // light from the upper left
         ctx.beginPath(); ctx.moveTo(ax + nx * h0 * lit, ay + ny * h0 * lit);
         ctx.quadraticCurveTo(cx + nx * hm * lit, cy + ny * hm * lit, bx + nx * h1 * lit, by + ny * h1 * lit);
@@ -271,16 +274,19 @@
         ctx.beginPath(); ctx.moveTo(ax - nx * h0 * lit, ay - ny * h0 * lit);
         ctx.quadraticCurveTo(cx - nx * hm * lit, cy - ny * hm * lit, bx - nx * h1 * lit, by - ny * h1 * lit);
         ctx.strokeStyle = 'rgba(' + INK + ',.78)'; ctx.lineWidth = 0.95 * px; ctx.stroke();
-        if (s.t0 * sc > 5) {                            // a pale streak down a thick stem
+        ctx.setLineDash([]);
+        if (s.t0 * sc > 5 && !s.old) {                            // a pale streak down a thick stem
           ctx.beginPath(); ctx.moveTo(ax + nx * h0 * lit * 0.35, ay + ny * h0 * lit * 0.35);
           ctx.quadraticCurveTo(cx + nx * hm * lit * 0.35, cy + ny * hm * lit * 0.35, bx + nx * h1 * lit * 0.35, by + ny * h1 * lit * 0.35);
           ctx.strokeStyle = 'rgba(255,250,225,.3)'; ctx.lineWidth = s.t0 * 0.2; ctx.stroke();
         }
       } else {
+        if (s.old) ctx.setLineDash([3 * px, 3.5 * px]);
         ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(cx, cy, bx, by);
         const w = Math.max(s.kind === 'pet' ? Math.min(s.t0, 1.3) : s.t0, 0.55 * px);
         ctx.strokeStyle = wash; ctx.lineWidth = w + 0.5 * px; ctx.stroke();
         ctx.strokeStyle = 'rgba(' + INK + ',' + (s.kind === 'hair' ? .5 : .62) + ')'; ctx.lineWidth = Math.max(0.5 * px, w * 0.45); ctx.stroke();
+        ctx.setLineDash([]);
       }
       if (s.knot && s.d1 <= lim) {
         ctx.beginPath(); ctx.arc(bx, by, Math.max(1.25 * px, s.t1 * 0.62), 0, 7);
@@ -328,6 +334,15 @@
     return best;
   }
 
+  /* a piece of branch as paint() draws it, for the key: with a PDG value, and without */
+  function twig(canvas, old) {
+    const S = [{ parent: -1, d0: 0, d1: 30, bend: 0.06, tone: 0.5, t0: 8, t1: 7.2, kind: 'branch', fam: 'meson', old }];
+    canvas.style.width = '40px'; canvas.style.height = '18px';
+    const dpr = Math.min(root.devicePixelRatio || 1, 2);
+    canvas.width = 40 * dpr; canvas.height = 18 * dpr;
+    paint(canvas.getContext('2d'), S, { X: [3, 11, 37, 7], A: [0] }, { scale: 1, ox: 0, oy: 0, dpr, noRoot: true });
+  }
+
   /* one organ on a small canvas, for the key and the lists */
   function icon(canvas, type, code, size) {
     const dpr = Math.min(root.devicePixelRatio || 1, 2), s = size || 30;
@@ -340,5 +355,5 @@
     organs(ctx, type, code, s / 2, s - 9 * k, 0, 1.25 * k, true);
   }
 
-  Object.assign(F, { grow, layout, place, paint, pick, icon, thick });
+  Object.assign(F, { grow, layout, place, paint, pick, icon, twig, thick });
 })(typeof window !== 'undefined' ? window : globalThis);

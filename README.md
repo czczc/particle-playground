@@ -33,7 +33,7 @@ uv run python -m playground.build apps decay-chains
 
 | App | Built from | Its data |
 |---|---|---|
-| `particle-flora` | the PDG file, and the Particles app's table (`data/raw/particles/pdg_table.json`, copied by hand) | its table in `apps.sqlite` |
+| `particle-flora` | the PDG file, and the Particles app's table for the channels (`data/raw/particles/pdg_table.json`, copied by hand) | its table in `apps.sqlite` |
 | `particle-pins` | the PDG file; reads `particle-flora`'s table for its links | its pins in `apps.sqlite` |
 | `pdg-history` | the PDG file | its list of identifiers and its statistics in `apps.sqlite`; the API reads a particle's entry from the PDG file |
 | `pdg-playbill` | what `pdg-history`'s build leaves in `data/work/` | its counts in `apps.sqlite` |
@@ -89,7 +89,7 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/api/capture-skyline/datasets`, `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Neutron Captures: every CapGam dataset with its lines, cross section and the product's neutron separation energy, packed from the CapGam and NIST tables; the level schemes there are, in brief; one of them whole |
 | `/api/pdg-history/index`, `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: the tree of identifiers; every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
 | `/api/pdg-playbill/bill` | for Particle Experiments: the Listings' measurements counted by technique code, year and field, and who holds the Summary Table's values |
-| `/api/particle-flora/table` | for Particle Garden: the Particles app's table with the PDG's masses, widths and branching fractions where it has them |
+| `/api/particle-flora/table` | for Particle Garden: 147 particles the PDG lists with its masses, widths and branching fractions, and the Particles app's table for channels it has no value for |
 | `/api/reactor-antineutrinos/nuclides` | for Reactor Antineutrinos: the fission products of four fuels with their yields, half-lives, decay modes and β⁻ branches |
 | `/api/particle-pins/pins` | for Particle Pins: every particle entry with a mass, with its mass, its width or lifetime, quantum numbers and quark content, by the app's rules |
 | `/api/home/map` | for the home page's map: per nuclide its height (MeV) and half-life, the s-process and the decay of ²³⁸U as ways over the land, the nuclides that fission of ²³⁵U makes 5% or more of, and the mass and lifetime of every particle that has both |
@@ -232,7 +232,7 @@ The column comments are in `playground/build/nudat.py`, `ensdf.py`, `capgam.py`,
 | `chart_of_nuclides_nuclide`, `_element`, `_info` | 3,614, 119, 2 | per nuclide of NuDat: 45 numbers (half-life, masses, separation and Q energies, first excited states, cross sections, fission yields), half-life as stated, decay modes, isomers, selected γ lines; the elements' symbols and names; the dates of the sources | `apps/chart-of-nuclides/tools/bake.py` |
 | `pdg_history_node`, `_info` | 21,572, 7 | the PDG's tree of identifiers, those with a value or a measurement and their ancestors, each with its number of editions and of measurements | `apps/pdg-history/tools/bake.py` |
 | `pdg_playbill_act`, `_off`, `_quantity`, `_root`, `_oldest`, `_field`, `_info` | 407, 15, 841, 390, 14, 6, 10 | per technique code: measurements, papers, Summary Table values held, by year and by field; the codes left off; the quantities and particles named | `apps/pdg-playbill/tools/tables.py`, from `tools/bake.mjs` |
-| `particle_flora_particle`, `_channel`, `_antiparticle`, `_info` | 297, 2,589, 226, 4 | the Particles app's table: per particle its mass and width, per decay channel its branching fraction, with the PDG's entry and printed value where the number is the PDG's | `apps/particle-flora/tools/bake.py` |
+| `particle_flora_particle`, `_channel`, `_antiparticle`, `_info` | 147, 1,012, 122, 4 | the particles of the Particles app's table that the PDG lists: per particle its mass and width, per decay channel its branching fraction, with the PDG's entry and printed value where the number is the PDG's | `apps/particle-flora/tools/bake.py` |
 | `reactor_antineutrinos_nuclide`, `_fuel` | 1,324, 4 | per fission product: yields for four fuels, half-life, decay modes, β⁻ branches (for 273, fitted to the library's continuous spectrum) | `apps/reactor-antineutrinos/tools/tables.py`, from `tools/bake.py` and `tools/fit.mjs` |
 | `neutron_in_matter_nuclide`, `_element`, `_bound`, `_info` | 289, 84, 2, 8 | per nuclide of NIST's table of isotopic compositions, and tritium: five cross sections on a grid thinned to 1% (1,673,459 points in all), elastic angles, and a summary of every other neutron-producing reaction; hydrogen bound in water and in polyethylene | `apps/neutron-in-matter/tools/bake.py` |
 | `s_process_nuclide`, `_element`, `_info` | 399, 85, 7 | per nuclide from iron to polonium: half-life, decays followed, the Maxwellian-averaged (n,γ) cross section at 14 thermal energies, solar abundance, KADoNiS at 30 keV | `apps/s-process/tools/bake.py` |

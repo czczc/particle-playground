@@ -111,9 +111,10 @@ def chains(con: sqlite3.Connection) -> dict:
 def flora(con: sqlite3.Connection) -> dict:
     """Particle Garden whole, in the shape the page reads: {baked, pdg, rows, anti}. A row: [Monte Carlo
     number, name, class, charge in thirds, mass, width in GeV, channels, source?]; a channel: [branching fraction,
-    [daughters], source?]. A row's source, where the PDG has the particle: {id, m and w as the Review prints them, k
+    [daughters], source?]. A row's source: {id, m and w as the Review prints them, k
     (G a width, T a lifetime), om, ow the table's old numbers}; a channel's: [PDG identifier, printed value, what was
-    done to it]. anti: [number, name] of the antiparticles."""
+    done to it], the identifier empty where the number is not the PDG's. anti: [number, name] of what has a name only,
+    the antiparticles and the generator's codes that some channels end in."""
     channels = {}
     for c in con.execute("SELECT * FROM particle_flora_channel ORDER BY particle, idx"):
         channels.setdefault(c["particle"], []).append([c["br"], json.loads(c["daughters"])] + ([[c["pdgid"], c["printed"], c["note"]]] if c["pdgid"] is not None else []))

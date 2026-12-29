@@ -37,7 +37,7 @@
   const formula = (code, ds) => F.nameHTML(code) + ' &rarr; ' + ds.map(F.nameHTML).join(' + ');
 
   /* ---------- the title and the notes that are counted, not typed ---------- */
-  $('#lede').innerHTML = `The ${rows.length} particles of the Particles app, with 2026 PDG numbers for the ${rows.filter(p => p.src).length} it lists. The ${grown.length} that decay are shown in order of mass, from ${F.nameHTML(grown[0].pdg)} at ${num(grown[0].m)}&nbsp;GeV to ${F.nameHTML(grown[grown.length - 1].pdg)} at ${num(grown[grown.length - 1].m)}&nbsp;GeV.`;
+  $('#lede').innerHTML = `${rows.length} particles of the 2026 Review of Particle Physics. The ${grown.length} that decay are shown in order of mass, from ${F.nameHTML(grown[0].pdg)} at ${num(grown[0].m)}&nbsp;GeV to ${F.nameHTML(grown[grown.length - 1].pdg)} at ${num(grown[grown.length - 1].m)}&nbsp;GeV.`;
   $('#key-pmin').textContent = Math.round(1 / PMIN_BED);
   {
     const key = [['flower', 22, 'a photon'], ['berry', 11, 'an electron'], ['hip', 2212, 'a proton'], ['nut', 2112, 'a neutron']];
@@ -53,17 +53,20 @@
     lt.append(c, el('span', '', 'a quark, gluon or diquark, where the table stops'));
     ul.append(lt);
   }
+  for (const c of document.querySelectorAll('canvas.twig')) F.twig(c, c.dataset.old === '1');
   {
     const noWidth = grown.filter(p => p.w === 0), h = F.P.get(25), n = F.P.get(2112), a0 = F.P.get(10111);
     const offSum = grown.filter(p => Math.abs(p.live.reduce((s, c) => s + c.br, 0) - 1) > 1e-3);
+    const drawnCh = grown.flatMap(p => p.live), bare = grown.filter(p => !p.live.some(F.fromPDG));
     const partonic = grown.filter(p => [...F.harvest(p.pdg).keys()].some(k => F.organ(k) === 'tendril'));
     const items = [
+      `${drawnCh.filter(F.fromPDG).length} of the ${drawnCh.length} channels have a PDG value. The others are drawn pale and dashed. ${bare.length} plants have no channel with a PDG value.`,
       `${partonic.length} of the ${grown.length} plants end partly in quarks, gluons or diquarks. The table does not follow their hadronization.`,
       `${noWidth.length} of the ${grown.length} have no width in the PDG, so no mean life or flight length is given.`,
       `${F.nameHTML(n.pdg)} is listed without decay channels, so it is drawn as a nut. Its sheet gives the PDG&rsquo;s mean life.`,
       `The old table had ${F.nameHTML(h.pdg)} at ${num(h.src.om)}&nbsp;GeV. It is now at ${num(h.m)}&nbsp;GeV with the WW* and ZZ* channels added. Unmeasured channels are shared between gg and cc&#773; as in the Standard Model.`,
       `${F.nameHTML(a0.pdg)} is the a<sub>0</sub>(980). In the PDG&rsquo;s current numbering its code, ${a0.pdg}, belongs to the a<sub>0</sub>(1450).`,
-      `None of the ${rows.filter(p => p.cls === 'Sparticle').length} sparticles has a branching ratio above 0. They are in the seed drawer.`,
+      `The PDG has an entry only for the neutral D<sub>1</sub>(2430). Its charged partner ${F.nameHTML(20413)} is kept because ${F.nameHTML(511)} decays to it, with the same mass and width.`,
     ];
     for (const p of offSum) items.push(`The branching ratios of ${F.nameHTML(p.pdg)} add to ${num(p.live.reduce((s, c) => s + c.br, 0), 5)} and are drawn as listed.`);
     $('#oddities').innerHTML = items.map(t => '<li>' + t + '</li>').join('');
@@ -220,13 +223,9 @@
   /* ---------- the seed drawer ---------- */
   {
     const ends = [11, 12, 14, 16, 22, 2212, 2112];
-    const hypoCodes = new Set([7, 8, 17, 18, 33, 64, 65, 66]);
-    const genCodes = new Set([28, 29, 110, 210, 220, 330, 440, 2110, 2210]);
     const groups = [
       ['Stable end products', p => ends.includes(p.pdg)],
-      ['Quarks, the gluon and diquarks', p => !hypoCodes.has(p.pdg) && (p.pdg <= 5 || p.pdg === 21 || F.family(p.pdg) === 'diquark')],
-      ['Generator codes and diffractive states', p => F.family(p.pdg) === 'gen' || genCodes.has(p.pdg)],
-      ['Hypothetical particles without decays', () => true],
+      ['Quarks and the gluon', () => true],
     ];
     const left = new Set(seeds), box = $('#drawer');
     for (const [title, test] of groups) {
@@ -242,7 +241,7 @@
       }
       box.append(g);
     }
-    $('#drawer-lede').innerHTML = `The other ${seeds.length} rows have no decay channel with a branching ratio above zero. They still have sheets.`;
+    $('#drawer-lede').innerHTML = `The other ${seeds.length} particles have no decay channel with a branching ratio above zero. They still have sheets.`;
     box.addEventListener('click', e => { const b = e.target.closest('.seedbtn'); if (b) openSheet(+b.dataset.code); });
   }
 
@@ -302,7 +301,7 @@
 
   /* what the PDG prints, and what stood here before */
   function was(p, k) {
-    const s = p.src; if (!s || (k === 'w' && !s.w)) return '';
+    const s = p.src; if (!s[k]) return k === 'm' && [12, 14, 16].includes(p.pdg) ? '<small>taken as 0</small>' : '';
     const old = k === 'm' ? s.om : s.ow;
     return `<small>PDG 2026: ${s[k].replace(/</g, '&lt; ').replace(/>/g, '&gt; ')}${k === 'w' && s.k === 'T' ? ', as a mean life' : ''}. Before: ${old || 'none'}</small>`;
   }
@@ -315,7 +314,7 @@
 
     $('#sheet-name').innerHTML = F.nameHTML(code);
     $('#sheet-raw').innerHTML = `in the table: <span class="tt">${p.name}</span>`;
-    $('#sheet-row').innerHTML = [['PDG code', p.pdg], ['Mass (GeV)', p.m + was(p, 'm')], ['Width (GeV)', (p.w || (p.src && p.src.w ? 'none' : 0)) + was(p, 'w')], ['Class', p.cls],
+    $('#sheet-row').innerHTML = [['PDG code', p.pdg], ['Mass (GeV)', p.m + was(p, 'm')], ['Width (GeV)', (p.w || (p.src.w ? 'none' : 0)) + was(p, 'w')], ['Class', p.cls],
       ['Decay channels', p.dec.length + (p.dec.length !== p.live.length ? ` listed, ${p.live.length} with a branching ratio above 0` : '')]]
       .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
     $('#sheet-life').innerHTML = p.w > 0
@@ -352,12 +351,14 @@
     // the channels, as on the app's decay page
     $('#sheet-ch-box').hidden = !p.dec.length;
     $('#sheet-ch-h').textContent = `Decay channels (${p.live.length})`;
-    $('#sheet-ch').innerHTML = p.live.map(c => `<tr data-i="${c.i}" tabindex="0"><td>${c.br}</td><td>${formula(code, c.ds)}${c.src ? `<small>${c.src[1] ? 'PDG: ' + c.src[1] : ''}${c.src[1] && c.src[2] ? '; ' : ''}${c.src[2]}</small>` : p.src ? '<small>old table</small>' : ''}</td></tr>`).join('');
+    $('#sheet-ch').innerHTML = p.live.map(c => `<tr data-i="${c.i}" tabindex="0"${F.fromPDG(c) ? '' : ' class="old"'}><td>${c.br}</td><td>${formula(code, c.ds)}<small>${F.fromPDG(c) ? 'PDG: ' + c.src[1] + (c.src[2] ? '; ' + c.src[2] : '') : 'not from PDG' + (c.src ? '; ' + c.src[2] : '')}</small></td></tr>`).join('');
     const zero = p.dec.length - p.live.length;
     $('#sheet-ch-note').textContent = zero ? `${zero} more ${zero === 1 ? 'is' : 'are'} listed with branching ratio 0 and ${zero === 1 ? 'is' : 'are'} not drawn.` : '';
-    if (p.live.some(c => c.src)) $('#sheet-ch-note').textContent += ' PDG values are used where available. The other channels are scaled so that all add to 1.';
-    const pin = p.src && !/^Q00[1-5]$|^S011$/.test(p.src.id);
-    $('#sheet-links').innerHTML = (p.src ? `<a class="ours" href="../particle/${p.src.id}">Particle page</a>` : '') +
+    if (p.live.some(c => !F.fromPDG(c))) $('#sheet-ch-note').textContent += p.live.some(F.fromPDG)
+      ? ' Dashed channels have no PDG value. They fill what the PDG values leave.'
+      : ' The PDG gives no value for these channels. They come from an older table.';
+    const pin = p.src.m && !/^Q00[1-5]$|^S011$/.test(p.src.id);
+    $('#sheet-links').innerHTML = `<a class="ours" href="../particle/${p.src.id}">Particle page</a>` +
       (pin ? `<a class="ours" href="../particle-pins/index.html#p=${p.src.id}">Particle Pins</a>` : '') +
       `<a href="${APP}${p.pdg}/" target="_blank" rel="noopener">Row in the Particles app</a>` +
       (p.dec.length ? `<a href="${APP}${p.pdg}/decays/" target="_blank" rel="noopener">Decay list there</a>` : '');
@@ -435,7 +436,7 @@
     let h = '<div class="way">' + way.map(F.nameHTML).join('<i>&rsaquo;</i>') + '</div>';
     const rootName = F.nameHTML(cur.p.pdg);
     if (s.kind === 'branch' || s.kind === 'hair') {
-      h += `${formula(s.code, s.ch.ds)}<br>branching ratio ${s.ch.br}`;
+      h += `${formula(s.code, s.ch.ds)}<br>branching ratio ${s.ch.br}${s.old ? ', not from PDG' : ''}`;
       if (S[s.parent].parent >= 0) h += `, on this path in ${share(s.w)} of ${rootName} decays`;
       if (s.kind === 'hair') h += '<br><em>too rare to follow further</em>';
     } else if (s.parent < 0) {

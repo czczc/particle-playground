@@ -29,7 +29,9 @@ const off = grown.filter(p => Math.abs(p.live.reduce((s, c) => s + c.br, 0) - 1)
 console.log('rows whose branching ratios do not add to 1:', off.map(p => p.name + ' ' + p.live.reduce((s, c) => s + c.br, 0).toFixed(4)).join(', ') || 'none');
 
 // charge of the harvest equals the charge of the parent, where no generator code (81, 82) is in the chain
-const q = c => { const p = F.P.get(Math.abs(c)); return (c < 0 && F.NAME.has(c) ? -1 : 1) * p.q; };
+// a diquark is not in the list: its charge is that of the two quarks in its code, in thirds
+const thirds = a => [0, -1, 2, -1, 2, -1][Math.floor(a / 1000)] + [0, -1, 2, -1, 2, -1][Math.floor(a / 100) % 10];
+const q = c => { const a = Math.abs(c), p = F.P.get(a); return (c < 0 && F.NAME.has(c) ? -1 : 1) * (p ? p.q : thirds(a)); };
 let bad = [], skipped = 0;
 for (const p of grown) {
   const h = F.harvest(p.pdg);
@@ -59,13 +61,13 @@ const read = s => { const t = s.replace(/−/g, '-'), k = /× 10([⁻⁰¹²³�
 const unit = { eV: 1e-9, keV: 1e-6, MeV: 1e-3, GeV: 1 }, HB = 6.582119569e-25, wrong = [], odd = [], heavy = [];
 let nm = 0, nw = 0, nb = 0;
 for (const p of rows) {
-  const s = p.src; if (!s) continue;
+  const s = p.src; if (!s.m) continue;
   const u = x => unit[x.trim().split(' ').pop()];
   if (!/ to /.test(s.m)) { nm++; if (Math.abs(read(s.m) * u(s.m) / p.m - 1) > 1e-9) wrong.push(p.name + ' mass'); }
   if (s.w && !/ to /.test(s.w) && !/[<>]/.test(s.w)) { nw++; const w = s.k === 'T' ? HB / read(s.w) : read(s.w) * u(s.w); if (Math.abs(w / p.w - 1) > 1e-4) wrong.push(p.name + ' width ' + w + ' ' + p.w); }
   for (const c of p.live) {
-    if (c.src && c.src[1] && !c.src[2]) { nb++; const r = c.br / read(c.src[1]); if (Math.abs(r - 1) > 0.03) odd.push(`${p.name} ${c.ds.map(d => F.NAME.get(d)).join(' ')} ${c.br} for ${c.src[1]}`); }
-    if (c.ds.every(d => F.P.get(Math.abs(d)).src || Math.abs(d) < 17 && Math.abs(d) > 10 || d === 22)) { const m = c.ds.reduce((a, d) => a + F.P.get(Math.abs(d)).m, 0), room = c.ds.reduce((a, d) => a + F.P.get(Math.abs(d)).w, p.w); if (m > p.m + 2 * room) heavy.push(`${p.name} → ${c.ds.map(d => F.NAME.get(d)).join(' ')}`); }
+    if (F.fromPDG(c) && !c.src[2]) { nb++; const r = c.br / read(c.src[1]); if (Math.abs(r - 1) > 0.03) odd.push(`${p.name} ${c.ds.map(d => F.NAME.get(d)).join(' ')} ${c.br} for ${c.src[1]}`); }
+    if (c.ds.every(d => F.P.has(Math.abs(d)))) { const m = c.ds.reduce((a, d) => a + F.P.get(Math.abs(d)).m, 0), room = c.ds.reduce((a, d) => a + F.P.get(Math.abs(d)).w, p.w); if (m > p.m + 2 * room) heavy.push(`${p.name} → ${c.ds.map(d => F.NAME.get(d)).join(' ')}`); }
   }
 }
 console.log('PDG masses', nm, 'widths', nw, 'channels', nb, 'read back; wrong:', wrong.join(', ') || 'none');

@@ -382,7 +382,7 @@ def api_chart(con: sqlite3.Connection = Depends(app_db)) -> Response:
 
 @app.get("/api/particle-flora/table")
 def api_flora(con: sqlite3.Connection = Depends(app_db)) -> Response:
-    """Particle Garden: the Particles app's table with the PDG's numbers where it has them. `rows`:
+    """Particle Garden: the particles the PDG lists, with its numbers, and an older table's channels where it has none. `rows`:
     [Monte Carlo number, name, class, charge in thirds of e, mass and width in GeV, channels [branching fraction,
     [daughters], source?], source?]. A row's source names the Review's entry and gives the mass and the width or
     lifetime as printed, and the table's old numbers; a channel's is [PDG identifier, printed value, what was done

@@ -460,16 +460,19 @@ def test_capture_skyline_asks_for_its_datasets():
 @apps_built
 def test_particle_flora_asks_for_its_table():
     flora = client.get("/api/particle-flora/table").json()
-    assert (list(flora), flora["pdg"]["file"], len(flora["rows"]), len(flora["anti"]), flora["anti"][0]) == (["baked", "pdg", "rows", "anti"], "pdgall-2026.0.sqlite", 297, 226, [-1, "d_bar"])
+    assert (list(flora), flora["pdg"]["file"], len(flora["rows"]), len(flora["anti"]), flora["anti"][0]) == (["baked", "pdg", "rows", "anti"], "pdgall-2026.0.sqlite", 147, 122, [-1, "d_bar"])
     neutron = next(r for r in flora["rows"] if r[0] == 2112)
     assert neutron[:6] == [2112, "neutron", "Baryon", 0, 0.9395654219, 7.49416e-28]                # GeV; the width is hbar over the lifetime
     assert neutron[7] == {"id": "S017", "m": "939.5654219 ± 0.0000005 MeV", "om": 0.939565, "ow": 0.0, "w": "878.3 ± 0.4 s", "k": "T"}
     higgs = next(r for r in flora["rows"] if r[0] == 25)
     assert [0.53, [5, -5], ["S126.4", "53 ± 8 %", ""]] in higgs[6] and [0.0, [2, -2]] in higgs[6]   # a channel with the PDG's number, and one without
-    # a row has its source only where the PDG has the particle; a channel only where the PDG has the mode
-    assert (sum(len(r) > 7 for r in flora["rows"]), sum(len(r[6]) for r in flora["rows"]), sum(len(ch) > 2 for r in flora["rows"] for ch in r[6])) == (141, 2589, 460)
+    # the PDG has an entry for each of the particles, and a value for half of the channels drawn
+    channels = [ch for r in flora["rows"] for ch in r[6]]
+    assert (all(r[7]["id"] for r in flora["rows"]), len(channels), sum(ch[0] > 0 for ch in channels), sum(len(ch) > 2 and ch[2][0] != "" for ch in channels)) == (True, 1012, 930, 465)
+    codes = {r[0] for r in flora["rows"]}
+    assert {12, 14, 16, 21, 22, 20413} <= codes and not {0, 81, 2101, 5212, 1000022} & codes      # the massless ones stay; what the PDG has not measured does not
     con = connect(APPDATA)
-    assert con.execute("SELECT count(*), count(pdgid) FROM particle_flora_channel").fetchone()[:] == (2589, 460)
+    assert con.execute("SELECT count(*), count(pdgid) FROM particle_flora_channel").fetchone()[:] == (1012, 467)       # with gg and cc of the Higgs, whose identifier is empty
 
 
 @apps_built
