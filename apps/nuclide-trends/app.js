@@ -5,7 +5,7 @@
 const T = window.TRENDS, E = T.E, $ = (s) => document.querySelector(s);
 const INK = '#10131a', SOFT = '#50586a', GRID = '#e4e9f0', SHELL = '#9db4cd', NAME = '#41597a', BLUE = '#0b4f8a', WHITE = '#ffffff';
 const PICK = ['#c1121f', '#0b4f8a', '#a85f00', '#1a7446', '#7b2d8b', '#007a8f'];
-// the chart's colours of the decay modes, for the nuclide's card
+// the chart's colours of the decay modes, for the nuclide's card and the list
 const MODE = { stable: '#c3cbd1', bm: '#a5d4f5', ec: '#f8b1a4', a: '#ffe474', sf: '#a9dca0', p: '#fcc98a', n: '#aee3dc', cl: '#dcbdea', it: WHITE, none: '#eef0f0' };
 const LEFT = 78, RIGHT = 14, TOP = 22, FOOT = 46, NARROWEST = 8;
 
@@ -219,17 +219,17 @@ function points() {
   $('#b-add').disabled = S.curves.length === PICK.length;
   $('#b-show').textContent = S.adding ? 'Add' : 'Show';
   document.body.classList.toggle('adding', S.adding);
-  list.style.setProperty('--c', PICK[S.cur]);
-  list.innerHTML = rows.size ? [...rows].sort((a, b) => T.across[S.along](a[0]) - T.across[S.along](b[0])).map(([i, q]) => `<li><button type="button" data-i="${i}" aria-current="${i === S.pin}"><span>${nameHTML(i)}${q?.open ? '<i title="uses an extrapolated mass"></i>' : ''}</span>${q ? `<strong>${esc(T.text(q.v, set))}</strong>` : '<em>stable</em>'}</button></li>`).join('')
+  list.innerHTML = rows.size ? [...rows].sort((a, b) => T.across[S.along](a[0]) - T.across[S.along](b[0])).map(([i, q]) => `<li><button type="button" data-i="${i}" aria-current="${i === S.pin}" style="--mode: ${MODE[E.cls(i)]}" title="${esc(E.T[i] === Infinity ? 'stable' : T.decays(i).map((m) => E.modeText(m)).join(', ') || 'no decay data')}"><span>${nameHTML(i)}${q?.open ? '<i title="uses an extrapolated mass"></i>' : ''}</span>${q ? `<strong>${esc(T.text(q.v, set))}</strong>` : '<em>stable</em>'}</button></li>`).join('')
     : '<li><em>No nuclide on it has a value.</em></li>';
   list.scrollTop = was;
   const row = list.querySelector('[aria-current="true"]')?.parentElement;
   if (row) { const top = row.offsetTop - list.offsetTop; if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top - list.clientHeight / 2; }
 }
+const decayHTML = (i) => T.decays(i).map((m) => `<span>${esc(E.modeText(m)).replace(/β([−+])/g, 'β<sup>$1</sup>')}</span>`).join(', ');
 function card() {                                              // the chosen nuclide, as on the chart, and where else it can be opened
   const i = S.pin, r = E.row(i), z = E.Z[i], ab = E.col.ab[i];
   $('#who').style.setProperty('--tint', MODE[E.cls(i)]);
-  $('#who').innerHTML = `<h2>${nameHTML(i)}</h2><p><b>${esc(r.hl || (r.md.length ? 'Half-life not given' : 'No decay data'))}</b>${ab > 0 ? `, ${E.sig(ab, 6)}% of natural ${E.DATA.names[z]}` : ''}</p>
+  $('#who').innerHTML = `<h2>${nameHTML(i)}</h2><p><b>${esc(r.hl || (r.md.length ? 'Half-life not given' : 'No decay data'))}</b>${r.md.length ? `, ${decayHTML(i)}` : ''}</p>${ab > 0 ? `<p>${E.sig(ab, 6)}% of natural ${E.DATA.names[z]}</p>` : ''}
     <p class="go">${z ? `<a class="ours" href="../nuclide/${E.sym(z)}-${T.A(i)}">Nuclide page</a>` : ''}<a class="ours" href="../chart-of-nuclides/index.html#p=${E.plain(i)}">Chart of Nuclides</a>${z && r.md.length ? `<a class="ours" href="../decay-chains/index.html#${E.plain(i)}">Decay Chains</a>` : ''}</p>`;
 }
 const drawPlot = surface($('#c'), (g, w, h) => plot(canvasPen(g), w, h, now())), drawStrip = surface($('#s'), strip);

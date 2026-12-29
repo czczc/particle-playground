@@ -55,7 +55,15 @@ const at = (s) => E.find(s).i, C = E.col;
   ok(T.curves('z', 'e2').step === 2 && T.curves('z', 'sn').step === 1, 'even-even quantities join every second nuclide');
 }
 
-// 4. naming a curve, and formulas that give no curve
+// 4. the decay written on the card is the one its colour stands for
+{
+  let n = 0, wrong = 0;
+  for (let i = 0; i < E.count; i++) { const d = T.decays(i), p = E.parts(i); if (!d.length) { if (p.length) wrong++; continue; } n++; if ((d[0][1] ?? 0) !== p[0].share && d[0][2] !== '<') wrong++; }
+  ok(n > 3000 && !wrong, `the main decay of ${n} nuclides (${wrong} differ)`);
+  ok(E.modeText(T.decays(at('132Sn'))[0]) === 'β− 100%' && T.decays(at('212Bi')).length === 2 && !T.decays(at('208Pb')).length, 'decays of 132Sn, 212Bi and 208Pb');
+}
+
+// 5. naming a curve, and formulas that give no curve
 ok(T.named('tin', 'z').k === 50 && T.named('132Sn', 'n').k === 82 && T.named('Sn-132', 'a').k === 132 && T.named('82', 'n').k === 82, 'names of curves');
 ok(T.named('tin', 'n') === null && T.named('xyz', 'z') === null, 'what names no curve');
 ok(!T.curves('z', '', 'mode').ok && !T.curves('z', '', 'sn > 5').ok && !T.curves('z', '', 'sn +').ok, 'what is no number');

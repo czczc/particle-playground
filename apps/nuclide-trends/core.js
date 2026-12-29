@@ -93,7 +93,12 @@ function trends(E, make = E.make) {
   const title = (k, along) => (along === 'z' ? E.DATA.names[k] ?? `Z = ${k}` : along === 'n' ? `N = ${k}` : `A = ${k}`);
   /** a value as the page writes it */
   const text = (v, set) => (set.kind !== 'energy' ? E.fmt(v, set.kind) : set.log && Math.abs(v) < 1000 ? `${E.sig(v, 4)} keV` : `${(v / 1000).toFixed(3).replace('-', '−')} MeV`);
-  return { E, M, Q, ALONG, TWIN, A, group, across, sure, curves, lines, named, title, text };
+  /** the main decays of a ground state, at most two: the first gives the colour (E.cls), a second is there from 1% */
+  function decays(i) {
+    const all = E.row(i).md, sure = all.filter((m) => m[2] !== '<');
+    return (sure.length ? sure : all).slice().sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0)).filter((m, k) => !k || m[1] >= 1).slice(0, 2);
+  }
+  return { E, M, Q, ALONG, TWIN, A, group, across, decays, sure, curves, lines, named, title, text };
 }
 
 if (typeof module !== 'undefined' && module.exports) module.exports = trends; else root.TRENDS = trends(root.CN);
