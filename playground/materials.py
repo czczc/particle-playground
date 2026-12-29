@@ -375,4 +375,5 @@ def element(z: int) -> dict:
 
 def element_links(e: dict, root: str = "") -> dict:
     best = max(e["isotopes"], key=lambda i: (i[4] or 0, i[1] if i[1] is not None else -99))[0]
-    return {"Chart of Nuclides": f"{apps.address('chart-of-nuclides', root)}#p={best}{e['symbol']}"}
+    return {"Chart of Nuclides": f"{apps.address('chart-of-nuclides', root)}#p={best}{e['symbol']}",
+            "Nuclide Trends": f"{apps.address('nuclide-trends', root)}#k={e['symbol']}"}

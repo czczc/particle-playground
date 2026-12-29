@@ -27,6 +27,7 @@ PLACES = [
     ("Uranium-238", 146, 92, 156, 89, "right", ["decay-chains"]),
     ("Iodine-137", 84, 53, 101, 57, "right", ["reactor-antineutrinos"]),
     ("Argon-40", 22, 18, 62, 24.5, "right", ["neutron-in-matter", "stopping-power", "neutrino-cross-sections"]),
+    ("Nickel-78", 50, 28, 67, 36.5, "right", ["nuclide-trends"]),
     ("Hydrogen", 0, 1, 25, 7.5, "right", ["hadron-cross-sections"]),
 ]
 WHOLE = "chart-of-nuclides"                                                      # the app that is the map itself
@@ -35,6 +36,7 @@ ISLANDS = ["particle-pins", "particle-flora", "pdg-history", "pdg-playbill"]    
 # An app's sign: the path of a drawing 24 units square, stroked.
 SIGNS = {
     "chart-of-nuclides": "M4 20h4v-4h4v-4h4V8h4V4M4 20V4M4 20h16",
+    "nuclide-trends": "M4 4v16h16M7 6c1 6 5 5 6 9M12 5c1 5 5 5 7 9",
     "decay-chains": "M5 4v5h7v5h7v6M16 17l3 3 3-3",
     "capture-skyline": "M3 21V11h5v10M8 21V4h6v17M14 21v-8h6v8M11 8v1M11 12v1",
     "reactor-antineutrinos": "M6 21c2-6 2-9 1-14h10c-1 5-1 8 1 14zM9 3c1-1 2 1 3 0s2 1 3 0",

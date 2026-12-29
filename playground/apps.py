@@ -11,6 +11,7 @@ def address(folder: str, root: str = "") -> str:
 APPS = [
     # (folder, title, one line, data)
     ("chart-of-nuclides", "Chart of Nuclides", "A wall chart with half-lives, γ lines, cross sections or masses in the squares, and the products of reactions.", "NuDat 3, ENSDF"),
+    ("nuclide-trends", "Nuclide Trends", "Separation energies, Q values, half-lives and first excited states as curves along elements, isotones and isobars.", "NuDat 3"),
     ("decay-chains", "Decay Chains", "Decay network of any nuclide or isomer with branchings, energies and γ lines.", "NuDat 3, ENSDF"),
     ("capture-skyline", "Neutron Captures", "Thermal-neutron capture γ rays drawn as a city at night.", "CapGam, ENSDF"),
     ("reactor-antineutrinos", "Reactor Antineutrinos", "The reactor antineutrino spectrum by fission product.", "ENDF/B-VIII.1"),

@@ -222,12 +222,13 @@ def test_apps_are_served_here():
     assert client.get("/no-such-app/").status_code == 404
 
 
-def test_chart_of_nuclides_page_has_what_its_script_asks_for():
-    """The chart's page is drawn by its script: every element the script looks up by its id is on the page."""
+@pytest.mark.parametrize("folder", ["chart-of-nuclides", "nuclide-trends"])
+def test_a_page_has_what_its_script_asks_for(folder):
+    """These pages are drawn by their scripts: every element the script looks up by its id is on the page."""
     from playground.apps import HERE
-    page = client.get("/chart-of-nuclides/").text
-    asked = set(re.findall(r"""\$\('#([\w-]+)'\)""", (HERE / "chart-of-nuclides" / "app.js").read_text()))
-    assert len(asked) > 30 and not [i for i in sorted(asked) if f'id="{i}"' not in page]
+    page = client.get(f"/{folder}/").text
+    asked = set(re.findall(r"""\$\('#([\w-]+)'\)""", (HERE / folder / "app.js").read_text()))
+    assert len(asked) > 20 and not [i for i in sorted(asked) if f'id="{i}"' not in page]
 
 
 @built

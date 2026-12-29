@@ -295,7 +295,8 @@ function choose(i, move) {
   const r = E.row(i), z = E.Z[i];
   $('#who').style.setProperty('--tint', MODE[E.cls(i)]);
   $('#who').innerHTML = `<h2>${nameHTML(i)}</h2><p><b>${esc(r.hl || (r.md.length ? 'Half-life not given' : 'No decay data'))}</b>${C.ab[i] > 0 ? `, ${E.sig(C.ab[i], 6)}% of natural ${E.DATA.names[z]}` : ''}</p>
-    <p>${r.jp ? `<i>J</i><sup>π</sup> ${esc(r.jp)}. ` : ''}${z ? `<a class="ours" href="../nuclide/${E.sym(z)}-${A(i)}">Nuclide page</a>` : ''}</p>`;
+    <p>${r.jp ? `<i>J</i><sup>π</sup> ${esc(r.jp)}. ` : ''}${z ? `<a class="ours" href="../nuclide/${E.sym(z)}-${A(i)}">Nuclide page</a>` : ''}</p>
+    <p>${z ? `Trends along <a href="../nuclide-trends/index.html#p=${E.plain(i)}">${E.DATA.names[z]}</a>, <a href="../nuclide-trends/index.html#by=n&amp;p=${E.plain(i)}">N = ${E.N[i]}</a> and <a href="../nuclide-trends/index.html#by=a&amp;p=${E.plain(i)}">A = ${A(i)}</a>` : ''}</p>`;
   lead();
   if (move) centre(i); else paint();
   saveHash();

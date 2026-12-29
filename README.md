@@ -7,7 +7,7 @@ Center (nuclides, levels, gamma rays, decays, cross sections) and the Particle
 Data Group (particles, their properties and the measurements behind them).
 
 So far: the data layer for nuclides and particles, a page for every nuclide and every particle, one
-search across both, the same data as JSON, and the fourteen apps.
+search across both, the same data as JSON, and the fifteen apps.
 
 ## Apps
 
@@ -40,6 +40,7 @@ uv run python -m playground.build apps decay-chains
 | `decay-chains` | `nuclear.sqlite`: NuDat and the ENSDF decay datasets | its nuclides and lines in `apps.sqlite` |
 | `capture-skyline` | `nuclear.sqlite`: CapGam, NIST and the ENSDF capture datasets | the API packs its datasets from `nuclear.sqlite`; its level schemes in `apps.sqlite` |
 | `chart-of-nuclides` | `nuclear.sqlite`: NuDat; reads Decay Chains' tables for its γ lines | its nuclides in `apps.sqlite` |
+| `nuclide-trends` | nothing of its own | the chart's nuclides from its address of the API, with the chart's `core.js` for the formulas |
 | `reactor-antineutrinos` | `nuclear.sqlite`: ENDF/B-VIII.1 fission yields and decay data | its nuclides in `apps.sqlite` |
 | `neutron-in-matter` | Los Alamos's tables of ENDF/B-VIII.1 at 293.6 K in `data/raw/lib81/` (`fetch lib81`); NIST's abundances from `nuclear.sqlite`; the chart's element names | its elements, nuclides and bound hydrogen in `apps.sqlite` |
 | `s-process` | the same tables; NuDat as the chart has it in `apps.sqlite`; solar abundances and a table to compare with from two papers (`fetch arxiv`) | its nuclides in `apps.sqlite` |
@@ -92,7 +93,7 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/api/reactor-antineutrinos/nuclides` | for Reactor Antineutrinos: the fission products of four fuels with their yields, half-lives, decay modes and β⁻ branches |
 | `/api/particle-pins/pins` | for Particle Pins: every particle entry with a mass, with its mass, its width or lifetime, quantum numbers and quark content, by the app's rules |
 | `/api/home/map` | for the home page's map: per nuclide its height (MeV) and half-life, the s-process and the decay of ²³⁸U as ways over the land, the nuclides that fission of ²³⁵U makes 5% or more of, and the mass and lifetime of every particle that has both |
-| `/api/chart-of-nuclides/chart` | for the Chart of Nuclides: 45 numbers per nuclide of NuDat as columns, and per nuclide its half-life, decay modes, isomers and selected γ lines |
+| `/api/chart-of-nuclides/chart` | for the Chart of Nuclides and Nuclide Trends: 45 numbers per nuclide of NuDat as columns, and per nuclide its half-life, decay modes, isomers and selected γ lines |
 
 Every answer under `/api/` carries a validator (`ETag`) made of the three databases' and the backend code's sizes
 and times of writing, and `Cache-Control: no-cache`: a browser keeps the answer, asks before using it again, and is

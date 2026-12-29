@@ -201,6 +201,7 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
     plain = f"{a}{sym.upper()}"
     out["links"] = {
         "Chart of Nuclides": f"{apps.address('chart-of-nuclides', root)}#p={a}{sym}",
+        "Nuclide Trends": f"{apps.address('nuclide-trends', root)}#p={a}{sym}" if z else None,
         "Decay Chains": f"{apps.address('decay-chains', root)}#{a}{sym}" if any(s["decay_modes"] for s in out["states"]) else None,
         "Neutron Captures": f"{apps.address('capture-skyline', root)}#n={sym}{a}"
         if con.execute("SELECT 1 FROM capgam_dataset WHERE target_id = ?", (nid,)).fetchone() else None,

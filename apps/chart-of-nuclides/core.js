@@ -480,5 +480,5 @@ function make(DATA) {
     MAGIC, VARS, PRESETS, WHERE_EXAMPLES, CLASS_NAME, MODE_Q, YEAR, M_E, U };
 }
 
-if (typeof module !== 'undefined' && module.exports) module.exports = make; else root.CN = make(root.CHART);
+if (typeof module !== 'undefined' && module.exports) module.exports = make; else { root.CN = make(root.CHART); root.CN.make = make; }       // make: Nuclide Trends runs a second one, on the measured masses alone
 })(typeof window !== 'undefined' ? window : globalThis);
