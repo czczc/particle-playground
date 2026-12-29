@@ -104,5 +104,26 @@ for (let f = 0; f < 4; f++) {
   console.log(`5. ${names[f]}: ${NF} fissions: prompt neutrons mean ${(nn / NF).toFixed(3)}, distribution ${[...hist].sort((a, b) => a[0] - b[0]).map(([k, v]) => k + ':' + (100 * v / NF).toFixed(1) + '%').join(' ')}`);
   console.log(`   beta decays ${(nbeta / NF).toFixed(3)}, antineutrinos ${(nlisted / NF).toFixed(3)}, above threshold ${(above / NF).toFixed(3)}, IBD ${(y / NF * 1e43).toFixed(3)}; worst yield mismatch ${wn.plain} ${(got[wn.i] / NF).toFixed(4)} vs ${wn.yi[f].toFixed(4)}`);
 }
+
+// 6. survival after oscillation, against the sum of the three amplitudes at 40 energies in each bin
+{
+  const mix = window.RNU_DATA.mix, u2 = [(1 - mix.s12) * (1 - mix.s13), mix.s12 * (1 - mix.s13), mix.s13];
+  for (const inverted of [false, true]) for (const L of [1660, 52500, 180000]) {
+    const mine = RNU.survival(mix, L, inverted), m2 = [0, mix.dm21, mix.dm32[inverted ? 1 : 0] + mix.dm21];
+    let worst = 0;
+    for (let i = 181; i < 1000; i++) {
+      let p = 0;
+      for (let k = 0; k < 40; k++) {
+        const E = (i + (k + 0.5) / 40) * DE; let re = 0, im = 0;                  // keV; the phase is m2 L / 2E
+        m2.forEach((m, j) => { const phase = m * L / (2 * E * 1e3 * 1.973269804e-7); re += u2[j] * Math.cos(phase); im += u2[j] * Math.sin(phase); });
+        p += (re * re + im * im) / 40;
+      }
+      worst = Math.max(worst, Math.abs(p - mine[i]));
+    }
+    ok(worst < 1e-4, `survival at ${L} m`);
+    console.log(`6. ${inverted ? 'inverted' : 'normal'} ordering, ${L / 1000} km: worst difference from the amplitudes ${worst.toExponential(1)}`);
+  }
+  ok(RNU.survival(mix, 0, false).every((p) => p === 1), 'no oscillation at no distance');
+}
 console.log(fail ? fail + ' FAILED' : 'checks passed');
 process.exit(fail ? 1 : 0);

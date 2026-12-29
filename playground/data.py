@@ -6,6 +6,7 @@ from pathlib import Path
 DATA = Path(os.environ.get("PLAYGROUND_DATA", Path(__file__).resolve().parent.parent / "data"))
 NUCLEAR = DATA / "nuclear.sqlite"
 PDG = DATA / "pdgall-2026.0.sqlite"
+EDITION = "2026"                       # of the Review whose values are shown
 APPDATA = DATA / "apps.sqlite"         # what the apps' build scripts work out from the other two
 
 

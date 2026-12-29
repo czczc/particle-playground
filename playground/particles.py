@@ -2,9 +2,9 @@
 import re
 import sqlite3
 
-from . import apps, fmt, scheme
+from . import apps, fmt, mixing, scheme
+from .data import EDITION
 
-EDITION = "2026"
 KIND = {"G": "gauge or Higgs boson", "L": "lepton", "Q": "quark", "M": "meson", "B": "baryon"}
 TREE = """WITH RECURSIVE tree(id) AS (SELECT id FROM pdgid WHERE pdgid = ?
           UNION ALL SELECT c.id FROM pdgid c JOIN tree ON c.parent_id = tree.id)"""
@@ -68,12 +68,13 @@ def particle(con: sqlite3.Connection, pdgid: str, root: str = "") -> dict:
         "pdgid": pdgid, "name": fmt.pdg_name(entry["description"]), "kind": KIND.get(entry["flags"], ""),
         "states": [{"name": s["name"], "mcid": s["mcid"], "charge": s["charge"]} for s in states],
         "quantum_numbers": {k: first["quantum_" + k.lower()] for k in "IGJPC" if first and first["quantum_" + k.lower()]},
-        "properties": properties, "decays": decays, "drawn": scheme.modes(decays), "n_measurements": measurements,
+        "properties": properties, "decays": decays, "drawn": scheme.modes(decays), "n_measurements": measurements, "mixing": mixing.of(con, pdgid),
         "links": {
             "Particle Pins": f"{apps.address('particle-pins', root)}#p={pdgid}" if mass else None,
             "PDG History": f"{apps.address('pdg-history', root)}#q={mass}" if mass else None,
             "Particle Garden": f"{apps.address('particle-flora', root)}#{mcid}" if mcid else None,
             "pdgLive": f"https://pdglive.lbl.gov/view/{pdgid}",
+            "NuGlass": apps.NUGLASS if pdgid in ("S001", "S002", "S036") else None,
         },
     }
 

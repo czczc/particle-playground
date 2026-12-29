@@ -515,6 +515,9 @@ def test_reactor_antineutrinos_asks_for_its_nuclides():
     reactor = client.get("/api/reactor-antineutrinos/nuclides").json()
     assert reactor["fuels"] == [{"name": "U235", "file": "nfy-092_U_235.endf", "e": 0.0253}, {"name": "U238", "file": "nfy-092_U_238.endf", "e": 500000.0},
                                 {"name": "Pu239", "file": "nfy-094_Pu_239.endf", "e": 0.0253}, {"name": "Pu241", "file": "nfy-094_Pu_241.endf", "e": 0.0253}]
+    mix = reactor["mix"]                 # the Review's, for the oscillation
+    assert (mix["s12"], round(mix["s13"], 4), mix["text"]["dm21"], mix["text"]["dm32"]) == (0.307, 0.0217, "(7.60 ± 0.17) × 10⁻⁵ eV²", ["(2.445 ± 0.023) × 10⁻³ eV²", "(−2.52 ± 0.04) × 10⁻³ eV²"])
+    assert mix["dm32"][1] < 0 < mix["dm32"][0]
     nuc = reactor["nuc"]
     rb = next(n for n in nuc if (n["z"], n["a"], n["m"]) == (37, 92, 0))
     assert {k: v for k, v in rb.items() if k != "b"} == {"z": 37, "a": 92, "m": 0, "l": 1, "yi": [0.0313173, 0.0147487, 0.0160755, 0.0133357],
@@ -769,3 +772,24 @@ def test_the_s_process_asks_for_its_nuclides():
     chart = client.get("/api/chart-of-nuclides/chart").json()
     k = next(i for i, (z, n) in enumerate(zip(chart["cols"]["z"], chart["cols"]["n"])) if (z, n) == (36, 49))
     assert rows[36, 85][2] == 10 ** chart["cols"]["lt"][k] and rows[36, 85][3] == chart["rows"][k][1]
+
+
+@built
+def test_the_neutrino_and_quark_pages_have_their_mixing():
+    page = client.get("/particle/S001").text
+    assert "Neutrino mixing" in page and "0.307 ±&nbsp;0.012" in page and 'href="https://czczc.github.io/nuglass/"' in page
+    u = client.get("/api/particle/S001").json()["mixing"]
+    assert [round(sum(line), 9) for line in u["shares"]] == [1, 1, 1] == [round(sum(line), 9) for line in zip(*u["shares"])]        # unitary
+    assert u["cells"][0] == ["0.823", "0.548", "0.147"] and (u["row"], u["column"]) == (0, None)
+    strange = client.get("/api/particle/Q003").json()["mixing"]
+    assert (strange["row"], strange["column"], strange["measured"][0]) == (None, 1, ["us", "0.22431 ± 0.00085"])
+    # the global fit is unitary, and its matrix is the one its angles give
+    from playground import mixing
+    fit = [[float(cell.split("+")[0].split(" ")[0]) for cell in line] for line in mixing.FIT]
+    assert all(abs(sum(v * v for v in line) - 1) < 2e-5 for line in [*fit, *zip(*fit)])
+    again = mixing.matrix(0.22517 ** 2, 0.04189 ** 2, 0.003763 ** 2, 1.154)
+    assert all(abs(abs(a) - b) < 2e-5 for x, y in zip(again, fit) for a, b in zip(x, y))
+    top = client.get("/particle/Q007").text
+    assert "Quark mixing" in top and "1.002 ±&nbsp;0.024" in top and "nuglass" not in top
+    assert client.get("/api/particle/S010").json()["mixing"] is None and "id=\"mixing\"" not in client.get("/particle/S010").text
+    assert "nuglass" not in client.get("/").text                           # the home page lists this site's own apps

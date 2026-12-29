@@ -86,6 +86,22 @@
   const SIGMA = new Float64Array(NE);
   for (let i = 0; i < NE; i++) SIGMA[i] = ibd((i + 0.5) * DE);
 
+  /* ---------- oscillation ---------- */
+
+  const PHASE = 1 / (4 * 0.1973269804);          // dm2 L / 4E, with dm2 in eV^2, L in km and E in GeV
+  // the chance that an electron antineutrino is still one after L metres in vacuum, three flavours, averaged over
+  // each bin (sin^2 of the phase is (1 - cos)/2, and the cosine's mean over the bin has a sinc). `mix` holds
+  // sin^2(theta12), sin^2(theta13), dm2(21) and dm2(32) for normal and inverted ordering.
+  function survival(mix, L, inverted) {
+    const c12 = 1 - mix.s12, c13 = 1 - mix.s13, d32 = mix.dm32[inverted ? 1 : 0], out = new Float64Array(NE).fill(1);
+    const waves = [[4 * c13 * c13 * mix.s12 * c12, mix.dm21], [4 * mix.s13 * c13 * c12, d32 + mix.dm21], [4 * mix.s13 * c13 * mix.s12, d32]];
+    if (L > 0) for (let i = 0; i < NE; i++) for (const [size, dm2] of waves) {
+      const twice = 2 * PHASE * Math.abs(dm2) * (L / 1000) / ((i + 0.5) * DE * 1e-6), spread = twice / (2 * i + 1);
+      out[i] -= size * (1 - Math.cos(twice) * Math.sin(spread) / spread) / 2;
+    }
+    return out;
+  }
+
   /* ---------- the model ---------- */
 
   const SYM = ('n H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu').split(' ');
@@ -225,13 +241,14 @@
     return { n, above, ibd: y, mean: n > 0 ? e / n : 0 };
   }
 
-  // who emits between e0 and e1 (keV): [{i, n (antineutrinos per fission in the window), ibd}], largest first
-  function contributors(M, w, e0, e1, byIbd) {
+  // who emits between e0 and e1 (keV): [{i, n (antineutrinos per fission in the window), ibd}], largest first;
+  // `sigma` is the cross section by bin, or that times the survival
+  function contributors(M, w, e0, e1, byIbd, sigma = SIGMA) {
     const a = Math.max(0, Math.round(e0 / DE)), b = Math.min(NE, Math.round(e1 / DE)), out = [];
     for (let i = 0; i < M.N; i++) {
       if (!(w[i] > 0) || !(M.perDecay[i] > 0)) continue;
       let s = 0, y = 0; const o = i * NE;
-      for (let e = a; e < b; e++) { s += M.spec[o + e]; y += M.spec[o + e] * SIGMA[e]; }
+      for (let e = a; e < b; e++) { s += M.spec[o + e]; y += M.spec[o + e] * sigma[e]; }
       if (s > 0) out.push({ i, n: s * w[i], ibd: y * w[i] });
     }
     out.sort(byIbd ? (p, q) => q.ibd - p.ibd : (p, q) => q.n - p.n);
@@ -343,7 +360,7 @@
 
   const api = {
     ME, DE, NE, IBD_THR, SIGMA, SYM, FISSILE, ibd, label, plain, isBeta,
-    pFermi, addBranchNu, branchElectron, build, decaysPerFission, weights, spectrum, totals, contributors,
+    pFermi, addBranchNu, branchElectron, build, decaysPerFission, weights, spectrum, totals, contributors, survival,
     rng, sampler, follow, drawEnergy,
   };
   root.RNU = api;

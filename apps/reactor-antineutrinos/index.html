@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Reactor Antineutrinos</title>
-<meta name="description" content="Reactor antineutrino spectrum by fission product, calculated by summation from ENDF/B-VIII.1 fission yields and decay data. Choose the fuel mix, running time and cooling time to get the spectrum, inverse beta decay yield and event rate.">
+<meta name="description" content="Reactor antineutrino spectrum by fission product, calculated by summation from ENDF/B-VIII.1 fission yields and decay data. Choose the fuel mix, running time and cooling time to get the spectrum and inverse beta decay yield, and a distance to see the oscillated spectrum and event rate.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
@@ -79,6 +79,28 @@
   </section>
 
   <section>
+    <h2>At a detector</h2>
+    <label class="sl at" for="d-l">Distance <input type="number" id="d-l" min="0" max="1000" step="any" value="1" inputmode="decimal"> km</label>
+    <input type="range" id="d-s" min="0" max="1000" step="1" value="0" aria-label="Distance on a logarithmic scale">
+    <div class="chips" id="sites">
+      <button type="button" data-l="1.66">Daya Bay far hall</button>
+      <button type="button" data-l="52.5">JUNO</button>
+      <button type="button" data-l="180">KamLAND</button>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="Neutrino mass ordering">
+      <label><input type="radio" name="order" value="no" checked><span>Normal ordering</span></label>
+      <label><input type="radio" name="order" value="io"><span>Inverted ordering</span></label>
+    </div>
+    <div class="det">
+      <label>Thermal power, GW <input type="number" id="d-p" min="0" step="0.1" value="2.9" inputmode="decimal"></label>
+      <label>Free protons, ×10³⁰ <input type="number" id="d-n" min="0" step="0.1" value="1" inputmode="decimal"></label>
+    </div>
+    <p class="big" id="d-out"></p>
+    <p class="note">Oscillation in vacuum, one reactor, perfect energy resolution and 100% efficiency. 10³⁰ free protons is about 13.6 t of C₁₈H₃₀ scintillator.</p>
+    <p class="see"><a class="ours" href="https://czczc.github.io/nuglass/" target="_blank" rel="noopener">Oscillations in NuGlass</a></p>
+  </section>
+
+  <section>
     <h2>Per fission</h2>
     <dl class="read">
       <div><dt>Antineutrinos</dt><dd id="r-n"></dd></div>
@@ -111,17 +133,6 @@
       <button type="submit">Open</button>
     </form>
     <p class="note" id="find-note" role="status"></p>
-  </section>
-
-  <section>
-    <h2>At a detector</h2>
-    <div class="det">
-      <label>Thermal power, GW <input type="number" id="d-p" min="0" step="0.1" value="2.9" inputmode="decimal"></label>
-      <label>Distance, m <input type="number" id="d-l" min="1" step="1" value="1000" inputmode="decimal"></label>
-      <label>Free protons, ×10³⁰ <input type="number" id="d-n" min="0" step="0.1" value="1" inputmode="decimal"></label>
-    </div>
-    <p class="big" id="d-out"></p>
-    <p class="note">No oscillation and 100% efficiency. 10³⁰ free protons is about 13.6 t of C₁₈H₃₀ scintillator.</p>
   </section>
 
   <section class="last">

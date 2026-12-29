@@ -18,6 +18,13 @@ products send which antineutrinos, for any mix of the four fuels, any running ti
 any time since shutdown. Sand falls one fission at a time (a simulation) and grows into
 the exact hill; layers are the wait since the fission, or the sixteen leading parents.
 
+At a detector the spectrum is weighted by the inverse beta decay cross section and by the survival of ν̄e over the
+distance chosen: three flavours in vacuum, averaged over each 10 keV bin, with the mixing values of the 2026 *Review of
+Particle Physics* (`mix` in the page's data, read from the PDG's file) for either mass ordering. Moving the distance
+turns the picture to the full detectable spectrum, with a dashed line for no oscillation. NuGlass
+(https://czczc.github.io/nuglass/) gives the same survival within 4 × 10⁻⁵ without matter. With matter of 2.6 g/cm³
+the yield would be 1.2% higher at 52.5 km and 0.3% higher at 180 km.
+
 ## Files
 
 - `index.html`, `style.css`, `app.js`: the page (drawing and controls).

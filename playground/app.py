@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
-from . import appdata, capture, fmt, history, homemap, materials, nuclear, particles, scheme
+from . import appdata, capture, fmt, history, homemap, materials, mixing, nuclear, particles, scheme
 from .apps import APPS, HERE as APPS_DIR, address
 from .data import APPDATA, NUCLEAR, PDG, connect
 
@@ -94,6 +94,7 @@ def spin_html(text: str | None) -> Markup:
 
 
 templates.env.filters["spin"] = spin_html
+templates.env.filters["errors"] = mixing.errors
 templates.env.filters["sentence"] = materials.sentence
 templates.env.filters["sign"] = homemap.sign
 
@@ -401,13 +402,14 @@ def api_playbill(con: sqlite3.Connection = Depends(app_db)) -> Response:
 
 
 @app.get("/api/reactor-antineutrinos/nuclides")
-def api_reactor(con: sqlite3.Connection = Depends(app_db)) -> Response:
+def api_reactor(con: sqlite3.Connection = Depends(app_db), pdg: sqlite3.Connection = Depends(pdg_db)) -> Response:
     """Reactor Antineutrinos: the fission products of four fuels and what their decays lead to, from ENDF/B-VIII.1.
     Per nuclide: `z`, `a`, `m` the isomer number, `yi` and `yc` the independent and cumulative yields per fission of
     each of `fuels`, `t` the half-life in seconds, `md` its decay modes [code, branching, the place in `nuc` of the
     product, Q in keV], `b` its β⁻ branches [endpoint in keV, per decay, kind], with `f` 1 where they are fitted to
-    the library's continuous electron spectrum."""
-    return Response(json.dumps(appdata.reactor(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+    the library's continuous electron spectrum. `mix`: the Review's neutrino mixing, sin²θ₁₂, sin²θ₁₃, Δm²₂₁
+    and δ, and [normal, inverted ordering] of sin²θ₂₃ and Δm²₃₂, and how it prints them."""
+    return Response(json.dumps(appdata.reactor(con) | {"mix": mixing.neutrinos(pdg)}, ensure_ascii=False, separators=(",", ":")), media_type="application/json")
 
 
 @app.get("/api/neutron-in-matter/index")

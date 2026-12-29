@@ -71,7 +71,7 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 |---|---|
 | `/` | home: search, and a map with the apps on it. The land is the chart of nuclides, each nuclide as high as its mass is above the most bound one of its mass number; the islands are the particles by mass and lifetime; below it, the list of apps |
 | `/nuclide/Cs-137` | a nuclide, with its decay scheme drawn from ENSDF (or its own lowest levels, or the decays NuDat names): ground state and isomers, energies and cross sections, a plot of its neutron cross sections against energy, decay radiation, ENDF decay data, what its fission makes, how much of it fission makes, adopted levels. `137Cs` and `cs137` lead to the same page. |
-| `/particle/S010` | a particle entry of the Review of Particle Physics, by PDG identifier: Summary Table values and decay modes, the modes drawn as wide as they are frequent. `K+` and `321` lead to the same page. |
+| `/particle/S010` | a particle entry of the Review of Particle Physics, by PDG identifier: Summary Table values and decay modes, the modes drawn as wide as they are frequent. `K+` and `321` lead to the same page. The neutrinos and the quarks have their mixing (`playground/mixing.py`); the quarks' numbers are copied from the 2026 review "CKM Quark-Mixing Matrix". |
 | `/element/Ar` | an element: its isotopes drawn by half-life, the natural ones with their thermal neutron cross sections, the radioisotopes that live a day or longer, and the materials that contain it. `argon` and `18` lead to the same page. |
 | `/material/argon_liquid` | a material of the PDG's Atomic and Nuclear Properties of Materials (356 of the file's 359, without three that check its own code): how far photons, neutrons, electrons, muons and protons go in it against their energy, its composition, radiation length, critical energy, Molière radius, and tables of photon attenuation and neutron free paths |
 | `/search?q=` | a nuclide, an element, a material, a particle name, or the energy in keV of a gamma ray or a β⁻ endpoint |
@@ -90,7 +90,7 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/api/pdg-history/index`, `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: the tree of identifiers; every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
 | `/api/pdg-playbill/bill` | for Particle Experiments: the Listings' measurements counted by technique code, year and field, and who holds the Summary Table's values |
 | `/api/particle-flora/table` | for Particle Garden: 147 particles the PDG lists with its masses, widths and branching fractions, and the Particles app's table for channels it has no value for |
-| `/api/reactor-antineutrinos/nuclides` | for Reactor Antineutrinos: the fission products of four fuels with their yields, half-lives, decay modes and β⁻ branches |
+| `/api/reactor-antineutrinos/nuclides` | for Reactor Antineutrinos: the fission products of four fuels with their yields, half-lives, decay modes and β⁻ branches, and the PDG's neutrino mixing values |
 | `/api/particle-pins/pins` | for Particle Pins: every particle entry with a mass, with its mass, its width or lifetime, quantum numbers and quark content, by the app's rules |
 | `/api/home/map` | for the home page's map: per nuclide its height (MeV) and half-life, the s-process and the decay of ²³⁸U as ways over the land, the nuclides that fission of ²³⁵U makes 5% or more of, and the mass and lifetime of every particle that has both |
 | `/api/chart-of-nuclides/chart` | for the Chart of Nuclides and Nuclide Trends: 45 numbers per nuclide of NuDat as columns, and per nuclide its half-life, decay modes, isomers and selected γ lines |
@@ -269,7 +269,7 @@ most of a minute: `node tools/check.mjs` in its folder runs it.
 ## Layout
 
 ```
-playground/   the FastAPI app: app.py (routes), nuclear.py and particles.py (queries), appdata.py, capture.py
+playground/   the FastAPI app: app.py (routes), nuclear.py, particles.py and mixing.py (queries), appdata.py, capture.py
               and history.py (what the apps ask for), fmt.py (numbers as text), templates/ and static/ (pages);
               build/ fetches the sources, builds the database and runs the apps' builds
 apps/         the apps, one folder each

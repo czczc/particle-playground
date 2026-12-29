@@ -102,6 +102,17 @@
 .columns .pairs dd { white-space: nowrap; }
 .pairs.wide { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 27rem), 1fr)); column-gap: 2rem; }
 
+.columns h3.next { margin-block-start: 1rem !important; }
+
+/* how a neutrino or a quark mixes: the darker a square, the larger the share */
+.mixing { table-layout: fixed; border-spacing: 3px; font-variant-numeric: tabular-nums; }
+.mixing :is(th, td) { padding: 0.5rem 0.2rem; border: 0; text-align: center; vertical-align: middle; background: none; white-space: normal; }
+.mixing :is(thead td, th[scope="row"]) { inline-size: 2.6rem; }
+.mixing th { font-size: 1.15rem; font-weight: 700; }
+.mixing tbody td { block-size: 4.4rem; line-height: 1.35; background: color-mix(in srgb, var(--sea) var(--share), var(--band)); }
+.mixing .own { outline: 2px solid var(--deep); font-weight: 700; }
+.mixing small { display: block; font-size: 0.85rem; font-weight: 400; }
+
 .bar { text-decoration: overline; text-decoration-thickness: 1px; }
 .ss { display: inline-flex; flex-direction: column; vertical-align: middle; font-size: 0.68em; }
 .ss :is(sup, sub) { font-size: 1em; line-height: 1; vertical-align: baseline; }

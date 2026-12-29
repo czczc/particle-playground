@@ -153,7 +153,11 @@ input[type="range"]:focus-visible { outline: 3px solid var(--hot); outline-offse
 .panel .suggest button:active { transform: none; box-shadow: none; }
 .suggest span + span { font-weight: 400; font-size: 14px; }
 .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.det { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; align-items: end; }
+.sl.at input { width: 88px; margin: 0 3px; padding: 4px 6px; min-height: 34px; background: #fffaf0; border: 2px solid var(--ink); border-radius: 0; font-weight: 700; color: var(--hot); }
+#sites { margin: 0 0 8px; }
+.see { margin-top: 9px; }
+.see a { color: var(--ink); }
+.det { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; align-items: end; }
 .det label { font-size: 14px; line-height: 1.15; }
 .big { font: 600 22px/1.2 var(--display); margin-top: 8px; }
 .big small { font: 400 14px var(--text); color: var(--ink2); }

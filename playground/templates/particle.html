@@ -14,6 +14,7 @@
 {% endblock %}
 {% block contents %}
     {%- if x.decays %}<li><a href="#decays">Decay modes</a> <span>{{ x.decays|length }}</span></li>{% endif %}
+    {%- if x.mixing %}<li><a href="#mixing">{{ x.mixing.kind|capitalize }} mixing</a></li>{% endif %}
     {%- if x.properties %}<li><a href="#properties">Summary Table values</a> <span>{{ x.properties|length }}</span></li>{% endif %}
 {% endblock %}
 {% block data %}
@@ -47,6 +48,41 @@
   </ol>
   {% if many %}</div>{% endif %}
   <p class="source">{% if listed.marked %}Points are branching fractions on a logarithmic scale. Bars are ranges and open arrows are upper limits. {% endif %}Fractions are the PDG's 2026 values where available.</p>
+</section>
+{% endif %}
+
+{% if x.mixing %}{% set m = x.mixing %}{% set V = "U" if m.kind == "neutrino" else "V" %}
+{% macro element(name) %}|{{ V }}<sub>{{ name }}</sub>|{% endmacro %}
+<section aria-labelledby="mixing">
+  <h2 id="mixing">{{ m.kind|capitalize }} mixing</h2>
+  <div class="columns">
+    <div>
+      <h3>{% if m.kind == "neutrino" %}Share of each mass state{% else %}Couplings to the W{% endif %}</h3>
+      <table class="mixing">
+        <thead><tr><td></td>{% for name, page in m.columns %}<th scope="col">{% if page and page != x.pdgid %}<a href="{{ root }}/particle/{{ page }}">{{ name|pdgname }}</a>{% else %}{{ name|pdgname }}{% endif %}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for name, page in m.rows %}{% set i = loop.index0 %}
+          <tr><th scope="row">{% if page != x.pdgid %}<a href="{{ root }}/particle/{{ page }}">{{ name|pdgname }}</a>{% else %}{{ name|pdgname }}{% endif %}</th>
+            {%- for cell in m.cells[i] %}<td{% if i == m.row or loop.index0 == m.column %} class="own"{% endif %} style="--share: {{ "%.1f"|format(m.shares[i][loop.index0] * 100) }}%">{{ cell|errors }}{% if m.kind == "neutrino" %}<small>{{ "%.1f"|format(m.shares[i][loop.index0] * 100) }}%</small>{% endif %}</td>{% endfor %}</tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      <p class="source">{% if m.kind == "neutrino" %}Each square gives |U| and its square in percent, calculated from the central values for normal ordering.{% else %}Each square gives |V| from the global fit, which assumes three generations.{% endif %} Darker squares have larger |{{ V }}|².</p>
+    </div>
+    <div>
+      {% if m.measured %}<h3>Measured directly</h3>
+      <dl class="pairs">
+        {% for name, value in m.measured %}<div><dt>{{ element(name) }}</dt><dd>{{ value|errors }}</dd></div>
+        {% endfor %}
+      </dl>{% endif %}
+      <h3{% if m.measured %} class="next"{% endif %}>{% if m.kind == "neutrino" %}Parameters{% else %}Parameters of the fit{% endif %}</h3>
+      <dl class="pairs">
+        {% for name, value in m["values"] %}<div><dt>{{ name }}</dt><dd>{{ value|errors }}</dd></div>
+        {% endfor %}
+      </dl>
+    </div>
+  </div>
+  <p class="source">{% if m.kind == "neutrino" %}Review of Particle Physics, 2026 edition. See the oscillations in <a href="{{ m.link }}">NuGlass</a>, which uses NuFit 6.1 values.{% else %}From the 2026 review <a href="{{ m.link }}">CKM Quark-Mixing Matrix</a> by A. Ceccucci, Z. Ligeti and Y. Sakai.{% endif %}</p>
 </section>
 {% endif %}
 
