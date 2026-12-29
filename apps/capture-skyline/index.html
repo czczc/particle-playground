@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Capture Skyline</title>
-<meta name="description" content="Every thermal-neutron capture gamma ray in Brookhaven's CapGam database as a city at night: one tower per nucleus, as tall as the energy a captured neutron releases, with a lit floor for each gamma ray. Find a nucleus, find a line, or mix a material and see where its neutrons go.">
+<meta name="description" content="Neutron capture gamma rays from Brookhaven's CapGam database, drawn as a city at night. Each tower is a nucleus and each lit floor is a gamma ray. Find a nucleus or a line, or mix a material and see which nuclei capture the neutrons.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=JetBrains+Mono:wght@400;600&family=Tilt+Neon&display=swap" rel="stylesheet">
@@ -28,8 +28,8 @@
     <button type="button" class="fold" aria-expanded="true" aria-controls="tool-body" title="Fold this card">–</button>
   </header>
   <div id="tool-body">
-    <p class="rule">Each tower is a nucleus that has just caught a slow neutron. Its <b>roof</b> is the energy that releases. Every <b>lit floor</b> is a gamma ray at that height: <span class="sec">amber</span>, or <span class="pri">ice blue</span> when it leaves straight from the capture. A <b>wider</b> tower catches neutrons more easily.</p>
-    <p class="src">All 287 datasets of <a href="https://www.nndc.bnl.gov/capgam/" target="_blank" rel="noopener">CapGam</a>, NNDC, Brookhaven. Scroll or pinch to walk closer, drag to move.</p>
+    <p class="rule">Each tower is a nucleus that has captured a slow neutron. Its <b>roof</b> is the energy released. Each <b>lit floor</b> is a gamma ray of that energy. Gamma rays straight from the capture are <span class="pri">ice blue</span> and the others are <span class="sec">amber</span>. <b>Wider</b> towers capture neutrons more easily.</p>
+    <p class="src">Data from <a href="https://www.nndc.bnl.gov/capgam/" target="_blank" rel="noopener">CapGam</a> (NNDC, Brookhaven). Scroll or pinch to zoom. Drag to move.</p>
     <p class="src" id="wait"></p>
     <p class="lead">Look up</p>
 
@@ -87,12 +87,12 @@
 <dialog id="about" closedby="any" aria-labelledby="about-h">
   <h2 id="about-h">About</h2>
   <ul>
-    <li>The gamma rays, their intensities and the capture cross sections are CapGam's, read from its API on <span id="a-date"></span>. Nothing is changed. <a href="https://www.nndc.bnl.gov/capgam/" target="_blank" rel="noopener">CapGam</a> is built from ENSDF by the National Nuclear Data Center at Brookhaven; it takes its cross sections from Mughabghab's <i>Atlas of Neutron Resonances</i> (2006).</li>
-    <li>“Per 100 captures” appears only where CapGam has the dataset's normalization. Elsewhere intensities are relative to the dataset's strongest line.</li>
-    <li>A roof is the neutron separation energy of the nucleus that is made, worked out from the atomic masses in NIST's isotope table. A tower's width follows the logarithm of its cross section.</li>
-    <li>A material's shares are (atoms) × (natural abundance, NIST) × (cross section). CapGam lists radiative capture only, so other ways of absorbing a neutron are not counted.</li>
-    <li>For a target with several datasets, a mix uses the one with most intensities, or a primary and secondary pair together.</li>
-    <li>The stars, the water and the falling neutrons are decoration.</li>
+    <li>The gamma rays, intensities and capture cross sections are from <a href="https://www.nndc.bnl.gov/capgam/" target="_blank" rel="noopener">CapGam</a>, read on <span id="a-date"></span>. Brookhaven compiles CapGam from ENSDF. Its cross sections are from Mughabghab's <i>Atlas of Neutron Resonances</i> (2006).</li>
+    <li>Intensities are per 100 captures where CapGam gives a normalization. Otherwise they are relative to the strongest line.</li>
+    <li>A roof is the neutron separation energy of the product, computed from NIST atomic masses. A tower's width follows the logarithm of its cross section.</li>
+    <li>A material's shares are atoms × natural abundance (NIST) × cross section. Only radiative capture is counted.</li>
+    <li>If a target has several datasets, a mix uses the one with the most intensities, or a primary and secondary pair together.</li>
+    <li>The stars, water and falling neutrons are decoration.</li>
   </ul>
   <form method="dialog"><button autofocus>Close</button></form>
 </dialog>

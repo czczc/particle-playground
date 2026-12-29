@@ -129,7 +129,7 @@
       const G = glauber(beam, sym);
       if (!G) continue;
       for (const kind of ['total', 'inelastic']) {
-        const at = p => p >= G.from && p <= G.to ? { p, lo: p, hi: p, s: G.at(p)[kind], up: 0, dn: 0, stat: null, syst: null, ref: 'Calculated here, not measured', note: null, source: 'calculated', given: 'p' } : null;
+        const at = p => p >= G.from && p <= G.to ? { p, lo: p, hi: p, s: G.at(p)[kind], up: 0, dn: 0, stat: null, syst: null, ref: 'Calculated here', note: null, source: 'calculated', given: 'p' } : null;
         out.push({ beam, kind, word: `calculated ${kind}`, key: `${beam}|${kind}|calculated`, calc: true, at, points: ROUND.map(at).filter(Boolean) });
       }
     }

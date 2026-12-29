@@ -5,7 +5,7 @@
 {% if not q %}
 <p class="lead">A nuclide (Cs-137, 137Cs), an element (Cs), a particle (K+, 321, S010), or the energy in keV of a gamma ray or a β⁻ endpoint (1460.8).</p>
 {% elif not (found.nuclides or found.particles or found.gammas or found.betas) %}
-<p class="lead">Nothing found for “{{ q }}”. Write a nuclide as Cs-137, a particle by its name in the PDG's spelling (K+, pi0, Lambda, J/psi), or an energy in keV.</p>
+<p class="lead">Nothing found for “{{ q }}”. Write a nuclide as Cs-137, a particle as K+, pi0, Lambda or J/psi, or an energy in keV.</p>
 {% endif %}
 
 {% if found.nuclides %}
@@ -32,7 +32,7 @@
   {% if found.gammas %}
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-gammas">
   <table>
-    <caption id="c-gammas">From radioactive decay, strongest first (ENSDF){% if found.gammas|length == 100 %}; the first 100{% endif %}</caption>
+    <caption id="c-gammas">From radioactive decay (ENSDF){% if found.gammas|length == 100 %}. The strongest 100 are shown{% endif %}</caption>
     <thead><tr><th>Energy, keV</th><th>Per 100 decays by this mode</th><th>Emitted in the decay of</th><th>Mode</th><th>Half-life</th></tr></thead>
     <tbody>
     {% for g in found.gammas %}

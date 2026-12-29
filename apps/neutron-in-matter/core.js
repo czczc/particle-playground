@@ -144,9 +144,9 @@
           let sym = m[0]; i += sym.length;
           if (sym === 'D' && A == null) { sym = 'H'; A = 2; } else if (sym === 'T' && A == null) { sym = 'H'; A = 3; }
           const el = IDX.el[sym];
-          if (!el) return (sym.length === 2 && IDX.el[sym[0]] ? '“' + sym + '” is not an element here. For ' + sym[0] + ' and then another element, write a number or a bracket between them.' : 'There are no cross sections here for “' + sym + '”.');
+          if (!el) return (sym.length === 2 && IDX.el[sym[0]] ? '“' + sym + '” is not an element here. For ' + sym[0] + ' , write a number or a bracket before the next element.' : 'There are no cross sections here for “' + sym + '”.');
           if (A != null && !el.iso.some(s => s[0] === A)) return 'There is no ' + sup(A) + sym + ' here (only ' + el.iso.map(s => sup(s[0]) + sym).join(', ') + ').';
-          if (A == null && !(el.sum > 0)) return sym + ' has no natural isotopes; name one, like [' + el.iso[0][0] + ']' + sym + '.';
+          if (A == null && !(el.sum > 0)) return sym + ' has no natural isotopes. Name one, like [' + el.iso[0][0] + ']' + sym + '.';
           const n = num(), k = A == null ? sym : sym + '-' + A;
           local.set(k, (local.get(k) || 0) + n);
         }
@@ -164,13 +164,13 @@
         const s = raw.trim();
         if (!s) continue;
         const m = /^(\S+)(?:\s+([\d.]+)\s*%?)?$/.exec(s);
-        if (!m) return { error: 'Could not read “' + s + '”. Write a formula and, in a mixture, its parts by mass: H2O 99.9 + Gd 0.1.' };
+        if (!m) return { error: 'Could not read “' + s + '”. Write a formula, or parts by mass like H2O 99.9 + Gd 0.1.' };
         const atoms = parseFormula(m[1]);
         if (typeof atoms === 'string') return { error: atoms };
         comps.push({ formula: m[1], atoms, parts: m[2] == null ? null : parseFloat(m[2]) });
       }
       if (!comps.length) return { error: 'Type a formula, like H2O or Ar.' };
-      if (comps.length > 1 && comps.some(c => !(c.parts > 0))) return { error: 'In a mixture give every part its share by mass: H2O 99.9 + Gd 0.1.' };
+      if (comps.length > 1 && comps.some(c => !(c.parts > 0))) return { error: 'Give each part its share by mass, like H2O 99.9 + Gd 0.1.' };
       return { comps };
     }
     const massOf = key => { const [sym, A] = key.split('-'); const el = IDX.el[sym]; return A ? el.iso.find(s => s[0] === +A)[2] : el.w; };
@@ -499,7 +499,7 @@
   else {
     root.NIM = make(root.NIM_INDEX, async piece => {
       const answer = await fetch('../api/neutron-in-matter/' + piece, { signal: AbortSignal.timeout(30000) }).catch(() => null);
-      if (!answer || !answer.ok) throw new Error('The cross sections could not be loaded: the site did not answer. Choose the medium again to try again.');
+      if (!answer || !answer.ok) throw new Error('The cross sections could not be loaded. Choose the medium again to retry.');
       return answer.json();
     });
   }

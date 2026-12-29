@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Particle Pins: a chart of the particles</title>
-<meta name="description" content="Every particle in the 2026 Review of Particle Physics with a measured mass, as an enamel pin coloured by its quarks: a chart of mass against lifetime, and the same pins by spin against mass squared, where they line up on Regge trajectories.">
+<title>Particle Pins</title>
+<meta name="description" content="Particles of the 2026 Review of Particle Physics as enamel pins coloured by quark content. View them by mass and lifetime, or by spin and mass squared to see Regge trajectories.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Commissioner:wght@400;600;800&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
 </head>
 <body>
 <main>
-  <canvas id="gl" tabindex="0" role="img" aria-label="Felt board with one enamel pin per particle. Use Find to open a particle's card, or save the table."></canvas>
+  <canvas id="gl" tabindex="0" role="img" aria-label="Felt board with one enamel pin per particle. Use Find to open a particle's card."></canvas>
   <canvas id="tape" aria-hidden="true"></canvas>
   <div id="tag" aria-hidden="true" hidden></div>
 </main>
@@ -31,14 +31,14 @@
   </div>
   <a class="playground-home inline" href="../">Particle Playground</a>
 </header>
-<nav id="go" aria-label="Move over the board"></nav>
+<nav id="go" aria-label="Pan"></nav>
 <aside id="side" aria-label="Card">
   <div id="card"><p id="wait"></p></div>
   <section id="legend"><h2>Pick out</h2><div id="keys"></div></section>
   <a class="playground-home foot" href="../">Particle Playground</a>
 </aside>
 <dialog id="about" aria-labelledby="abh">
-  <h2 id="abh">Source and rules</h2>
+  <h2 id="abh">Sources and method</h2>
   <div id="abt"></div>
   <form method="dialog"><button>Close</button></form>
 </dialog>
@@ -164,22 +164,22 @@ const GL = new THREE.Group(), GS = new THREE.Group(), GT = new THREE.Group(), GH
 {
   const X0 = -4.2, X1 = life.x(250000), g0 = life.y(BY.S009.tau), g1 = life.y(BY.S048.tau), dark = '#565fa0', pad = 0.55;
   GL.add(cloth(X1 - X0, g1 - g0 - 2 * pad, X0, g0 + pad, 0.008, dark)); box(GL, X0 + 0.2, g0 + pad + 0.2, X1 - 0.2, g1 - pad - 0.2, '#aab2ea');
-  word(GL, 'Nothing lives here', 14.4, (g0 + g1) / 2 + 0.92, 0.92, { col: '#c9cffb' });
+  word(GL, 'Empty region', 14.4, (g0 + g1) / 2 + 0.92, 0.92, { col: '#c9cffb' });
   word(GL, `between π⁰ and Ξc⁰, a factor of ${Math.round(BY.S048.tau / BY.S009.tau / 100) * 100} in lifetime`.replace(/(\d)(\d{3}) /, '$1,$2 '), 14.4, (g0 + g1) / 2 - 0.18, 0.5, { col: '#c9cffb' });
-  word(GL, 'Weak decays', 23.2, life.y(6e-11), 1.05); word(GL, 'a quark or lepton has to change its kind', 23.2, life.y(6e-11) - 1.35, 0.46);
-  word(GL, 'Light, or the strong force held back', 13.6, life.y(5.5e-18), 0.62); word(GL, 'electromagnetic decays, and strong ones slowed by a rule or a lack of energy', 13.6, life.y(5.5e-18) - 0.85, 0.42);
+  word(GL, 'Weak decays', 23.2, life.y(6e-11), 1.05); word(GL, 'quark or lepton changes flavour', 23.2, life.y(6e-11) - 1.35, 0.46);
+  word(GL, 'Electromagnetic or suppressed strong', 13.6, life.y(5.5e-18), 0.62); word(GL, 'electromagnetic decays and suppressed strong decays', 13.6, life.y(5.5e-18) - 0.85, 0.42);
   word(GL, 'Strong decays', -3.6, life.y(4e-22), 0.86);
-  word(GL, 'W, Z and t: weak, but so heavy that they go at once', life.x(15500), life.y(5e-26), 0.42);
+  word(GL, 'weak decays of the heavy W, Z and t', life.x(15500), life.y(5e-26), 0.42);
   GL.add(cloth(X1 - X0, 1.5, X0, life.shelf - 0.75, 0.008, '#7d86c4')); box(GL, X0 + 0.2, life.shelf - 0.58, X1 - 0.2, life.shelf + 0.58, '#c8cefa');
-  word(GL, 'Never seen to decay', 13, life.shelf + 0.42, 0.62);
+  word(GL, 'No decay seen', 13, life.shelf + 0.42, 0.62);
   GL.add(cloth(X1 - X0, 1.3, X0, life.none - 0.65, 0.008, '#7d86c4')); box(GL, X0 + 0.2, life.none - 0.5, X1 - 0.2, life.none + 0.5, '#c8cefa');
-  word(GL, 'No width printed', -3.8, life.none + 0.38, 0.52);
+  word(GL, 'No width given', -3.8, life.none + 0.38, 0.52);
   const a = 100, b = 12000; line(GL, [[life.x(a), life.y(CHART.HB / a)], [life.x(b), life.y(CHART.HB / b)]], '#ffd2c4', 2.4, [0.3, 0.2]);
   word(GL, 'Γ = M', life.x(150), life.y(CHART.HB / 150) - 0.25, 0.5, { col: '#ffd2c4' });
   /* spin side */
   for (let j = 0; j <= 6; j++) GS.add(cloth(900, 2.05, -400, reg.y(j) - 1.02, 0.008, '#737dbd'));
   GS.add(cloth(900, 1.5, -400, reg.none - 0.75, 0.008, '#565fa0')); word(GS, 'above: spin not measured', -0.2, reg.none - 0.8, 0.46, { col: '#c9cffb' });
-  word(GS, 'not bound states, set aside', 12.4, reg.aside + 0.36, 0.5, { col: '#c9cffb' });
+  word(GS, 'not bound states', 12.4, reg.aside + 0.36, 0.5, { col: '#c9cffb' });
 }
 
 /* ---------- pins ---------- */
@@ -218,7 +218,7 @@ function frame(x0, y0, x1, y1) {
   return { vh: u * H, cx: (x0 + x1) / 2 - ((n.l - n.r) / 2) * u, cy: (y0 + y1) / 2 + ((n.t - n.b) / 2) * u };
 }
 const PLACES = {
-  life: [['Everything', () => [-4.2, -2.3, life.x(230000), life.shelf + 0.9]], ['The strong crowd', () => [life.x(1120), life.y(7e-25), life.x(2680), life.y(5e-23)]], ['Charm', () => [life.x(1800), life.y(1e-24), life.x(5000), life.y(3e-20)]], ['Bottom', () => [life.x(5150), life.y(5e-24), life.x(11400), life.y(8e-20)]]],
+  life: [['Everything', () => [-4.2, -2.3, life.x(230000), life.shelf + 0.9]], ['Strong decays', () => [life.x(1120), life.y(7e-25), life.x(2680), life.y(5e-23)]], ['Charm', () => [life.x(1800), life.y(1e-24), life.x(5000), life.y(3e-20)]], ['Bottom', () => [life.x(5150), life.y(5e-24), life.x(11400), life.y(8e-20)]]],
   spin: [['Light quarks', () => [-1.2, -4.9, reg.x(2700), reg.y(6) + 1.2], 'light'], ['Charm', () => [-0.6, -5, reg.x(4760), reg.y(3) + 1.4], 'charm'], ['Bottom', () => [-0.6, -5, reg.x(6420), reg.y(2.5) + 1.4], 'beauty'], ['Bottom pairs', () => [-0.6, -5, reg.x(11100), reg.y(2) + 1.5], 'upsilon']]
 };
 function go(f, ms = 900) { const t = frame(...f); if (still.matches || !ms) { Object.assign(S, t); dirty = true; move = null; return; } move = { t0: performance.now(), ms, a: { cx: S.cx, cy: S.cy, vh: S.vh }, b: t }; }
@@ -395,8 +395,8 @@ function select(id, near) {
 /* ---------- the backing card ---------- */
 const WORDS = { S003: 'electron', S004: 'muon', S035: 'tau lepton', S043: 'W boson', S044: 'Z boson', S126: 'Higgs boson', Q007: 'top quark', S016: 'proton', S017: 'neutron', S008: 'charged pion', S009: 'neutral pion', S010: 'charged kaon', S012: 'K short', S013: 'K long' };
 function quarkWords(p) {
-  if (!p.q) return p.kind === 'boson' ? 'none: a boson of its own' : p.raw === 't' ? 'a quark itself' : 'none: a lepton';
-  if (p.q === 'lL' && p.I === '0') return 'u and d with their antiquarks, and some s not drawn';
+  if (!p.q) return p.kind === 'boson' ? 'none (a boson)' : p.raw === 't' ? 'a quark itself' : 'none: a lepton';
+  if (p.q === 'lL' && p.I === '0') return 'u and d with their antiquarks. s content is not drawn';
   return p.q.split('').map(x => { const l = x.toLowerCase(), n = l === 'l' ? 'u/d' : l; return x === l ? n : 'anti-' + n; }).join(', ');
 }
 function qn(p) { const s = x => x === undefined || x === null || x === '' ? '' : CHART.esc(x).replace(/-/g, '−'); const jpc = `${s(p.J) || '?'}<sup>${s(p.P)}${s(p.C)}</sup>`; return (p.I ? `${s(p.I)}${p.G ? `<sup>${s(p.G)}</sup>` : ''} (${jpc})` : jpc); }
@@ -410,48 +410,48 @@ function card() {
   if (p.w) { if (p.k === 'T') { t += row('Mean life', CHART.book(p.w)); if (!p.stable) t += row('Width, ħ/τ', CHART.energy(p.width)); } else { t += row('Width Γ', CHART.book(p.w)); t += row('Lifetime, ħ/Γ', (p.lim ? 'more than ' : '') + CHART.time(p.tau)); } } else t += row('Width', 'none printed');
   if (p.tau && !p.stable) {
     const turns = p.M / (2 * Math.PI * p.width), f = p.lim ? 'more than ' : '';
-    t += row('Light travels, cτ', f + CHART.length(CHART.C * p.tau)) + row('Turns of its wave', f + (turns < 1000 ? turns.toPrecision(2) : turns < 1e6 ? Math.round(+turns.toPrecision(3)).toLocaleString('en-US') : CHART.sci(turns, 1)) + (turns < 1000 && turns.toPrecision(2) === '1.0' ? ' time' : ' times'));
+    t += row('cτ', f + CHART.length(CHART.C * p.tau)) + row('Wave cycles', f + (turns < 1000 ? turns.toPrecision(2) : turns < 1e6 ? Math.round(+turns.toPrecision(3)).toLocaleString('en-US') : CHART.sci(turns, 1)) + (turns < 1000 && turns.toPrecision(2) === '1.0' ? ' time' : ' times'));
   }
   t += row(p.I ? 'I<sup>G</sup>(J<sup>PC</sup>)' : 'Spin', qn(p)) + row('Quarks', quarkWords(p));
   const th = T.find(x => x.ids.includes(p.id));
   el.className = 'backing';
   el.innerHTML = `<button class="x" data-x aria-label="Put the card away">×</button><canvas class="big"></canvas><h2>${p.html}</h2>${WORDS[p.id] ? `<p class="aka">${WORDS[p.id]}</p>` : ''}<table>${t}</table>` +
-    (p.rough ? '<p class="note">Pewter rim: the Review prints a range or a rough value here. The pin stands at its estimate, or at the middle.</p>' : '') + (p.id === 'S012' || p.id === 'S013' ? '<p class="note">The mass is the K<sup>0</sup> mass.</p>' : '') + (p.cs ? `<p class="note">Numbers for the ${{ '0': 'neutral', '+': 'positive', '1+': 'positive', '2+': 'doubly charged', '-': 'negative', '1-': 'negative' }[p.cs] || 'default'} state.</p>` : '') +
-    `<p class="links"><a href="${hist(p.m.id)}">History of its mass</a>${p.w ? `<a href="${hist(p.w.id)}">History of its ${p.k === 'T' ? 'lifetime' : 'width'}</a>` : ''}<a href="../particle/${p.id}">Its page, with every value</a><a href="https://pdglive.lbl.gov/Particle.action?node=${p.id}">pdgLive</a>${p.fl ? `<a href="../particle-flora/index.html#${p.fl}">Its decays, grown as a plant</a>` : ''}${th ? `<button data-t="${th.key}">On the ${th.name} thread</button>` : ''}</p>`;
+    (p.rough ? '<p class="note">A pewter rim marks a range or rough value in the Review. The pin is at the estimate or the middle of the range.</p>' : '') + (p.id === 'S012' || p.id === 'S013' ? '<p class="note">The mass is the K<sup>0</sup> mass.</p>' : '') + (p.cs ? `<p class="note">Numbers for the ${{ '0': 'neutral', '+': 'positive', '1+': 'positive', '2+': 'doubly charged', '-': 'negative', '1-': 'negative' }[p.cs] || 'default'} state.</p>` : '') +
+    `<p class="links"><a href="${hist(p.m.id)}">Mass history</a>${p.w ? `<a href="${hist(p.w.id)}">${p.k === 'T' ? 'lifetime' : 'width'} history</a>` : ''}<a href="../particle/${p.id}">Particle page</a><a href="https://pdglive.lbl.gov/Particle.action?node=${p.id}">pdgLive</a>${p.fl ? `<a href="../particle-flora/index.html#${p.fl}">Decays as a plant</a>` : ''}${th ? `<button data-t="${th.key}">On the ${th.name} thread</button>` : ''}</p>`;
   flat(el.querySelector('.big'), p, 46);
 }
 function intro(el) {
   el.className = '';
-  el.innerHTML = `<h2>One pin for each particle</h2><p>Heavier to the right, longer lived towards the top. The colours are its quarks; a cream dot marks an antiquark.</p><p>Drag to move, scroll to go closer, press a pin for its card. Hold the right button to look along the board.</p><p class="links"><button data-about>Source and rules</button><button data-csv>Save the table</button></p>`;
+  el.innerHTML = `<h2>One pin per particle</h2><p>Mass increases to the right and lifetime increases upwards. Colours show the quark content. A cream dot marks an antiquark.</p><p>Drag to move, scroll to zoom and press a pin to open its card. Hold the right button to tilt the board.</p><p class="links"><button data-about>Sources and method</button><button data-csv>Save the table</button></p>`;
 }
 const slope = f => f.slope.toFixed(2);
 function spools(el) {
   el.className = ''; const L = T.filter(t => t.light).map(t => t.fit.slope);
-  el.innerHTML = `<h2>Spin climbs in straight lines</h2><p>Plot spin against mass squared and relatives line up, at nearly one unit of spin per GeV². For u, d and s quarks the slopes here run from ${Math.min(...L).toFixed(2)} to ${Math.max(...L).toFixed(2)}.</p><ul class="spools">` + T.map((t, i) => `<li><button data-t="${t.key}"><i style="--c:${THREAD[i]}"></i><span>${t.name}</span><b>${slope(t.fit)}</b></button></li>`).join('') + `</ul><p class="links"><button data-own>String your own</button><button data-about>Source and rules</button></p>`;
+  el.innerHTML = `<h2>Regge trajectories</h2><p>Related particles line up when spin is plotted against mass squared, at about one unit of spin per GeV². For u, d and s quarks the slopes here are ${Math.min(...L).toFixed(2)} to ${Math.max(...L).toFixed(2)}.</p><ul class="spools">` + T.map((t, i) => `<li><button data-t="${t.key}"><i style="--c:${THREAD[i]}"></i><span>${t.name}</span><b>${slope(t.fit)}</b></button></li>`).join('') + `</ul><p class="links"><button data-own>Make your own</button><button data-about>Sources and method</button></p>`;
 }
 function threadCard(el) {
   const th = T.find(t => t.key === S.thread), ids = th ? th.ids : S.own, f = th ? th.fit : CHART.fit(ids), a = ids.map(i => BY[i]).sort((x, y) => x.M - y.M); el.className = '';
   let h = `<button class="x" data-x aria-label="Put the thread away">×</button><h2 class="nm">${th ? th.name : 'Your thread'}</h2>`;
-  if (!th) h += S.stringing ? '<p>Press pins to thread them, press again to take one off.</p>' : '';
-  if (S.stringing && a.length) { const n = P.filter(fitsOwn).length; h += `<p class="note">${n ? `Bright: the ${n === 1 ? 'one pin' : n + ' pins'} that could join ${BY[S.own[0]].html}, with the same quarks and isospin and with parity in step with spin.` : `No other pin fits with ${BY[S.own[0]].html}.`} Dimmed pins can still be pressed.</p>`; }
+  if (!th) h += S.stringing ? '<p>Press pins to add them to a thread. Press again to remove one.</p>' : '';
+  if (S.stringing && a.length) { const n = P.filter(fitsOwn).length; h += `<p class="note">${n ? `The ${n === 1 ? 'one pin' : n + ' pins'} bright pins could join ${BY[S.own[0]].html}. They have the same quarks and isospin and a matching parity.` : `No other pin fits with ${BY[S.own[0]].html}.`} Dimmed pins can still be pressed.</p>`; }
   if (a.length) h += '<ul class="rungs">' + a.map(p => `<li><button data-p="${p.id}">${p.html}</button><span>${p.J}<sup>${(p.P || '').replace('-', '−')}</sup></span></li>`).join('') + '</ul>';
   if (f) {
     const top = th ? th.top + th.step : Math.max(...a.map(p => p.j)) + 1;
-    h += `<table>${row('Slope', slope(f) + ' per GeV²')}${row('Spin at zero mass', f.at0.toFixed(2).replace('-', '−'))}${f.n > 2 ? row('Farthest from the line', f.off.toFixed(2) + ' in spin') : ''}${f.slope > 0 ? row(`Line reaches spin ${top % 1 ? top * 2 + '/2' : top} at`, (f.mass(top) / 1000).toFixed(2) + ' GeV') : ''}</table>`;
+    h += `<table>${row('Slope', slope(f) + ' per GeV²')}${row('Spin at zero mass', f.at0.toFixed(2).replace('-', '−'))}${f.n > 2 ? row('Largest deviation', f.off.toFixed(2) + ' in spin') : ''}${f.slope > 0 ? row(`Line reaches spin ${top % 1 ? top * 2 + '/2' : top} at`, (f.mass(top) / 1000).toFixed(2) + ' GeV') : ''}</table>`;
     const light = a.every(p => p.q && !/[cbt]/i.test(p.q)), s = f.slope > 0 && CHART.string(f.slope);
     if (light && s) {
       const L = a.map(p => s.len(p.M)), mx = Math.max(...L, 1), y = 17;
-      h += `<h3>As a spinning string</h3><p>If the quarks sit on the ends of a string turning at the speed of light, this slope means it pulls as hard as a weight of ${s.tonnes.toFixed(0)} tonnes, and each state is this long.</p><svg class="str" viewBox="0 0 270 ${a.length * y + 3}" role="img" aria-label="String lengths: ${a.map((p, i) => p.txt + ' ' + L[i].toFixed(1) + ' fm').join(', ')}">` +
-        a.map((p, i) => { const w = L[i] / mx * 170, Y = 9 + i * y; return `<path d="M${95 - w / 2} ${Y}H${95 + w / 2}" stroke="#b98a2e" stroke-width="2.5"/><circle cx="${95 - w / 2}" cy="${Y}" r="4.5" fill="${HUE[p.q[0].toLowerCase()]}"/><circle cx="${95 + w / 2}" cy="${Y}" r="4.5" fill="${HUE[p.q[1].toLowerCase()]}"/><text x="200" y="${Y + 4}">${L[i].toFixed(1)} fm</text>`; }).join('') + `</svg><p class="note">A classical picture with massless ends.${a[0].kind === 'baryon' ? ' For a baryon one end is a pair of quarks.' : ''}</p>`;
-    } else if (s) h += '<p class="note">With a heavy quark on the string the simple picture of massless ends no longer holds, and the slope is lower.</p>';
+      h += `<h3>String model</h3><p>For massless quarks on the ends of a rotating string, this slope gives a tension equal to the weight of ${s.tonnes.toFixed(0)} tonnes and these string lengths.</p><svg class="str" viewBox="0 0 270 ${a.length * y + 3}" role="img" aria-label="String lengths: ${a.map((p, i) => p.txt + ' ' + L[i].toFixed(1) + ' fm').join(', ')}">` +
+        a.map((p, i) => { const w = L[i] / mx * 170, Y = 9 + i * y; return `<path d="M${95 - w / 2} ${Y}H${95 + w / 2}" stroke="#b98a2e" stroke-width="2.5"/><circle cx="${95 - w / 2}" cy="${Y}" r="4.5" fill="${HUE[p.q[0].toLowerCase()]}"/><circle cx="${95 + w / 2}" cy="${Y}" r="4.5" fill="${HUE[p.q[1].toLowerCase()]}"/><text x="200" y="${Y + 4}">${L[i].toFixed(1)} fm</text>`; }).join('') + `</svg><p class="note">Classical model.${a[0].kind === 'baryon' ? ' For a baryon one end is a pair of quarks.' : ''}</p>`;
+    } else if (s) h += '<p class="note">With a heavy quark the massless-end model does not apply, and the slope is lower.</p>';
   }
-  h += '<p class="links">' + (S.stringing ? '<button data-done>Done</button>' + (S.own.length ? '<button data-wipe>Start over</button>' : '') : '<button data-spools>All threads</button><button data-own>String your own</button>') + '</p>';
+  h += '<p class="links">' + (S.stringing ? '<button data-done>Done</button>' + (S.own.length ? '<button data-wipe>Start over</button>' : '') : '<button data-spools>All threads</button><button data-own>Make your own</button>') + '</p>';
   el.innerHTML = h;
 }
 function keys() {
   $('#keys').innerHTML = '<div>' + QN.map(([k, n]) => `<button data-k="${k}" aria-pressed="${S.keys.has(k)}"><i class="dot" style="--c:${HUE[k]}"></i>${n}</button>`).join('') + '</div><div>' + KINDS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${S.keys.has(k)}"><canvas></canvas>${n}</button>`).join('') + '</div>';
   document.querySelectorAll('#keys canvas').forEach((c, i) => flat(c, { kind: KINDS[i][0] }, 7.5, CREAM));
-  const n = P.filter(picked).length; $('#legend h2').textContent = S.keys.size ? `Picked out: ${n} of ${P.length}` : `Pick out, of ${P.length}`;
+  const n = P.filter(picked).length; $('#legend h2').textContent = S.keys.size ? `Showing ${n} of ${P.length}` : `Filter, of ${P.length}`;
 }
 
 document.addEventListener('click', e => {
@@ -480,7 +480,7 @@ function csv() {
 
 /* ---------- find ---------- */
 const qi = $('#q'), ul = $('#hits'); let hits = [], cur = -1;
-function list() { hits = CHART.find(qi.value).slice(0, 40); cur = hits.length ? 0 : -1; ul.innerHTML = hits.length ? hits.map((p, i) => `<li role="option" id="h${i}" aria-selected="${i === cur}"><span>${p.html}</span><em>${CHART.energy(p.M)}</em></li>`).join('') : '<li class="none">No pin by that name or mass</li>'; open(!!qi.value.trim()); }
+function list() { hits = CHART.find(qi.value).slice(0, 40); cur = hits.length ? 0 : -1; ul.innerHTML = hits.length ? hits.map((p, i) => `<li role="option" id="h${i}" aria-selected="${i === cur}"><span>${p.html}</span><em>${CHART.energy(p.M)}</em></li>`).join('') : '<li class="none">No pin with that name or mass</li>'; open(!!qi.value.trim()); }
 function open(o) { ul.hidden = !o; qi.setAttribute('aria-expanded', o); mark(); }
 function mark() { [...ul.children].forEach((l, i) => l.setAttribute('aria-selected', i === cur)); if (!ul.hidden && cur >= 0) { qi.setAttribute('aria-activedescendant', 'h' + cur); ul.children[cur].scrollIntoView({ block: 'nearest' }); } else qi.removeAttribute('aria-activedescendant'); }
 function take(i) { const p = hits[i]; if (!p) return; qi.value = ''; open(false); S.stringing = false; select(p.id, true); }
@@ -498,16 +498,16 @@ function read(first) {
 }
 addEventListener('hashchange', () => read(false));
 
-$('#abt').innerHTML = `<p>All numbers are the 2026 edition's, from ${CHART.info.info.citation}, data file ${CHART.info.file}, licence CC BY 4.0. Not a PDG product.</p><ul>
-<li>One pin per entry that has a mass: ${P.length} of ${P.length + CHART.info.left.length}. Left off: photon, gluon and graviton, neutrinos, the five lighter quarks, and entries with no mass value in the file.</li>
-<li>Where charge states have their own values the neutral one is taken, else the positive one.</li>
-<li>Lifetime and width are turned into each other by τ = ħ/Γ. A limit on the width puts the pin at the shortest lifetime allowed.</li>
-<li>The left tape is cut above 10<sup>−5</sup> s: only the neutron, and what has never been seen to decay, lie beyond. The electron stands left of its true place on the mass tape.</li>
-<li>Turns of its wave: M c² τ / h, the number of cycles its rest-energy phase completes in one mean life.</li>
-<li>The spin view lays out one stretch of mass² at a time, each on its own scale, always linear. Pins of one spin step up or down inside their band so that they do not hide each other; only the band counts. f<sub>J</sub>(2220), printed as spin 2 or 4, and spins given as a bound count as not measured.</li>
-<li>Quark colours are this page's reading of the names. Mixing of s quarks into η, f and the like is not drawn. The threads are this page's choice of the usual sequences, fitted by least squares with every state weighted alike; some members are not firmly established.</li>
-<li>While you string your own, pins stay bright if they have the first pin's quarks and isospin and a spin not yet taken, and if P, C and G stay the same for an even step in spin and all turn for an odd one. Whether a state is the right excitation is left to you.</li>
-<li>The entry at 4466 MeV is named P<sub>cc̅</sub>(4312)<sup>+</sup> in the file, but its decay modes say P<sub>cc̅s</sub>(4459)<sup>0</sup>, which is used here.</li></ul>`;
+$('#abt').innerHTML = `<p>Data from ${CHART.info.info.citation}, data file ${CHART.info.file}, CC BY 4.0. Not a PDG product.</p><ul>
+<li>${P.length} of ${P.length + CHART.info.left.length} entries have a pin. Entries without a mass value are left out, as are the photon, gluon, graviton, neutrinos and the five lighter quarks.</li>
+<li>If charge states have separate values, the neutral one is used, or else the positive one.</li>
+<li>Lifetime and width are converted with τ = ħ/Γ. A limit on the width puts the pin at the shortest allowed lifetime.</li>
+<li>The lifetime axis is cut above 10<sup>−5</sup> s. The electron is drawn left of its true mass position.</li>
+<li>Wave cycles are M c² τ / h, the number of rest-energy oscillations in one mean life.</li>
+<li>In the spin view, pins of the same spin are shifted up or down within their band to avoid overlap. f<sub>J</sub>(2220) and spins given as a bound count as not measured.</li>
+<li>Quark colours are assigned from the particle names. s-quark mixing in η, f and similar states is not drawn. Threads follow the usual sequences with an unweighted least-squares fit. Some members are not firmly established.</li>
+<li>When you make a thread, bright pins have the first pin's quarks and isospin, an unused spin, and P, C and G that alternate with spin.</li>
+<li>The entry at 4466 MeV is named P<sub>cc̅</sub>(4312)<sup>+</sup> in the file, but its decay modes are those of P<sub>cc̅s</sub>(4459)<sup>0</sup>, which is used here.</li></ul>`;
 resize(); read(true); keys(); if (!S.sel && (!S.thread || S.thread === 'own')) go(home(), 0);
 window.PINBOARD = { S, P, px, go, place: PLACES, hit, get busy() { return !!(flight || move); } };
 requestAnimationFrame(tick);

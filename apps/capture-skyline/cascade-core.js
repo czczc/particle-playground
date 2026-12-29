@@ -107,8 +107,8 @@
 
   // which datasets can be walked at all, and how well (s: a scheme, or one in brief)
   function grade(s) {
-    if (s.cap < 0) return { ok: false, why: 'This dataset does not place its gamma rays from a capture state, so a capture cannot be followed.' };
-    if (s.gs < 0) return { ok: false, why: 'This dataset has no ground state among its levels.' };
+    if (s.cap < 0) return { ok: false, why: 'This dataset does not list gamma rays from the capture state, so a capture cannot be followed.' };
+    if (s.gs < 0) return { ok: false, why: 'This dataset has no ground state.' };
     return { ok: true };
   }
 

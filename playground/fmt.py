@@ -197,12 +197,12 @@ OUT = {
     192: "d³He", 193: "³Heα", 194: "4n2p", 195: "4n2α", 196: "4npα", 197: "3p", 198: "n3p", 199: "3n2pα", 200: "5n2p",
 }
 WHOLE = {
-    1: "total", 2: "elastic scattering", 3: "everything but elastic scattering", 4: "inelastic scattering (n,n′)",
-    5: "reactions not listed separately", 18: "fission", 19: "fission at once (n,f)", 20: "fission after a neutron (n,nf)",
+    1: "total", 2: "elastic scattering", 3: "non-elastic", 4: "inelastic scattering (n,n′)",
+    5: "other reactions", 18: "fission", 19: "fission at once (n,f)", 20: "fission after a neutron (n,nf)",
     21: "fission after two neutrons (n,2nf)", 38: "fission after three neutrons (n,3nf)",
     101: "absorption: no neutron out, no fission", 102: "capture (n,γ)",
-    203: "protons made, by any reaction", 204: "deuterons made, by any reaction", 205: "tritons made, by any reaction",
-    206: "³He made, by any reaction", 207: "α particles made, by any reaction",
+    203: "total proton production", 204: "total deuteron production", 205: "total triton production",
+    206: "total ³He production", 207: "total α production",
 }
 TO_LEVELS = {50: "n′", 600: "p", 650: "d", 700: "t", 750: "³He", 800: "α"}         # 50 + k, 600 + k ...: leaving level k
 

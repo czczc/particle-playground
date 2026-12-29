@@ -111,7 +111,7 @@
         `<text class="nm" y="${end ? -6 : -1}">${u.z === 0 ? esc(u.name) : `<tspan class="a" dy="-7">${u.a}${st.m}</tspan><tspan dy="7">${esc(u.sym)}</tspan>`}</text>` +
         `<text class="hl" y="${end ? 8 : 16}">${esc(hl)}</text>${end ? `<text class="yl" y="21"></text>` : ''}` +
         (out.some(e => e.end === 'fission') ? badge('fission') : '') + (out.some(e => e.end === 'unknown') ? badge('unknown') : '') +
-        (more ? `<text class="more" x="${TW / 2 + 4}" y="${-TH / 2 + 9}"><title>${more} rarer branch${more > 1 ? 'es' : ''} not drawn: watch more atoms</title>+${more}</text>` : '') + `</g>`);
+        (more ? `<text class="more" x="${TW / 2 + 4}" y="${-TH / 2 + 9}"><title>${more} rarer branch${more > 1 ? 'es' : ''} not drawn</title>+${more}</text>` : '') + `</g>`);
     });
     const svg = $('#net'); svg.innerHTML = parts.join('') + labels.join('');   // percentages last, so no tile covers one
     svg.classList.toggle('fresh', fresh && !still); if (fresh && !still) setTimeout(() => svg.classList.remove('fresh'), 2600);
@@ -151,7 +151,7 @@
 
   function readouts() {
     const n = N();
-    $('#atoms-out').innerHTML = n === Infinity ? 'every route, as shares' : `10${E.sup(atomsExp)} atoms${atomsExp ? `, about ${E.massText(n, net.start.u.a)}` : ''}`.replace(/^10⁰ atoms/, '1 atom');
+    $('#atoms-out').innerHTML = n === Infinity ? 'shares' : `10${E.sup(atomsExp)} atoms${atomsExp ? `, about ${E.massText(n, net.start.u.a)}` : ''}`.replace(/^10⁰ atoms/, '1 atom');
     $('#time-out').textContent = tLog === Infinity ? 'in the end' : `after ${E.timeShort(tLog, 2)}`;
     $('#atoms').setAttribute('aria-valuetext', $('#atoms-out').textContent); $('#time').setAttribute('aria-valuetext', $('#time-out').textContent);
   }
@@ -174,11 +174,11 @@
     for (const r of edges) { const f = E.family(r.e.code).main; if (f in tally) tally[f] += r.f; if (r.e.en) mev += r.f * r.e.en.q / 1000; else noQ += r.f; }
     // the gamma rays of everything that has decayed so far, strongest first
     const gl = E.chainLines(net, ev.gone), glShown = gl.filter(l => seen(l.x)).slice(0, 14);
-    const gammaTable = linesState !== 'ready' ? (linesState === 'loading' ? '<h2>γ rays</h2><p class="note">Loading the γ rays…</p>' : '') : !gl.length ? '' : `<h2>γ rays ${tLog === Infinity ? '' : 'so far'} <span>strongest first</span></h2>
+    const gammaTable = linesState !== 'ready' ? (linesState === 'loading' ? '<h2>γ rays</h2><p class="note">Loading γ rays…</p>' : '') : !gl.length ? '' : `<h2>γ rays ${tLog === Infinity ? '' : 'so far'}</h2>
        <table><thead><tr><th class="r">keV</th><th>after</th><th class="r">${n === Infinity ? 'per 100 atoms' : 'photons'}</th></tr></thead><tbody>
        ${glShown.map(l => `<tr data-n="${l.from}"><td class="r">${l.e}</td><td>${nameHTML(net.nodes[l.from].st)} ${modeCell(l.code)}</td><td class="r">${n === Infinity ? E.fig(l.x * 100, 4) : E.count(n * l.x)}</td></tr>`).join('')}
        </tbody></table>
-       <p class="note">${gl.length > glShown.length ? `${gl.length - glShown.length} weaker lines are in Copy table. ` : ''}From the ENSDF decay datasets; once the chain is in step with its parent this is also the yield per decay of the parent.${gl.relative ? ` ${gl.relative} decay${gl.relative > 1 ? 's have' : ' has'} only relative intensities in ENSDF and ${gl.relative > 1 ? 'are' : 'is'} not counted.` : ''}</p>`;
+       <p class="note">${gl.length > glShown.length ? `${gl.length - glShown.length} weaker lines are in Copy table. ` : ''}From ENSDF decay datasets. In secular equilibrium this is also the yield per decay of the parent.${gl.relative ? ` ${gl.relative} decay${gl.relative > 1 ? 's have' : ' has'} only relative intensities in ENSDF and ${gl.relative > 1 ? 'are' : 'is'} not counted.` : ''}</p>`;
     const given = [['alpha', 'α'], ['beta', 'β⁻'], ['ec', 'ε or β⁺']].filter(x => tally[x[0]] > 5e-5).map(x => `${E.fig(tally[x[0]], 4)} ${x[1]}`);
     $('#ledger').innerHTML =
       `<h2>Where the atoms are <span>${tLog === Infinity ? 'in the end' : 'after ' + E.timeShort(tLog, 2)}</span></h2>
@@ -186,15 +186,15 @@
        ${hereRows.map(r => `<tr data-n="${r.k}"><td>${nameHTML(r.nd.st)}${r.nd.kind === 'stable' ? ' <i>stable</i>' : r.nd.kind === 'nodecay' ? ' <i>no decay listed</i>' : ''}</td><td class="r">${amount(r.x)}</td>${rates ? `<td class="r">${rate(r)}</td>` : ''}</tr>`).join('')}
        ${extra.map(r => `<tr><td><i>${r.label}</i></td><td class="r">${amount(r.x)}</td>${rates ? '<td></td>' : ''}</tr>`).join('')}
        </tbody></table>
-       <h2>Decays ${tLog === Infinity ? '' : 'so far'} <span>most frequent first</span></h2>
+       <h2>Decays ${tLog === Infinity ? '' : 'so far'}</h2>
        <table><thead><tr><th>step</th><th>mode</th><th class="r">branch</th><th class="r">Q, keV</th><th class="r">${n === Infinity ? 'of all' : 'decays'}</th></tr></thead><tbody>
        ${shown.map(r => `<tr data-e="${r.k}"><td>${stepName(r.e)}</td><td>${modeCell(r.e.code)}</td><td class="r">${branchText(r.e)}</td><td class="r">${qText(r.e.en)}</td><td class="r">${amount(r.f)}</td></tr>`).join('')}
        </tbody></table>
        ${gammaTable}
-       <p class="note"><b>Per starting atom${tLog === Infinity ? '' : ', so far'}:</b> ${given.length ? given.join(', ') + ' decays; ' : ''}${mev < 0.01 ? E.count(mev) : E.fig(mev, 4)} MeV released (the sum of Q${noQ > 1e-12 ? ', fission and unlisted products not counted' : ''}).</p>
-       ${hidden - out > 0 ? `<p class="note">${hidden - out} more drawn faint: ${n === Infinity ? 'only an upper limit is given, or nothing has gone that way yet' : 'not expected yet in this time'}.</p>` : ''}
-       ${out ? `<p class="note">${out} rarer branch${out > 1 ? 'es are' : ' is'} left out (marked +): fewer than one decay expected. Watch more atoms to draw ${out > 1 ? 'them' : 'it'}.</p>` : ''}
-       <p class="note">Q is the decay energy between the two states, from NuDat's masses (≈ where a mass is from systematics). Unit of the last column: ${unit}. The whole network has ${net.nodes.length} nuclides and ${net.edges.length} branches.</p>`;
+       <p class="note"><b>Per starting atom${tLog === Infinity ? '' : ', so far'}:</b> ${given.length ? given.join(', ') + ' decays; ' : ''}${mev < 0.01 ? E.count(mev) : E.fig(mev, 4)} MeV released (the sum of Q${noQ > 1e-12 ? ', excluding fission and unlisted products' : ''}).</p>
+       ${hidden - out > 0 ? `<p class="note">${hidden - out} more drawn faint: ${n === Infinity ? 'an upper limit, or nothing yet' : 'not expected yet'}.</p>` : ''}
+       ${out ? `<p class="note">${out} rarer branch${out > 1 ? 'es are' : ' is'} marked + because fewer than one decay is expected. Watch more atoms to draw ${out > 1 ? 'them' : 'it'}.</p>` : ''}
+       <p class="note">Q is from NuDat's masses (≈ if a mass is from systematics). The last column is the ${unit}. The network has ${net.nodes.length} nuclides and ${net.edges.length} branches.</p>`;
   }
   // With a nuclide chosen, the panel is about that nuclide only: its own decays, and what decays into it.
   function nodeLedger(k) {
@@ -212,14 +212,14 @@
        <table><thead><tr><th>to</th><th>mode</th><th class="r">share</th><th class="r">Q, keV</th>${anyAlpha ? '<th class="r">α, keV</th>' : ''}</tr></thead><tbody>
        ${bs.map(b => `<tr><td>${b.to ? nameHTML(b.to) : b.end === 'fission' ? 'fragments' : '?'}</td><td>${modeCell(b.code)}</td><td class="r">${branchText(b)}</td><td class="r">${qText(b.en)}</td>${anyAlpha ? `<td class="r">${b.en && b.en.alpha != null ? E.keV(b.en.alpha) : ''}</td>` : ''}</tr>`).join('')}
        </tbody></table>
-       <p class="note">Q is the decay energy between the two states as they stand${anyAlpha ? '; the α column is what the α carries on that transition (Q less the recoil)' : ''}.${split ? ' Where one mode is listed twice, ENSDF says how many of those decays end in the isomer.' : ''}</p>` : `<h2>${nameHTML(st)} <span>${st.lt === E.STABLE ? 'is stable' : 'has no decay listed'}</span></h2>`) +
-      (linesState === 'loading' ? '<p class="note">Loading its γ rays and α lines…</p>' : '') +
-      lineTables + (lineTables ? `<p class="note">Lines are from the ENSDF decay datasets. A decay's γ rays are the prompt ones; what an isomer of the product emits later is listed under the isomer.</p>` : '') +
-      `<h2>What decays into ${nameHTML(st)} <span>in all of NuDat</span></h2>` +
+       <p class="note">Q is the decay energy between the two states${anyAlpha ? '. The α column is Q less the recoil' : ''}.${split ? ' If a mode is listed twice, one row ends in the isomer.' : ''}</p>` : `<h2>${nameHTML(st)} <span>${st.lt === E.STABLE ? 'is stable' : 'has no decay listed'}</span></h2>`) +
+      (linesState === 'loading' ? '<p class="note">Loading γ rays and α lines…</p>' : '') +
+      lineTables + (lineTables ? `<p class="note">Lines are from ENSDF decay datasets. Later γ rays from an isomer of the product are listed under the isomer.</p>` : '') +
+      `<h2>What decays into ${nameHTML(st)}</h2>` +
       (ps.length ? `<table><thead><tr><th>from</th><th>mode</th><th class="r">share</th><th class="r">Q, keV</th><th class="r">half-life</th></tr></thead><tbody>
-       ${ps.map(r => `<tr data-go="${esc(r.from.name)}" tabindex="0"><td>${nameHTML(r.from)}</td><td>${modeCell(r.b.code)}</td><td class="r">${branchText(r.b)}</td><td class="r">${qText(r.b.en)}</td><td class="r">${r.from.lt === null ? '' : E.timeShort(r.from.lt)}</td></tr>`).join('')}
-       </tbody></table><p class="note">Choose a row to start from that parent.</p>` : `<p class="note">Nothing in NuDat is listed as decaying into it.</p>`) +
-      `<p class="note">Close the card for the whole network's numbers.</p>`;
+      ${ps.map(r => `<tr data-go="${esc(r.from.name)}" tabindex="0"><td>${nameHTML(r.from)}</td><td>${modeCell(r.b.code)}</td><td class="r">${branchText(r.b)}</td><td class="r">${qText(r.b.en)}</td><td class="r">${r.from.lt === null ? '' : E.timeShort(r.from.lt)}</td></tr>`).join('')}
+      </tbody></table><p class="note">Choose a row to start from that parent.</p>` : `<p class="note">NuDat lists no decay into it.</p>`) +
+      `<p class="note">Close the card to see the whole network.</p>`;
   }
   function ledgerText() {
     const n = N(), L = [`${net.start.name} decay network, NuDat 3 file of ${E.date}; ${n === Infinity ? 'shares of the starting atoms' : '10^' + atomsExp + ' atoms'}, ${tLog === Infinity ? 'in the end' : 'after ' + E.timeShort(tLog, 2)}`, '', ['from', 'to', 'mode', 'branch %', 'Q keV', n === Infinity ? 'share of all' : 'decays'].join('\t')];
@@ -245,7 +245,7 @@
     u.iso.forEach((s, i) => { if (i + 1 !== st.s) rows.push([`Isomer, ${s[0]} keV`, `${s[1]}${s[2] ? ', ' + s[2] : ''}${s[4] ? '' : ' (not followed)'}`]); });
     if (u.me != null) rows.push(['Mass excess', `${u.meSyst ? '≈ ' : ''}${E.keV(u.me + st.e)} keV`]);
     if (sa) rows.push(['Specific activity', `${E.count(sa)} Bq/g`]);
-    const links = [u.z ? `<a href="../nuclide/${u.sym}-${u.a}">Its page, with every value</a>` : '',
+    const links = [u.z ? `<a href="../nuclide/${u.sym}-${u.a}">Nuclide page</a>` : '',
       u.z && u.hasLevels ? `<a href="https://www.nndc.bnl.gov/nudat3/getdataset.jsp?nucleus=${u.a}${u.sym}&amp;unc=NDS" target="_blank" rel="noopener">NuDat levels and gammas</a>` : '',
       u.z && u.hasDecay ? `<a href="https://www.nndc.bnl.gov/nudat3/decaysearchdirect.jsp?nuc=${u.a}${u.sym}&amp;unc=NDS" target="_blank" rel="noopener">NuDat decay radiation</a>` : ''].join('');
     box.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><h2>${nameHTML(st)}</h2><p class="zn">Z = ${u.z}, N = ${u.n}</p>
@@ -303,7 +303,7 @@
       if (state === 'failed') {
         const again = document.createElement('button'); again.type = 'button'; again.textContent = 'Try again';
         again.addEventListener('click', () => { loadLines(); ledger(); });
-        note.append('The γ rays and α lines could not be loaded: the site did not answer. ', again);
+        note.append('γ rays and α lines could not be loaded. The site did not answer. ', again);
       }
       ledger();
     });
@@ -323,7 +323,7 @@
     $('#legend').innerHTML = [...Object.keys(COL)].filter(f => fams.has(f)).map(f => `<li><svg viewBox="0 0 34 12" aria-hidden="true"><path d="M0 6H34" stroke="${COL[f]}" stroke-width="7"/></svg>${FAMILY[f]}</li>`).join('') +
       [...after].map(x => { const [m, a] = x.split('+'); return `<li><svg viewBox="0 0 34 12" aria-hidden="true"><path d="M0 6H34" stroke="${COL[m]}" stroke-width="8"/><path d="M0 6H34" stroke="${COL[a]}" stroke-width="2.6"/></svg>${FAMILY[m]}, then ${FAMILY[a] === 'α' ? 'an α' : FAMILY[a] === 'fission' ? 'fission' : 'a ' + FAMILY[a]}</li>`; }).join('');
   }
-  function go(text) { const u = E.find(text); const ok = u && u.modes.length > 0; $('#q').classList.toggle('miss', !ok); $('#q-note').textContent = !u ? 'Not a nuclide, or an isomer that is followed, in NuDat.' : !ok ? (u.lt === E.STABLE ? `${u.name} is stable.` : `NuDat lists no decay for ${u.name}.`) : ''; if (ok) start(u); return ok; }
+  function go(text) { const u = E.find(text); const ok = u && u.modes.length > 0; $('#q').classList.toggle('miss', !ok); $('#q-note').textContent = !u ? 'NuDat does not list this nuclide or isomer.' : !ok ? (u.lt === E.STABLE ? `${u.name} is stable.` : `NuDat lists no decay for ${u.name}.`) : ''; if (ok) start(u); return ok; }
   $('#finder').addEventListener('submit', e => { e.preventDefault(); go($('#q').value); });
   // As a name is typed the site suggests nuclides (../static/suggest.js). Kept here: the states a network can start
   // from, a nuclide's isomers that are followed after its ground state, each with its half-life as this page has it.
@@ -339,7 +339,7 @@
   $('#fit').addEventListener('click', fit);
   // ---- find ----
   const found = (head, rows, count, what) => {
-    $('#find-out').innerHTML = count ? `<p class="note">${count > rows.length ? `The nearest ${rows.length} of ${count}` : count} ${count === 1 ? what.slice(0, -1) : what}, nearest first. Choose a row to open its network.</p><table><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p class="note">Nothing in NuDat matches.</p>';
+    $('#find-out').innerHTML = count ? `<p class="note">${count > rows.length ? `The nearest ${rows.length} of ${count}` : count} ${count === 1 ? what.slice(0, -1) : what} sorted by distance. Choose a row to open its network.</p><table><thead><tr>${head}</tr></thead><tbody>${rows.join('')}</tbody></table>` : '<p class="note">Nothing in NuDat matches.</p>';
     $('#find-out').scrollTop = 0;
   };
   $('#findbtn').addEventListener('click', () => $('#find').showModal());
@@ -358,7 +358,7 @@
       $('#find-out').innerHTML = '<p class="note">Searching…</p>';
       E.byLine(kind === 'gamma' ? 'g' : 'a', e0, win, +$('#dk-i').value).then(res => {
         if (mine === asked) found(`<th class="r">keV</th><th class="r">per 100 decays</th><th>decay</th><th class="r">half-life</th>`, res.map(r => `<tr data-go="${esc(r.st.name)}" tabindex="0"><td class="r">${r.e}</td><td class="r">${r.i < 0 ? 'rel. ' : ''}${E.fig(Math.abs(r.i), 4)}</td><td>${nameHTML(r.st)} → ${r.to && r.to !== 'fission' ? nameHTML(r.to) : '?'} ${modeCell(r.code)}</td><td class="r">${r.st.lt === null ? '' : E.timeShort(r.st.lt)}</td></tr>`), res.total, 'lines');
-      }, () => { if (mine === asked) $('#find-out').innerHTML = '<p class="note" role="alert">The lines could not be searched: the site did not answer. Find again to retry.</p>'; });
+      }, () => { if (mine === asked) $('#find-out').innerHTML = '<p class="note" role="alert">The search failed because the site did not answer. Find again to retry.</p>'; });
     } else {
       const res = E.byDecay(kind, e0, win);
       found(`<th>decay</th><th class="r">Q, keV</th><th class="r">share</th><th class="r">half-life</th>`, res.slice(0, 300).map(r => `<tr data-go="${esc(r.st.name)}" tabindex="0"><td>${nameHTML(r.st)} → ${nameHTML(r.b.to)} ${modeCell(r.b.code)}</td><td class="r">${r.b.en.approx ? '≈ ' : ''}${E.keV(r.e)}</td><td class="r">${branchText(r.b)}</td><td class="r">${r.st.lt === null ? '' : E.timeShort(r.st.lt)}</td></tr>`), res.length, 'decays');
@@ -383,7 +383,7 @@
   addEventListener('hashchange', () => { const u = E.find(decodeURIComponent(location.hash.slice(1))); if (u && u !== net.start && u.modes.length) start(u, true); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && sel !== null && !$('#about').open) card(null); });
 
-  $('#about-data').innerHTML = `Every number is from <a href="https://www.nndc.bnl.gov/nudat3/" target="_blank" rel="noopener">NuDat 3</a> (National Nuclear Data Center, Brookhaven National Laboratory): the file its chart of nuclides is drawn from, dated ${new Date(E.date + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`;
+  $('#about-data').innerHTML = `Data from <a href="https://www.nndc.bnl.gov/nudat3/" target="_blank" rel="noopener">NuDat 3</a> (National Nuclear Data Center, Brookhaven National Laboratory), chart file of ${new Date(E.date + 'T12:00:00Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}.`;
   const first = E.find(decodeURIComponent(location.hash.slice(1)));
   start(first && first.modes.length ? first : E.find('238U'), true);
   window.__ewd = { E, get net() { return net; }, get ev() { return ev; }, start, card, setAtoms: v => { atomsExp = v; $('#atoms').value = v; relay(); }, setTime: v => { tLog = v; if (v !== Infinity) $('#time').value = v; update(); }, fit, ledgerText };

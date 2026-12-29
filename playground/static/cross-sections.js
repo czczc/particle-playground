@@ -85,7 +85,7 @@ function plot(figure) {
       again.type = 'button';
       again.addEventListener('click', () => load(box));
       note.setAttribute('role', 'alert');
-      note.replaceChildren(`The curve for ${box.dataset.name} could not be loaded: the site did not answer. `, again);
+      note.replaceChildren(`The curve for ${box.dataset.name} could not be loaded. The site did not answer. `, again);
     }
     draw();
   }
@@ -171,7 +171,7 @@ function plot(figure) {
     scale.hair.replaceChildren();
     const values = scale.list.map(d => (cross == null ? null : at(d.c, cross)));
     [...legend.children].forEach((li, k) => { li.lastChild.textContent = cross == null ? '' : values[k] == null ? 'none here' : barns(Math.exp(values[k])); });
-    where.textContent = cross == null ? 'Point at the plot, or use the arrow keys on it, to read the curves at an energy.' : `At ${energy(Math.exp(cross), 5)}`;
+    where.textContent = cross == null ? 'Point at the plot or use the arrow keys to read the curves.' : `At ${energy(Math.exp(cross), 5)}`;
     if (cross == null) return;
     const x1 = scale.X(cross).toFixed(1);
     scale.hair.append(el('line', { x1, x2: x1, y1: M.t, y2: scale.H - M.b }));

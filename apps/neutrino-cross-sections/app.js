@@ -6,15 +6,15 @@
   'use strict';
   const X = window.NXS, C = X.constants, $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
   // what a neutrino can hit, in a fixed order, each with its colour (style.css) and its words
-  const GROUPS = [['electron', 1, 'an electron'], ['nucleus', 2, 'a whole nucleus'], ['quasi', 3, 'a nucleon, turned over'],
-    ['res', 4, 'a nucleon, excited'], ['deep', 5, 'a nucleon, broken up'], ['neutral', 6, 'the neutrino flying on'], ['all', 0, 'all charged-current, added up']];
+  const GROUPS = [['electron', 1, 'electron'], ['nucleus', 2, 'coherent'], ['quasi', 3, 'quasi-elastic'],
+    ['res', 4, 'resonance'], ['deep', 5, 'deep inelastic'], ['neutral', 6, 'neutral current'], ['all', 0, 'total charged current']];
   const COLOUR = Object.fromEntries(GROUPS.map(g => [g[0], g[1]]));
   const MARK = { cc: 'circle', qe: 'up', e: 'diamond' };
   const SUB = { nue: ['ν', 'e'], nuebar: ['ν̄', 'e'], numu: ['ν', 'μ'], numubar: ['ν̄', 'μ'] };
   const PER = { electron: 'electron', nucleus: 'nucleus', nucleon: 'nucleon', neutron: 'neutron', proton: 'proton' };
   // roughly where the neutrinos of each source are, GeV, and the row of the chart's head each is written in
   const SOURCES = [['the Sun', 1e-4, 1.88e-2, 0], ['reactors', 1.8e-3, 8e-3, 1], ['supernovae', 5e-3, 5e-2, 2], ['accelerator beams', 0.2, 300, 0],
-    ['the atmosphere', 0.1, 1e5, 1], ['the LHC', 100, 5e3, 2], ['the cosmos, at IceCube', 1e4, 1e7, 0]];
+    ['the atmosphere', 0.1, 1e5, 1], ['the LHC', 100, 5e3, 2], ['cosmic, at IceCube', 1e4, 1e7, 0]];
   const WITHIN = 1.1;           // a measurement counts as "at" the crosshair within this factor of it, or with the crosshair in its bin
   const LISTED = 600;
   const L = 70, R = 16, T = 50, B = 44;
@@ -112,7 +112,7 @@
     $('#whole').hidden = !state.zoom;
     drawn = null;
     const unit = state.per ? 'cm²/GeV' : 'cm²';
-    $('#caption').textContent = visible.length ? `Cross sections of a ${label(state.nu)}, ${state.per ? 'divided by its energy, in cm²/GeV' : 'in cm²'}, against its energy: solid curves are calculated here, broken ones are GENIE’s or a published table’s, points are measured` : 'Tick something for the neutrino to hit.';
+    $('#caption').textContent = visible.length ? `Cross sections of ${label(state.nu)} ${state.per ? 'divided by its energy, in cm²/GeV' : 'in cm²'} against energy. Solid curves are calculated here. Broken curves are from GENIE or a published table. Points are measured` : 'Tick a process to draw it.';
     if (!visible.length) { read(); numbers(); return; }
 
     const full = [X.BOTTOM, X.TOP], x = state.zoom || full, sx = scale(true, x[0], x[1]);
@@ -129,7 +129,7 @@
     const kept = s => { const top = Math.max(...s.line.map(q => up(q.s, q.E))); return s.from > X.BOTTOM && state.ylog ? s.line.filter(q => up(q.s, q.E) > top / 1e4) : s.line; };
     const values = [...visible.filter(s => s.calc).flatMap(s => kept(s).map(q => [up(q.s, q.E), up(q.s, q.E)])),
       ...inside.map(({ q }) => [up(Math.max(q.s - q.dn, q.s / 2), q.E), up(Math.min(q.s + q.up, q.s * 2), q.E)])];
-    if (!values.length) { $('#caption').textContent += '. Nothing in this part of the chart.'; read(); numbers(); return; }
+    if (!values.length) { $('#caption').textContent += '. Nothing in this range.'; read(); numbers(); return; }
     const y = bounds(Math.min(...values.map(v => v[0])), Math.max(...values.map(v => v[1])), state.ylog);
     if (!state.ylog) y[0] = 0;
     const sy = scale(state.ylog, y[0], y[1]), py = v => H - B - (H - T - B) * sy.f(v);
@@ -149,7 +149,7 @@
       last = px(v) + half;
       text.append(g('text', { x: px(v), y: H - B + 18, 'text-anchor': px(v) > W - R - 24 ? 'end' : px(v) < L + 16 ? 'start' : 'middle' }, words));
     }
-    text.append(g('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle' }, 'energy of the neutrino'));
+    text.append(g('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle' }, 'neutrino energy'));
     text.append(g('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, `cross section${state.per ? ' ÷ energy' : ''}, ${unit}`));
     // along the top: roughly where each source's neutrinos are
     const head = g('g', { 'aria-hidden': 'true' });
@@ -243,7 +243,7 @@
     if (pick) { ring.setAttribute('cx', drawn.px(pick.q.E)); ring.setAttribute('cy', drawn.py(up(pick.q.s, pick.q.E))); }
     ring.setAttribute('visibility', pick && inView ? 'visible' : 'hidden');
     const said = pick ? `${pick.s.calc ? '' : 'Measured, '}${pick.q.reaction || pick.s.word} at ${energy(pick.q.E, 4)}: ${sigma(pick.q)} cm² for one ${one(pick.s, pick.q)}${pick.q.target ? ` of ${pick.q.target}` : ''}`
-      : `Nothing drawn reaches ${energy(E, 4)}.`;
+      : `No curve reaches ${energy(E, 4)}.`;
     $('#at').textContent = said;
     clearTimeout(saying);
     saying = setTimeout(() => { $('#say').textContent = said; }, 700);          // read out once the crosshair has come to rest
@@ -265,21 +265,21 @@
   // it is in words for the neutrino chosen, and what its mark is made of
   const lep = () => ({ nue: 'e⁻', nuebar: 'e⁺', numu: 'μ⁻', numubar: 'μ⁺' }[state.nu]);
   const KINDS = [
-    ['electron', 1, () => `${label(state.nu)} e⁻ → ${label(state.nu)} e⁻: an electron knocked forward`, ['shower0'], 'off an electron'],
-    ['muon', 1, () => 'νμ e⁻ → μ⁻ νe: an electron turned into a muon', ['track0'], 'an electron turned into a muon'],
+    ['electron', 1, () => `${label(state.nu)} e⁻ → ${label(state.nu)} e⁻, a recoiling electron`, ['shower0'], 'off an electron'],
+    ['muon', 1, () => 'νμ e⁻ → μ⁻ νe', ['track0'], 'νμ e⁻ → μ⁻ νe'],
     ['resonance', 1, () => 'ν̄e e⁻ → W⁻ → hadrons, μ or τ: a W made', ['burst'], 'a W made'],
-    ['coherent', 2, () => 'the whole nucleus recoils, and nothing else', ['dot'], 'off a whole nucleus'],
-    ['free', 3, () => `${label(state.nu)} p → ${lep()} n on a proton of hydrogen`, ['lepton', 'blip'], 'on a proton of hydrogen'],
-    ['capture', 3, () => 'νe ⁴⁰Ar → e⁻ ⁴⁰K*: a bound neutron turned into a proton, the nucleus left excited', ['lepton', 'blip', 'blip2'], 'a bound neutron turned into a proton'],
-    ['ccqe', 3, () => `quasi-elastic: ${X.anti(state.nu) ? `${label(state.nu)} p → ${lep()} n` : `${label(state.nu)} n → ${lep()} p`} in the nucleus`, () => X.anti(state.nu) ? ['lepton'] : ['lepton', 'stub'], 'quasi-elastic'],
-    ['ccmec', 3, () => `${lep()} and two nucleons at once (2p2h)`, ['lepton', 'stub', 'stub2'], 'off two nucleons at once'],
-    ['ccres', 4, () => `${lep()} and a resonance, which gives a pion`, ['lepton', 'stub', 'pion'], 'a resonance made'],
-    ['ccdis', 5, () => `${lep()} and a nucleon broken up`, ['lepton', 'spray'], 'a nucleon broken up'],
-    ['ccother', 0, () => `${lep()} and something rarer: a pion off the whole nucleus, charm, a hyperon`, ['lepton', 'pion'], 'rarer charged-current kinds'],
-    ['ncel', 6, () => 'neutral current, elastic: a nucleon knocked, the neutrino flying on', ['stub'], 'neutral current, elastic'],
-    ['ncother', 6, () => 'neutral current, the rest: pions or a nucleon broken up, the neutrino flying on', ['spray'], 'neutral current, the rest'],
+    ['coherent', 2, () => 'coherent scattering, a recoiling nucleus', ['dot'], 'coherent scattering'],
+    ['free', 3, () => `${label(state.nu)} p → ${lep()} n on hydrogen`, ['lepton', 'blip'], 'on hydrogen'],
+    ['capture', 3, () => 'νe ⁴⁰Ar → e⁻ ⁴⁰K*', ['lepton', 'blip', 'blip2'], 'νe ⁴⁰Ar → e⁻ ⁴⁰K*'],
+    ['ccqe', 3, () => `quasi-elastic with ${X.anti(state.nu) ? `${label(state.nu)} p → ${lep()} n` : `${label(state.nu)} n → ${lep()} p`}`, () => X.anti(state.nu) ? ['lepton'] : ['lepton', 'stub'], 'quasi-elastic'],
+    ['ccmec', 3, () => `${lep()} and two nucleons (2p2h)`, ['lepton', 'stub', 'stub2'], 'two nucleons (2p2h)'],
+    ['ccres', 4, () => `${lep()} and a resonance, usually with a pion`, ['lepton', 'stub', 'pion'], 'resonance production'],
+    ['ccdis', 5, () => `${lep()} and a broken-up nucleon`, ['lepton', 'spray'], 'deep inelastic'],
+    ['ccother', 0, () => `${lep()} with coherent pion, charm or hyperon production`, ['lepton', 'pion'], 'rarer charged current'],
+    ['ncel', 6, () => 'neutral-current elastic, a recoiling nucleon', ['stub'], 'neutral current, elastic'],
+    ['ncother', 6, () => 'other neutral current, with pions or a broken-up nucleon', ['spray'], 'other neutral current'],
   ];
-  const FROM = { here: 'calculated here', marley: 'calculated here from MARLEY’s strengths', genie: 'GENIE', table: 'the published table' };
+  const FROM = { here: 'calculated here', marley: 'calculated here from MARLEY\'s strengths', genie: 'GENIE', table: 'published table' };
   // the mark of one interaction in a cell w by h, the neutrino coming in from the left: a path for its lines and one
   // for its dots. `r` gives numbers between 0 and 1, so that no two marks are quite alike
   function mark(parts, x, y, w, h, r) {
@@ -335,17 +335,17 @@
     }
 
     const per = v => fig(v / got.nucleons, 3), share = v => v >= 0.9995 ? '100%' : v < 0.0005 ? '<0.1%' : `${(v * 100).toFixed(1)}%`;
-    head.replaceChildren(el('tr', {}, ...['What happens', 'Of 100', 'Share', 'For one nucleon, cm²', 'From'].map(t => el('th', { scope: 'col' }, t))));
+    head.replaceChildren(el('tr', {}, ...['Process', 'Of 100', 'Share', 'Per nucleon, cm²', 'From'].map(t => el('th', { scope: 'col' }, t))));
     body.replaceChildren(...rows.map(r => el('tr', {},
       el('th', { scope: 'row' }, glyph(r), r.words), el('td', {}, String(r.n)), el('td', {}, share(r.share)), el('td', {}, per(r.s)), el('td', { class: 'words' }, FROM[r.from]))));
-    foot.replaceChildren(el('tr', {}, el('th', { scope: 'row' }, 'Everything counted'), el('td', {}, '100'), el('td', {}, '100%'), el('td', {}, per(got.total)), el('td', { class: 'words' }, '')));
+    foot.replaceChildren(el('tr', {}, el('th', { scope: 'row' }, 'Total'), el('td', {}, '100'), el('td', {}, '100%'), el('td', {}, per(got.total)), el('td', { class: 'words' }, '')));
     const most = [...rows].sort((a, b) => b.share - a.share).slice(0, 3).filter(r => r.n).map(r => `${r.short} (${r.n})`);
     const needs = X.forOne(m, got.total);
-    $('#hundred-cap').textContent = `Of every 100 ${l} of ${energy(E, 3)} that interact in ${m.name}, ${rows.length > most.length ? 'the most are' : 'there are'}: ${list(most)}. `
-      + `For one interaction in a kiloton of it, ${needs >= 1 ? `${needs >= 100 ? grouped(needs, 2) : fig(needs, 2)} ${l} must cross each square centimetre` : `one ${l} must cross every ${fig(1 / needs, 2)} cm²`}.`;
+    $('#hundred-cap').textContent = `In ${m.name} at ${energy(E, 3)}, the main ${l} processes are ${list(most)}. `
+      + `One interaction in a kiloton takes ${needs >= 1 ? `${needs >= 100 ? grouped(needs, 2) : fig(needs, 2)} ${l} per cm²` : `one ${l} per ${fig(1 / needs, 2)} cm²`}.`;
     $('#hundred-note').textContent = E < X.GENIE.from
-      ? `Below ${energy(X.GENIE.from)} this leaves out what a neutrino does to a nucleon bound in a nucleus, for which the page has a prediction only for νe on argon (MARLEY’s): so the shares of what is listed are upper limits, except in hydrogen.`
-      : E > X.GENIE.to ? `Above ${energy(X.GENIE.to, 3)} the nucleons are counted as isoscalar ones from the published table, charged and neutral current, without its parts.` : `From ${energy(X.GENIE.from)} to ${energy(X.GENIE.to, 3)} what happens on a nucleus is GENIE’s prediction (tune ${X.data.genie.tune}), not a measurement.`;
+      ? `Below ${energy(X.GENIE.from)} the bound nucleons are left out, except for νe on argon. The shares shown are upper limits, except in hydrogen.`
+      : E > X.GENIE.to ? `Above ${energy(X.GENIE.to, 3)} the shares are for isoscalar nucleons from the published table.` : `From ${energy(X.GENIE.from)} to ${energy(X.GENIE.to, 3)} interactions on nuclei are GENIE predictions (tune ${X.data.genie.tune}).`;
     const slider = $('#energy'), f = Math.log(E / X.BOTTOM) / Math.log(X.TOP / X.BOTTOM);
     if (document.activeElement !== slider || Math.abs(slider.value / 1000 - f) > 0.0006) slider.value = Math.round(f * 1000);
     slider.setAttribute('aria-valuetext', energy(E, 3));
@@ -368,7 +368,7 @@
     }
     const curves = rows.length;
     rows.push(...drawn.points);
-    $('#numbers-note').textContent = `${curves} value${curves === 1 ? '' : 's'} of the curves at round energies, and ${drawn.points.length} measured point${drawn.points.length === 1 ? '' : 's'} in view${rows.length > LISTED ? `; the ${LISTED} of lowest energy are listed` : ''}.`;
+    $('#numbers-note').textContent = `${curves} value${curves === 1 ? '' : 's'} from the curves and ${drawn.points.length} measured point${drawn.points.length === 1 ? '' : 's'} in view${rows.length > LISTED ? `. The ${LISTED} of lowest energy are listed` : ''}.`;
     if (!box.open) return;
     head.append(el('tr', {}, ...['What happens', 'For one', 'Energy, GeV', 'Cross section, cm²', '+', '−', 'From'].map(h => el('th', { scope: 'col' }, h))));
     for (const { q, s } of rows.sort((a, b) => a.q.E - b.q.E).slice(0, LISTED)) {
@@ -385,7 +385,7 @@
     all = X.series(state.nu, state.material);
     state.at.q = null;
     const n = all.filter(s => !s.calc).reduce((sum, s) => sum + s.points.length, 0), m = mat(), k = X.inside(m);
-    $('#nu-note').textContent = n ? `${n} measured points are here for ${label(state.nu)}.` : `Nothing measured is here for ${label(state.nu)}: everything drawn is calculated.`;
+    $('#nu-note').textContent = n ? `${n} measured points for ${label(state.nu)}.` : `No measurements for ${label(state.nu)}.`;
     $('#material-note').textContent = `${m.density} g/cm³: ${fig(k.electrons, 3)} electrons and ${fig(k.nucleons, 3)} nucleons in a cubic centimetre${k.free ? `, ${fig(k.free, 3)} of them the protons of hydrogen` : ''}.`;
     draw();
   }

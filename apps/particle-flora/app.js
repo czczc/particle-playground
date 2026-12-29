@@ -37,7 +37,7 @@
   const formula = (code, ds) => F.nameHTML(code) + ' &rarr; ' + ds.map(F.nameHTML).join(' + ');
 
   /* ---------- the title and the notes that are counted, not typed ---------- */
-  $('#lede').innerHTML = `The ${rows.length} particles of the Particles app, with the 2026 numbers of the Particle Data Group for the ${rows.filter(p => p.src).length} it lists. The ${grown.length} that decay are grown from their branching ratios and set out in order of mass, from ${F.nameHTML(grown[0].pdg)} at ${num(grown[0].m)}&nbsp;GeV to ${F.nameHTML(grown[grown.length - 1].pdg)} at ${num(grown[grown.length - 1].m)}&nbsp;GeV.`;
+  $('#lede').innerHTML = `The ${rows.length} particles of the Particles app, with 2026 PDG numbers for the ${rows.filter(p => p.src).length} it lists. The ${grown.length} that decay are shown in order of mass, from ${F.nameHTML(grown[0].pdg)} at ${num(grown[0].m)}&nbsp;GeV to ${F.nameHTML(grown[grown.length - 1].pdg)} at ${num(grown[grown.length - 1].m)}&nbsp;GeV.`;
   $('#key-pmin').textContent = Math.round(1 / PMIN_BED);
   {
     const key = [['flower', 22, 'a photon'], ['berry', 11, 'an electron'], ['hip', 2212, 'a proton'], ['nut', 2112, 'a neutron']];
@@ -47,10 +47,10 @@
     }
     const li = el('li', 'wide'), trio = el('span', 'trio');
     for (const code of [12, 14, 16]) { const c = el('canvas'); F.icon(c, 'seed', code, 28); trio.append(c); }
-    li.append(trio, el('span', '', `a neutrino, a winged seed already let go: ${F.nameHTML(12)} blue, ${F.nameHTML(14)} green, ${F.nameHTML(16)} red`));
+    li.append(trio, el('span', '', `a neutrino, drawn as a winged seed. ${F.nameHTML(12)} blue, ${F.nameHTML(14)} green, ${F.nameHTML(16)} red`));
     ul.append(li);
     const lt = el('li', 'wide'), c = el('canvas'); F.icon(c, 'tendril', 1, 34);
-    lt.append(c, el('span', '', 'a quark, gluon or diquark: the table stops there and leaves the rest to the generator'));
+    lt.append(c, el('span', '', 'a quark, gluon or diquark, where the table stops'));
     ul.append(lt);
   }
   {
@@ -58,14 +58,14 @@
     const offSum = grown.filter(p => Math.abs(p.live.reduce((s, c) => s + c.br, 0) - 1) > 1e-3);
     const partonic = grown.filter(p => [...F.harvest(p.pdg).keys()].some(k => F.organ(k) === 'tendril'));
     const items = [
-      `${partonic.length} of the ${grown.length} plants end somewhere in quarks, gluons or diquarks, which the generator would dress into hadrons. The table stops there, and so do the tendrils.`,
-      `${noWidth.length} of the ${grown.length} have no width, because the PDG gives none or only a limit or because the particle is hypothetical, so no mean life or flight length can be given for those.`,
-      `${F.nameHTML(n.pdg)} is listed with no decay channels, so here it is a nut that keeps, though its sheet gives the PDG&rsquo;s mean life.`,
-      `The old table had ${F.nameHTML(h.pdg)} at ${num(h.src.om)}&nbsp;GeV. It now stands at ${num(h.m)}&nbsp;GeV and has the WW* and ZZ* channels it lacked. What the PDG leaves unmeasured is shared between gg and cc&#773; as the Standard Model expects.`,
-      `${F.nameHTML(a0.pdg)} is the a<sub>0</sub>(980). Its code in the table, ${a0.pdg}, now belongs to the a<sub>0</sub>(1450) in the PDG&rsquo;s numbering.`,
-      `None of the ${rows.filter(p => p.cls === 'Sparticle').length} sparticles has a branching ratio above 0 (${rows.filter(p => p.cls === 'Sparticle' && p.dec.length).length} have channels listed, every one at 0). They are in the seed drawer.`,
+      `${partonic.length} of the ${grown.length} plants end partly in quarks, gluons or diquarks. The table does not follow their hadronization.`,
+      `${noWidth.length} of the ${grown.length} have no width in the PDG, so no mean life or flight length is given.`,
+      `${F.nameHTML(n.pdg)} is listed without decay channels, so it is drawn as a nut. Its sheet gives the PDG&rsquo;s mean life.`,
+      `The old table had ${F.nameHTML(h.pdg)} at ${num(h.src.om)}&nbsp;GeV. It is now at ${num(h.m)}&nbsp;GeV with the WW* and ZZ* channels added. Unmeasured channels are shared between gg and cc&#773; as in the Standard Model.`,
+      `${F.nameHTML(a0.pdg)} is the a<sub>0</sub>(980). In the PDG&rsquo;s current numbering its code, ${a0.pdg}, belongs to the a<sub>0</sub>(1450).`,
+      `None of the ${rows.filter(p => p.cls === 'Sparticle').length} sparticles has a branching ratio above 0. They are in the seed drawer.`,
     ];
-    for (const p of offSum) items.push(`The branching ratios of ${F.nameHTML(p.pdg)} add to ${num(p.live.reduce((s, c) => s + c.br, 0), 5)}; they are drawn as listed.`);
+    for (const p of offSum) items.push(`The branching ratios of ${F.nameHTML(p.pdg)} add to ${num(p.live.reduce((s, c) => s + c.br, 0), 5)} and are drawn as listed.`);
     $('#oddities').innerHTML = items.map(t => '<li>' + t + '</li>').join('');
   }
 
@@ -105,7 +105,7 @@
     btn.type = 'button';
     btn.style.setProperty('--w', w + 'px');
     btn.dataset.code = p.pdg;
-    btn.setAttribute('aria-label', `${p.name}, ${num(p.m)} GeV, ${p.live.length} decay channels. Open its sheet.`);
+    btn.setAttribute('aria-label', `${p.name}, ${num(p.m)} GeV, ${p.live.length} decay channels`);
     const canvas = el('canvas');
     btn.append(canvas, el('span', 'cap', `<span class="nm">${F.nameHTML(p.pdg)}</span><span class="ms">${num(p.m)}&nbsp;GeV</span>`));
     parent.append(btn);
@@ -223,10 +223,10 @@
     const hypoCodes = new Set([7, 8, 17, 18, 33, 64, 65, 66]);
     const genCodes = new Set([28, 29, 110, 210, 220, 330, 440, 2110, 2210]);
     const groups = [
-      ['The seven that every plant here ends in', p => ends.includes(p.pdg)],
+      ['Stable end products', p => ends.includes(p.pdg)],
       ['Quarks, the gluon and diquarks', p => !hypoCodes.has(p.pdg) && (p.pdg <= 5 || p.pdg === 21 || F.family(p.pdg) === 'diquark')],
       ['Generator codes and diffractive states', p => F.family(p.pdg) === 'gen' || genCodes.has(p.pdg)],
-      ['Hypothetical particles with no branching ratio above zero', () => true],
+      ['Hypothetical particles without decays', () => true],
     ];
     const left = new Set(seeds), box = $('#drawer');
     for (const [title, test] of groups) {
@@ -236,13 +236,13 @@
       g.append(el('h3', '', `${title} (${mine.length})`), row);
       for (const p of mine) {
         const b = el('button', 'seedbtn', F.nameHTML(p.pdg));
-        b.type = 'button'; b.dataset.code = p.pdg; b.setAttribute('aria-label', p.name + '. Open its sheet.');
+        b.type = 'button'; b.dataset.code = p.pdg; b.setAttribute('aria-label', p.name + '. Open its sheet');
         if (ends.includes(p.pdg)) { const c = el('canvas'); F.icon(c, F.organ(p.pdg), p.pdg, 26); b.prepend(c); }
         row.append(b);
       }
       box.append(g);
     }
-    $('#drawer-lede').innerHTML = `The other ${seeds.length} rows: nothing grows from them, because the table gives them no decay channel with a branching ratio above zero. Each still has its sheet.`;
+    $('#drawer-lede').innerHTML = `The other ${seeds.length} rows have no decay channel with a branching ratio above zero. They still have sheets.`;
     box.addEventListener('click', e => { const b = e.target.closest('.seedbtn'); if (b) openSheet(+b.dataset.code); });
   }
 
@@ -319,7 +319,7 @@
       ['Decay channels', p.dec.length + (p.dec.length !== p.live.length ? ` listed, ${p.live.length} with a branching ratio above 0` : '')]]
       .map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join('');
     $('#sheet-life').innerHTML = p.w > 0
-      ? `From the width: mean life &#8463;/&Gamma; = <b>${sci(F.HBAR / p.w)}&thinsp;s</b>, c&tau; = <b>${metres(F.HBARC / p.w)}</b>.`
+      ? `Mean life from the width is &#8463;/&Gamma; = <b>${sci(F.HBAR / p.w)}&thinsp;s</b> and c&tau; = <b>${metres(F.HBARC / p.w)}</b>.`
       : (isPlant ? 'No width is given, so no mean life.' : '');
     $('#kin').hidden = !(p.m > 0);
     $('#kin').previousElementSibling.hidden = !(p.m > 0);
@@ -344,7 +344,7 @@
       for (const [k, v] of rest) { const li = el('li'), c = el('canvas'); F.icon(c, 'bud', k, 26); li.append(c, el('span', '', F.nameHTML(k)), el('span', '', v.toFixed(3))); ul.append(li); }
       if (loose >= 0.0005) {
         const li = el('li', 'all'), c = el('canvas'); F.icon(c, 'tendril', 1, 26);
-        li.append(c, el('span', '', 'quarks, gluons, diquarks left undressed'), el('span', '', loose.toFixed(3)));
+        li.append(c, el('span', '', 'quarks, gluons and diquarks'), el('span', '', loose.toFixed(3)));
         ul.append(li);
       }
     }
@@ -355,15 +355,15 @@
     $('#sheet-ch').innerHTML = p.live.map(c => `<tr data-i="${c.i}" tabindex="0"><td>${c.br}</td><td>${formula(code, c.ds)}${c.src ? `<small>${c.src[1] ? 'PDG: ' + c.src[1] : ''}${c.src[1] && c.src[2] ? '; ' : ''}${c.src[2]}</small>` : p.src ? '<small>old table</small>' : ''}</td></tr>`).join('');
     const zero = p.dec.length - p.live.length;
     $('#sheet-ch-note').textContent = zero ? `${zero} more ${zero === 1 ? 'is' : 'are'} listed with branching ratio 0 and ${zero === 1 ? 'is' : 'are'} not drawn.` : '';
-    if (p.live.some(c => c.src)) $('#sheet-ch-note').textContent += ' The PDG\u2019s values are used where it has the channel; the others keep their old proportions and fill what is left, so that all add to 1.';
+    if (p.live.some(c => c.src)) $('#sheet-ch-note').textContent += ' PDG values are used where available. The other channels are scaled so that all add to 1.';
     const pin = p.src && !/^Q00[1-5]$|^S011$/.test(p.src.id);
-    $('#sheet-links').innerHTML = (p.src ? `<a href="../particle/${p.src.id}">Its page, with every value</a>` : '') +
-      (pin ? `<a href="../particle-pins/index.html#p=${p.src.id}">Its pin on the chart of particles</a>` : '') +
-      `<a href="${APP}${p.pdg}/" target="_blank" rel="noopener">The old row in the Particles app</a>` +
-      (p.dec.length ? `<a href="${APP}${p.pdg}/decays/" target="_blank" rel="noopener">Its decay list there</a>` : '');
+    $('#sheet-links').innerHTML = (p.src ? `<a href="../particle/${p.src.id}">Particle page</a>` : '') +
+      (pin ? `<a href="../particle-pins/index.html#p=${p.src.id}">Particle Pins</a>` : '') +
+      `<a href="${APP}${p.pdg}/" target="_blank" rel="noopener">Row in the Particles app</a>` +
+      (p.dec.length ? `<a href="${APP}${p.pdg}/decays/" target="_blank" rel="noopener">Decay list there</a>` : '');
     $('#mount-note').innerHTML = isPlant
       ? `Point at any part to read it. Paths rarer than 1 in ${Math.round(1 / PMIN_SHEET)} are bare hairs.`
-      : 'Nothing grows from this row: the table gives it no decay channel with a branching ratio above zero.';
+      : 'The table has no decay channel with a branching ratio above zero for this particle.';
 
     fillKin();
     if (!sheet.open) sheet.showModal();
@@ -414,7 +414,7 @@
       b.classList.remove('bad');
     }
     $('#sheet-flight').innerHTML = p.w > 0 && p.m > 0
-      ? `At this speed it flies &gamma;&beta;c&tau; = <b>${metres(Math.sinh(Y) * F.HBARC / p.w)}</b> before decaying, on average.`
+      ? `At this speed the mean flight length &gamma;&beta;c&tau; is <b>${metres(Math.sinh(Y) * F.HBARC / p.w)}</b>.`
       : '';
   }
   for (const b of boxes) {
@@ -436,13 +436,13 @@
     const rootName = F.nameHTML(cur.p.pdg);
     if (s.kind === 'branch' || s.kind === 'hair') {
       h += `${formula(s.code, s.ch.ds)}<br>branching ratio ${s.ch.br}`;
-      if (S[s.parent].parent >= 0) h += `; on this path in ${share(s.w)} of ${rootName} decays`;
-      if (s.kind === 'hair') h += '<br><em>too rare to follow further here</em>';
+      if (S[s.parent].parent >= 0) h += `, on this path in ${share(s.w)} of ${rootName} decays`;
+      if (s.kind === 'hair') h += '<br><em>too rare to follow further</em>';
     } else if (s.parent < 0) {
-      h += `the ${rootName} itself, in flight`;
+      h += `the ${rootName} in flight`;
     } else {
       h += `on this path in ${share(s.w)} of ${rootName} decays`;
-      if (s.organ === 'cut') h += '<br><em>it decays further; too rare to follow here</em>';
+      if (s.organ === 'cut') h += '<br><em>decays further, too rare to follow</em>';
       else if (s.organ === 'tendril') h += '<br><em>the table stops at quarks</em>';
       else if (s.organ) h += '<br><em>does not decay in this table</em>';
     }

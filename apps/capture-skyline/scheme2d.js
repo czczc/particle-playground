@@ -56,8 +56,8 @@
     text(tx, 30 - 5, a1, { size: 9.5, bold: true }); tx += a1.length * CW * 9.5; text(tx, 30, sym, { size: big, bold: true }); tx += sym.length * CW * big + 8;
     text(tx, 30, 'levels fed by', { size: 10.5 }); tx += 13 * CW * 10.5 + 8;
     text(tx, 30 - 4, a0, { size: 8, bold: true }); tx += a0.length * CW * 8; text(tx, 30, sym + '(n,gamma), thermal neutrons', { size: 10.5, bold: true });
-    text(24, 44, 'ENSDF dataset ' + d.dsid + '.  Energies in keV.  Intensities: ' + (s.nr != null ? 'photons per 100 captures' : 'relative (the dataset has no normalization)') + '.', { size: 7, color: GREY });
-    const total = s.trans.length, what = cut <= 0 ? 'all ' + shown.length + ' placed gamma rays' : shown.length + ' of ' + total + ' placed gamma rays: those ' + (m.walk ? 'taken in at least ' + num(cut * 100, 2) + '% of captures' : 'at least ' + num(cut * 100, 2) + '% as strong as the strongest');
+    text(24, 44, 'ENSDF dataset ' + d.dsid + '.  Energies in keV.  Intensities: ' + (s.nr != null ? 'photons per 100 captures' : 'relative') + '.', { size: 7, color: GREY });
+    const total = s.trans.length, what = cut <= 0 ? 'all ' + shown.length + ' placed gamma rays' : shown.length + ' of ' + total + ' placed gamma rays, ' + (m.walk ? 'taken in at least ' + num(cut * 100, 2) + '% of captures' : 'at least ' + num(cut * 100, 2) + '% as strong as the strongest');
     text(24, 54, 'Shown: ' + what + (s.unplaced ? '; ' + s.unplaced + ' more are not placed in the scheme' : '') + '.', { size: 7, color: GREY });
 
     // levels
@@ -78,8 +78,8 @@
       text(x + FS * 0.33, top0 - 6, lab(t), { rot: 90, color: INK });
     });
     text(x0, top0 - band - 2 + 7, 'energy  intensity', { size: 6.5, color: GREY });
-    text(24, H - 20, 'Level energies and spins as written in ENSDF (NNDC archive of 7 December 2026); intensities are the dataset\'s, as in CapGam.', { size: 6.5, color: GREY });
-    text(24, H - 11, 'Levels are drawn at their energies, pushed apart where they would touch. Arrow thickness follows ' + (m.walk ? 'the share of captures that take it.' : 'intensity.'), { size: 6.5, color: GREY });
+    text(24, H - 20, 'Level energies, spins and intensities from ENSDF (NNDC archive of 7 December 2026).', { size: 6.5, color: GREY });
+    text(24, H - 11, 'Levels that would overlap are moved apart. Arrow thickness follows ' + (m.walk ? 'the share of captures.' : 'intensity.'), { size: 6.5, color: GREY });
     return { W, H, P, shown: shown.length, levels: levels.length, name: a1 + sym };
   }
 

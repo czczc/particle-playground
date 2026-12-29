@@ -18,7 +18,7 @@ export async function ask(address, where, what) {
     again.textContent = 'Try again';
     again.addEventListener('click', () => location.reload());
     where.setAttribute('role', 'alert');
-    where.replaceChildren(`${what[0].toUpperCase()}${what.slice(1)} could not be loaded: the site did not answer. `, again);
+    where.replaceChildren(`${what[0].toUpperCase()}${what.slice(1)} could not be loaded. The site did not answer. `, again);
     throw e;
   }
 }

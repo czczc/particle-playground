@@ -289,35 +289,35 @@
       key, group, calc: true, source: 'here', word, per, from, to, ref, ...extra,
       at: E => { if (!(E >= from && E <= to)) return null; const s = f(E); return s && (typeof s === 'object' ? { E, ...s } : { E, s }); },
     });
-    curve('electron', 'electron', `${l} e⁻ → ${l} e⁻`, 'electron', BOTTOM, TOP, E => electron(nu, E), 'Calculated here: elastic scattering off an electron');
-    if (nu === 'numu') curve('muon', 'electron', 'νμ e⁻ → μ⁻ νe', 'electron', muonThreshold(), TOP, E => muon(E), 'Calculated here: the electron turned into a muon');
+    curve('electron', 'electron', `${l} e⁻ → ${l} e⁻`, 'electron', BOTTOM, TOP, E => electron(nu, E), 'Elastic scattering off an electron');
+    if (nu === 'numu') curve('muon', 'electron', 'νμ e⁻ → μ⁻ νe', 'electron', muonThreshold(), TOP, E => muon(E), 'νμ e⁻ → μ⁻ νe');
     if (nu === 'nuebar') curve('resonance', 'electron', 'ν̄e e⁻ → W⁻ → anything', 'electron', windowW[0], windowW[1], E => resonance(E),
-      'Calculated here: the W made at rest, the Glashow resonance, between √s = 40 and 160 GeV', { peak: resonanceAt() });
+      'Glashow resonance, between √s = 40 and 160 GeV', { peak: resonanceAt() });
     curve('coherent', 'nucleus', `${l} ${nucleus.sym} → ${l} ${nucleus.sym}`, 'nucleus', BOTTOM, TOP, E => coherent(E, nucleus),
-      `Calculated here: coherent scattering off a whole nucleus of ${nucleus.sym}-${nucleus.a}`, { atom: nucleus });
+      `Coherent scattering off ${nucleus.sym}-${nucleus.a}`, { atom: nucleus });
     const argon = mat.atoms.find(a => a.z === D.marley.z);
     if (nu === 'nue' && argon) curve('capture', 'quasi', 'νe ⁴⁰Ar → e⁻ ⁴⁰K*', 'nucleus', captureThreshold(), GENIE.from, E => capture(E),
-      'Calculated here by MARLEY’s formula from its table of strengths (MARLEY 1.2, S. Gardiner, Comput. Phys. Commun. 269, 108123 (2021))', { atom: argon, source: 'marley' });
+      'MARLEY\'s formula and strengths (MARLEY 1.2, S. Gardiner, Comput. Phys. Commun. 269, 108123 (2021))', { atom: argon, source: 'marley' });
     curve('quasi', 'quasi', reaction[nu], anti(nu) ? 'proton' : 'neutron', Math.max(BOTTOM, quasiThreshold(nu)), 100, E => quasi(nu, E),
-      `Calculated here: ${nu === 'nuebar' ? 'inverse beta decay, and above it quasi-elastic scattering,' : 'quasi-elastic scattering'} on a free ${anti(nu) ? 'proton' : 'neutron'}`);
+      `${nu === 'nuebar' ? 'inverse beta decay or quasi-elastic scattering' : 'quasi-elastic scattering'} on a free ${anti(nu) ? 'proton' : 'neutron'}`);
     const who = 'Cooper-Sarkar, Mertsch and Sarkar, JHEP 08 (2011) 042 · arXiv:1106.3723, table ' + (anti(nu) ? '2' : '1');
     const lepton = { nue: 'e⁻', nuebar: 'e⁺', numu: 'μ⁻', numubar: 'μ⁺' }[nu];
-    curve('deep', 'deep', `${l} N → ${lepton} X`, 'nucleon', D.deep.nu[0][0], TOP, E => deep(nu, 'cc', E), `Not calculated here: ${who}`, { table: true, source: 'table' });
-    curve('neutral', 'neutral', `${l} N → ${l} X`, 'nucleon', D.deep.nu[0][0], TOP, E => deep(nu, 'nc', E), `Not calculated here: ${who}`, { table: true, source: 'table' });
+    curve('deep', 'deep', `${l} N → ${lepton} X`, 'nucleon', D.deep.nu[0][0], TOP, E => deep(nu, 'cc', E), `${who}`, { table: true, source: 'table' });
+    curve('neutral', 'neutral', `${l} N → ${l} X`, 'nucleon', D.deep.nu[0][0], TOP, E => deep(nu, 'nc', E), `${who}`, { table: true, source: 'table' });
     // GENIE on the nuclei of the material: for one nucleon of it, the quasi-elastic part for one neutron (ν) or proton (ν̄)
-    const gen = `Not calculated here: GENIE ${G.release}, tune ${G.tune}`, all = nucleons(mat), struck = unit(mat, a => anti(nu) ? a.z : a.a - a.z), hit = anti(nu) ? 'proton' : 'neutron';
+    const gen = `GENIE ${G.release}, tune ${G.tune}`, all = nucleons(mat), struck = unit(mat, a => anti(nu) ? a.z : a.a - a.z), hit = anti(nu) ? 'proton' : 'neutron';
     const from = (key, group, word, per, n, kinds, what) => curve(key, group, word, per, GENIE.from, GENIE.to, E => genieIn(mat, nu, kinds, E) / n, `${gen}: ${what}`, { source: 'genie', of: mat.name });
     from('g-qe', 'quasi', `${reaction[nu]}, bound`, hit, struck, ['cc:qe'], 'quasi-elastic');
-    from('g-mec', 'quasi', `${l} N N → ${lepton} N N`, 'nucleon', all, ['cc:mec'], 'off two nucleons at once (2p2h)');
+    from('g-mec', 'quasi', `${l} N N → ${lepton} N N`, 'nucleon', all, ['cc:mec'], 'two nucleons (2p2h)');
     from('g-res', 'res', `${l} N → ${lepton} N π`, 'nucleon', all, ['cc:res'], 'through a resonance');
-    from('g-dis', 'deep', `${l} N → ${lepton} X, in pieces`, 'nucleon', all, ['cc:dis'], 'deep inelastic');
-    from('g-cc', 'all', `${l} → ${lepton}, all told`, 'nucleon', all, CC, 'every charged-current process on a nucleon or nucleus');
-    from('g-nc', 'neutral', `${l} → ${l}, all told`, 'nucleon', all, NC, 'every neutral-current process on a nucleon or nucleus but the nucleus recoiling whole');
+    from('g-dis', 'deep', `${l} N → ${lepton} X`, 'nucleon', all, ['cc:dis'], 'deep inelastic');
+    from('g-cc', 'all', `${l} → ${lepton} total`, 'nucleon', all, CC, 'total charged current per nucleon or nucleus');
+    from('g-nc', 'neutral', `${l} → ${l} total`, 'nucleon', all, NC, 'total neutral current per nucleon or nucleus, without coherent scattering');
     return out;
   }
   // the measurements of a neutrino, one series a kind: its points in the order of their energy. A point given as a
   // cross section divided by the energy is multiplied by its energy, errors and all
-  const KINDS = { cc: ['deep', 'charged current, everything', 'nucleon'], qe: ['quasi', 'quasi-elastic', null], e: ['electron', 'elastic, off an electron', 'electron'] };
+  const KINDS = { cc: ['deep', 'total charged current', 'nucleon'], qe: ['quasi', 'quasi-elastic', null], e: ['electron', 'electron elastic', 'electron'] };
   function measured(nu) {
     const out = [];
     for (const [kind, [group, word, per]] of Object.entries(KINDS)) {

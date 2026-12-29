@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>One capture at a time</title>
-<meta name="description" content="A neutron capture followed event by event: the level scheme as a ladder, a marble that falls from shelf to shelf, and a wall where each capture leaves a stack of blocks, one per gamma ray. The splits differ; every stack is as tall as the ladder.">
+<meta name="description" content="Neutron captures followed one at a time. A marble falls down the level scheme, and each fall is a gamma ray.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;700&family=JetBrains+Mono:wght@400;600&family=Fraunces:opsz,wght@9..144,600&display=swap" rel="stylesheet">
@@ -27,7 +27,7 @@
     <button type="button" class="fold" aria-expanded="true" title="Fold this card">–</button>
   </header>
   <div class="body">
-    <p class="rule">The ladder is a nucleus that has just caught a slow neutron. Each <b>shelf</b> is a level it can rest on; it starts on the red one at the top. A marble falls from shelf to shelf, and <b>every fall is a gamma ray</b>. Each capture leaves a <b>stack of blocks</b>, one per fall. The splits differ; every stack is as tall as the ladder.</p>
+    <p class="rule">The ladder is a nucleus that has captured a slow neutron. Each <b>shelf</b> is a level. A marble starts on the red shelf at the top and falls from level to level. <b>Each fall is a gamma ray</b> and adds a block to that capture's <b>stack</b>.</p>
     <label for="q">Target nucleus</label>
     <input id="q" type="text" autocomplete="off" spellcheck="false" placeholder="Ar40, chlorine, Fe…">
     <ul class="hits" id="hits"></ul>
@@ -35,7 +35,7 @@
     <div class="run">
       <button type="button" id="b-one" class="main">Catch one neutron</button>
       <button type="button" id="b-auto" aria-pressed="false">Keep catching</button>
-      <button type="button" id="b-fast" aria-pressed="false" title="Skip the marble and stack ten captures a second">Fast</button>
+      <button type="button" id="b-fast" aria-pressed="false" title="Skip the marble and run ten captures a second">Fast</button>
       <button type="button" id="b-1000">1,000 at once</button>
       <button type="button" id="b-clear">Clear</button>
     </div>
@@ -64,12 +64,12 @@
 <dialog id="about" closedby="any" aria-labelledby="about-h">
   <h2 id="about-h">About this view</h2>
   <ul>
-    <li>CapGam lists gamma rays without saying which level each one leaves. The ladders here come from the same datasets in ENSDF (NNDC's archive of 7 December 2026), where every gamma ray sits under its level.</li>
-    <li>A capture is a random walk: from each shelf the marble takes one of the ways down, with odds in proportion to the listed intensities (photons plus conversion electrons). A dark block is a fall that gave a conversion electron in place of a gamma ray.</li>
-    <li>Every simulated capture starts with a listed primary. Where the dataset's primaries add up to fewer than 100 per 100 captures, the missing ones are not invented; the card says how many are listed.</li>
-    <li>A pale block is energy left over: the marble reached a level from which the dataset lists no way down.</li>
-    <li>Gamma rays leave in no particular direction here, and their angular correlations are not modelled.</li>
-    <li>A block's height is the distance between two levels: the gamma ray's energy plus the recoil of the nucleus, a fraction of a keV.</li>
+    <li>CapGam does not say which level a gamma ray leaves. The ladders use the same datasets in ENSDF (7 December 2026), which do.</li>
+    <li>From each level the marble takes one of the listed ways down. The odds follow the listed intensities (photons plus conversion electrons). A dark block is a conversion electron.</li>
+    <li>Each simulated capture starts with a listed primary gamma ray. The card shows how many primaries are listed per 100 captures.</li>
+    <li>A pale block is leftover energy. The marble reached a level with no listed way down.</li>
+    <li>Angular correlations are not modelled.</li>
+    <li>A block's height is the level spacing, which is the gamma ray's energy plus a small nuclear recoil.</li>
   </ul>
   <form method="dialog"><button autofocus>Close</button></form>
 </dialog>
@@ -345,7 +345,7 @@ function ledger(ev, shown) {
   box.append(el('span', 'op', '='), el('b', '', keV1(sum) + ' keV'));
   const recoil = ev.steps.reduce((a, s) => a + s.t.E * s.t.E / (2 * S.A * 931494.10242), 0);
   if (ev.end === 'ground') box.append(el('span', 'of', '+ ' + (recoil >= 0.05 ? recoil.toFixed(1) : recoil.toPrecision(1)) + ' keV recoil, of ' + keV1(D.sn) + ' keV released'));
-  else if (ev.end === 'stuck') box.append(el('span', 'of', '· stopped on the ' + keV1(ev.at.e) + ' keV level: no way down is listed'));
+  else if (ev.end === 'stuck') box.append(el('span', 'of', '· stopped on the ' + keV1(ev.at.e) + ' keV level, which has no listed way down'));
   else box.append(el('span', 'of', '· the last gamma ray fits no listed level'));
 }
 function renderFacts(g) {
@@ -357,8 +357,8 @@ function renderFacts(g) {
   row('Reaches the ground', (st.reach * 100).toFixed(1) + '% of walks');
   row('Gamma rays per capture', st.photons.toFixed(2));
   box.append(dl);
-  if (st.coverage != null && (st.coverage < 90 || st.coverage > 110)) box.append(el('p', 'warn', st.coverage < 90 ? 'Most captures in this nucleus pass through levels too close together to resolve, and their gamma rays are not listed one by one. What plays here is the resolved part only.' : 'The listed primaries add up to more than 100 per 100 captures, so this dataset\'s scale is not per capture.'));
-  if (st.stuck.length && st.stuckP > 0.005) { const s0 = st.stuck[0]; box.append(el('p', 'note', (st.stuckP * 100).toFixed(1) + '% of walks stop early, most often on the ' + keV1(s0.level.e) + ' keV level, from which no gamma ray is listed.')); }
+  if (st.coverage != null && (st.coverage < 90 || st.coverage > 110)) box.append(el('p', 'warn', st.coverage < 90 ? 'Most captures in this nucleus pass through closely spaced levels whose gamma rays are not listed individually. Only the resolved part is shown.' : 'The listed primaries add up to more than 100 per 100 captures, so these intensities are not per capture.'));
+  if (st.stuck.length && st.stuckP > 0.005) { const s0 = st.stuck[0]; box.append(el('p', 'note', (st.stuckP * 100).toFixed(1) + '% of walks stop early, most often on the ' + keV1(s0.level.e) + ' keV level, which has no listed gamma ray.')); }
 }
 function renderTally() {
   const body = $('#t-body'); body.replaceChildren();
@@ -371,7 +371,7 @@ function renderTally() {
   for (let k = 0; k <= maxK; k++) { if (k === 0 && !count.mult.get(0)) continue; const v = count.mult.get(k) || 0, col = el('div', 'col'), bar = el('i'); bar.style.height = (v / peak * 100) + '%'; col.append(bar, el('span', '', String(k))); col.title = v + ' captures gave ' + k + ' gamma rays'; bars.append(col); }
   body.append(el('h3', '', 'Gamma rays per capture' + (n ? ': ' + (count.photons / n).toFixed(2) + ' so far, ' + S.stats.photons.toFixed(2) + ' expected' : '')), bars);
   // the commonest routes
-  body.append(el('h3', '', 'Commonest routes: expected, and seen so far'));
+  body.append(el('h3', '', 'Commonest routes, expected and seen'));
   for (const r of CAS.routes(S, 6)) {
     const p = el('div', 'route'), chips = el('span', 'chips'); r.path.forEach(t => chips.append(chip({ t, kind: 'gamma' })));
     const seen = count.route.get(r.path.map(t => t.id).join('>')) || 0;
@@ -382,7 +382,7 @@ function renderTally() {
   const tb = el('table'), hr = el('tr'); ['Gamma ray, keV', 'CapGam', 'expected', 'so far'].forEach(h => hr.append(el('th', '', h))); tb.append(hr);
   for (const t of lines) { const tr = el('tr'), c0 = el('td'); c0.append(chip({ t, kind: 'gamma' })); tr.append(c0, el('td', '', S.nr == null ? '–' : fmtNum(t.ri * t.share * S.nr, 3)), el('td', '', fmtNum(t.flow * t.photon * 100, 3)), el('td', '', n ? fmtNum((count.line.get(t.id) || 0) / n * 100, 3) : '–')); tb.append(tr); }
   body.append(el('h3', '', 'Per 100 captures'), tb);
-  if (S.stats.coverage != null) body.append(el('p', 'note', 'CapGam counts per 100 real captures. The walk shares every capture among the ' + fmtNum(S.stats.coverage, 3) + ' per 100 whose primary is listed, and follows each level\'s own branching.'));
+  if (S.stats.coverage != null) body.append(el('p', 'note', 'CapGam counts per 100 captures. The walk covers only the ' + fmtNum(S.stats.coverage, 3) + ' per 100 with a listed primary.'));
 }
 
 /* ---------- the level scheme, flat, and as a PDF ---------- */
@@ -397,7 +397,7 @@ function openScheme() {
   if (!S || !S.trans.length) return;
   const walk = window.SCHEME2D.measure(S).walk, box = $('#sch-cuts'); box.replaceChildren();
   $('#sch-h').replaceChildren('Level scheme of ', nuc(D.a + 1, D.sym));
-  $('#sch-what').textContent = walk ? 'Gamma rays taken in this share of captures:' : 'Gamma rays this strong, against the strongest:';
+  $('#sch-what').textContent = walk ? 'Gamma rays in at least this share of captures' : 'Gamma rays at least this strong, relative to the strongest';
   for (const [cut, name] of CUTS) {
     const n = window.SCHEME2D.count(S, cut), b = el('button', '', name + ' (' + n + ')');
     b.type = 'button'; b.dataset.cut = cut; b.onclick = () => { schCut = cut; drawScheme(); }; box.append(b);
@@ -499,7 +499,7 @@ function choose(d) {
   }, () => {
     if (mine !== asked) return;
     const p = el('p', 'warn'), again = el('button', '', 'Try again'); again.type = 'button'; again.onclick = () => choose(d); p.setAttribute('role', 'alert');
-    p.append('The level scheme of ', nuc(d.a + 1, d.sym), ' could not be loaded: the site did not answer. ', again);
+    p.append('The level scheme of ', nuc(d.a + 1, d.sym), ' could not be loaded. The site did not answer. ', again);
     if (D) p.append(' The room still shows ', nuc(D.a, D.sym), ' + n.');
     facts.replaceChildren(p);
   });

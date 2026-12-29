@@ -31,7 +31,7 @@
     /* Sources. A photon source is a nuclide whose lines the site has (ENDF/B-VIII.1 decay data): `ask` is the nuclide
        to ask for, `isomer` which of its files. A neutron source is one energy in eV, or the fission spectrum. */
     const GAMMAS = [
-      { id: 'cs137', name: '¹³⁷Cs', ask: 'Ba-137', isomer: 1, note: 'Its 662 keV line is ¹³⁷ᵐBa’s, the 2.6-minute daughter: the lines are that isomer’s, per decay of it.' },
+      { id: 'cs137', name: '¹³⁷Cs', ask: 'Ba-137', isomer: 1, note: 'These are the lines of the daughter ¹³⁷ᵐBa (2.6 min), per decay of it.' },
       { id: 'co60', name: '⁶⁰Co', ask: 'Co-60' },
       { id: 'am241', name: '²⁴¹Am', ask: 'Am-241' },
       { id: 'tc99m', name: '⁹⁹ᵐTc', ask: 'Tc-99', isomer: 1 },
@@ -352,7 +352,7 @@
   else {
     root.SHIELD = make(root.NIM, async piece => {
       const answer = await fetch('../api/shielding/' + piece, { signal: AbortSignal.timeout(30000) }).catch(() => null);
-      if (!answer || !answer.ok) throw new Error('The photon cross sections could not be loaded: the site did not answer.');
+      if (!answer || !answer.ok) throw new Error('The photon cross sections could not be loaded.');
       return answer.json();
     });
   }

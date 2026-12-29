@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>A Flora of the Particle Table</title>
-<meta name="description" content="The table behind the Particles app, grown as a herbarium: each particle that decays is a plant whose forks are its decay channels, as thick as their branching ratios, on one long sheet in order of mass. A speed lever folds every plant forward the way a boost folds its decay products.">
+<meta name="description" content="Particle decays drawn as a herbarium. Each particle is a plant whose forks are its decay channels, with widths set by the branching ratios. Plants are in order of mass, and a speed lever shows the effect of a boost.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=IM+Fell+English:ital@0;1&family=IM+Fell+English+SC&family=Pinyon+Script&display=swap" rel="stylesheet">
@@ -13,14 +13,14 @@
 </head>
 <body>
 
-<main id="scroll" tabindex="0" aria-label="The flora: one long sheet, in order of mass. Scroll sideways.">
+<main id="scroll" tabindex="0" aria-label="The flora in order of mass. Scroll sideways.">
 
   <section class="plate title" id="top">
     <p class="over">Tab. I</p>
     <h1><span class="script">A Flora</span> <span class="of">of the</span> <span class="sc">Particle Table</span></h1>
     <p class="lede" id="lede"></p>
-    <p class="hand">Scroll sideways. Move the speed lever below and every plant folds. Choose a plant to take it out on its own sheet.</p>
-    <p class="src">Grown from the table of the <a href="https://www.phy.bnl.gov/twister/bee/particles/">Particles app</a>, unaltered.</p>
+    <p class="hand">Scroll sideways to see more plants. Move the speed lever to boost them. Choose a plant to open its sheet.</p>
+    <p class="src">From the table of the <a href="https://www.phy.bnl.gov/twister/bee/particles/">Particles app</a>.</p>
   </section>
 
   <div id="front"></div>
@@ -29,18 +29,16 @@
     <h2 id="key-h">How to read a plant</h2>
     <ol class="grammar">
       <li><b>A stem</b> is a particle in flight.</li>
-      <li><b>Where a stem forks</b>, each fork is one decay channel, as thick as its branching ratio: the cross-sections of the forks add up to the stem&rsquo;s, as Leonardo noted of trees.</li>
-      <li><b>At a dark knot</b> the daughters of that channel leave together. A daughter that decays grows on as a stem; one that does not ends as one of these.</li>
+      <li><b>A fork</b> is a decay channel. Its width shows the branching ratio.</li>
+      <li><b>A dark knot</b> is where the daughters of a channel leave. Daughters that decay grow on as stems. The others end as one of these.</li>
     </ol>
     <ul class="organs" id="organ-key"></ul>
-    <p class="fine">Drawn open, in outline: the antiparticle. A bare hair: a path rarer than 1 in <span id="key-pmin">250</span>, not followed further.</p>
+    <p class="fine">An outline marks an antiparticle. A bare hair is a path rarer than 1 in <span id="key-pmin">250</span>.</p>
     <ul class="washes">
       <li><i style="--c:#5f7d3c"></i>lepton</li><li><i style="--c:#94803c"></i>meson</li><li><i style="--c:#8a5234"></i>baryon</li>
       <li><i style="--c:#4f6f7d"></i>W, Z, Higgs</li><li><i style="--c:#7d5f80"></i>hypothetical</li><li><i style="--c:#77765f"></i>quark, generator code</li>
     </ul>
-    <p class="fine"><b>Speed.</b> Every specimen is drawn flying up the sheet at the one speed set on the rule below. At rest its channels open all round. In flight every direction folds forward as light&rsquo;s would,
-      tan&thinsp;&frac12;&theta; = e<sup>&minus;y</sup>&thinsp;tan&thinsp;&frac12;&theta;*, with y the rapidity, and the first stem, the particle&rsquo;s own flight, lengthens with &beta;&gamma;.
-      Angles and lengths are a drawing of the table, not a simulation of events.</p>
+    <p class="fine"><b>Speed.</b> All plants fly up the sheet at the speed set on the rule below. Directions fold forward as for light, tan&thinsp;&frac12;&theta; = e<sup>&minus;y</sup>&thinsp;tan&thinsp;&frac12;&theta;*, where y is the rapidity. The first stem lengthens with &beta;&gamma;. This is a drawing and not a simulation of events.</p>
   </section>
 
   <div id="bed"></div>
@@ -53,12 +51,11 @@
 
   <section class="plate colophon" id="about" aria-labelledby="about-h">
     <h2 id="about-h">About this flora</h2>
-    <p>Every plant is drawn from one row of the table behind the Particles app and the rows it points to; the rows are the app&rsquo;s, the numbers the Particle Data Group&rsquo;s of 2026 wherever it has them. A plant&rsquo;s sheet carries the app&rsquo;s own columns and its kinematics boxes, and links back to the row.</p>
-    <p>The table has the form of ROOT&rsquo;s <span class="tt">pdg_table.txt</span> (it carries ROOT&rsquo;s &ldquo;Rootino&rdquo; at code 0, which the app leaves out, and its decay types are headed PY6). It is an event generator&rsquo;s table, so some things in it will look odd in a flora:</p>
+    <p>The plants are drawn from the table behind the Particles app, updated with the Particle Data Group&rsquo;s 2026 numbers. Each sheet shows the row of the table and its kinematics.</p>
+    <p>The table has the form of ROOT&rsquo;s <span class="tt">pdg_table.txt</span> and was made for an event generator. Some entries look odd for that reason.</p>
     <ul id="oddities"></ul>
-    <p class="fine">Numbers: F. Takahashi <i>et al.</i> (Particle Data Group), Int. J. Mod. Phys. A 41, 2630011 (2026), licence CC BY 4.0. Masses, widths and mean lives are the Review&rsquo;s. A branching ratio is replaced only where the Review lists the same channel, or one that covers it; channels it does not list keep their old proportions and are scaled so that each row adds to 1. Each sheet says which is which. This is not a PDG product.</p>
-    <p class="fine">Worked out here, not in the table: mean life as &#8463;/&Gamma; where a width is given, the average yield of each end product, and the kind of each particle (from its code; the table&rsquo;s own Class column is shown on the sheet as it stands).
-      The fold with speed treats every direction as light&rsquo;s; a real decay&rsquo;s angles depend on the daughters&rsquo; masses and are different in every event.</p>
+    <p class="fine">Masses, widths, mean lives and branching ratios are from F. Takahashi <i>et al.</i> (Particle Data Group), Int. J. Mod. Phys. A 41, 2630011 (2026), CC BY 4.0. Channels that the Review does not list keep their old proportions and are scaled so that each row adds to 1. This is not a PDG product.</p>
+    <p class="fine">Mean life is computed as &#8463;/&Gamma; where a width is given. End-product yields are also computed here.</p>
   </section>
 </main>
 
@@ -67,7 +64,7 @@
 <form id="desk" autocomplete="off" aria-label="Controls">
   <a class="home" href="#top">A Flora of the Particle Table</a>
   <div class="lever">
-    <label for="speed">Speed of every specimen</label>
+    <label for="speed">Speed of all plants</label>
     <input id="speed" type="range" min="0" max="3" step="0.005" value="1.0986">
     <output id="speed-out" for="speed"></output>
     <span class="presets">
@@ -109,7 +106,7 @@
     <p class="derived" id="sheet-flight"></p>
 
     <div id="sheet-harvest-box">
-      <h2>What one decay leaves, on average</h2>
+      <h2>Average products of one decay</h2>
       <ul class="harvest" id="sheet-harvest"></ul>
     </div>
 

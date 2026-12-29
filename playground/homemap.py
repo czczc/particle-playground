@@ -22,19 +22,19 @@ PLACES = [
     # (name, the nuclide's N and Z, the label's corner in N and Z, the side of its corner the label is on, apps)
     ("Gadolinium-157", 93, 64, 62, 69, "left", ["capture-skyline"]),
     ("Lead-208", 126, 82, 95, 88.5, "left", ["shielding"]),
-    ("Iron-56, where it starts", 30, 26, 24, 42, "left", ["s-process"]),
+    ("Iron-56", 30, 26, 24, 42, "left", ["s-process"]),
     ("Uranium-238", 146, 92, 156, 89, "right", ["decay-chains"]),
-    ("Iodine-137, a fission product", 84, 53, 101, 57, "right", ["reactor-antineutrinos"]),
+    ("Iodine-137", 84, 53, 101, 57, "right", ["reactor-antineutrinos"]),
     ("Argon-40", 22, 18, 62, 24.5, "right", ["neutron-in-matter", "stopping-power", "neutrino-cross-sections"]),
-    ("Hydrogen, the proton", 0, 1, 25, 7.5, "right", ["hadron-cross-sections"]),
+    ("Hydrogen", 0, 1, 25, 7.5, "right", ["hadron-cross-sections"]),
 ]
 WHOLE = "chart-of-nuclides"                                                      # the app that is the map itself
 ISLANDS = ["particle-pins", "particle-flora", "pdg-history", "pdg-playbill"]     # the apps on the particles
 
 # Where the list below the map says each app is.
 WHERE = {
-    "chart-of-nuclides": "The whole map", "capture-skyline": "At gadolinium-157", "shielding": "At lead", "s-process": "Along the valley floor",
-    "decay-chains": "Down from uranium-238", "reactor-antineutrinos": "On the two humps of fission", "neutron-in-matter": "At argon-40",
+    "chart-of-nuclides": "The whole map", "capture-skyline": "At gadolinium-157", "shielding": "At lead", "s-process": "Along the valley of stability",
+    "decay-chains": "Down from uranium-238", "reactor-antineutrinos": "At the fission products", "neutron-in-matter": "At argon-40",
     "stopping-power": "At argon-40", "neutrino-cross-sections": "At argon-40", "hadron-cross-sections": "At the proton",
     **dict.fromkeys(ISLANDS, "On the particle islands"),
 }

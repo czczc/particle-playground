@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Decay Chains: every way down from any nuclide</title>
-<meta name="description" content="The full radioactive decay chain of any nuclide or isomer, drawn as a diagram: every branch with its branching ratio and decay energy, down to the stable end, with gamma-ray and alpha lines, activities over time, and search by half-life or gamma energy. Data from NuDat 3 and ENSDF.">
+<title>Decay Chains</title>
+<meta name="description" content="Radioactive decay chain of any nuclide or isomer with branching ratios, decay energies, gamma-ray and alpha lines, and activities over time. Search by half-life or gamma energy. Data from NuDat 3 and ENSDF.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Arimo:wght@400;700&display=swap" rel="stylesheet">
@@ -14,7 +14,7 @@
 <body>
 <aside id="left">
   <h1>Decay<br> Chains</h1>
-  <p class="lede">Every way down from any nuclide: its whole decay network, from NuDat and ENSDF. A line's width is the share of atoms that go that way.</p>
+  <p class="lede">Decay network of any nuclide from NuDat and ENSDF. A line's width is the share of atoms that take it.</p>
 
   <form id="finder" data-suggest="../api/suggest?kind=nuclide&amp;limit=24">
     <label for="q">Start from</label>
@@ -34,7 +34,7 @@
     <input type="range" id="time">
     <output id="time-out" for="time"></output>
   </div>
-  <p class="how">With fewer atoms, only branches expected at least once are drawn; a + on a tile counts the rest.</p>
+  <p class="how">With fewer atoms, only branches expected at least once are drawn. A + on a tile counts the rest.</p>
   <label class="check"><input type="checkbox" id="showq"> Q (keV) on the lines</label>
 
   <ul id="legend" aria-label="Line colours"></ul>
@@ -43,7 +43,7 @@
 </aside>
 
 <main id="map">
-  <svg id="net" role="group" aria-label="Decay network. Mass number falls down the page; beta-minus decays go right, alpha decays go down."></svg>
+  <svg id="net" role="group" aria-label="Decay network. Mass number increases upwards. Beta-minus decays go right and alpha decays go down."></svg>
   <button type="button" id="fit">Fit</button>
 </main>
 
@@ -57,15 +57,15 @@
   <h2 id="about-h">About</h2>
   <p id="about-data"></p>
   <ul>
-    <li><b>Reading it.</b> Each row is one mass number, so an α decay drops four rows. Each column is one value of N − Z, so a β⁻ decay moves right and electron capture or β⁺ moves left. Rows and columns that nothing lands on are left out.</li>
-    <li><b>Isomers.</b> An isomer is a tile of its own, standing above its ground state, when NuDat gives it decay modes and it either lasts a second or does more than drop to the ground state; the rest are only listed on the card. How much of a decay ends in an isomer is worked out from the intensities in the ENSDF decay dataset. Where ENSDF has no dataset, the decay is drawn to the ground state.</li>
-    <li><b>γ rays and α lines</b> are from the ENSDF decay datasets (distribution of 7 December 2026): photons per 100 decays by that mode. A decay's list is its prompt γ rays; what an isomer of the product emits later is under the isomer. A dataset without a normalisation gives relative intensities only, and is left out of a network's γ list.</li>
-    <li><b>Shares.</b> NuDat's percentage for β⁻ (or for capture) includes the decays followed by a neutron, proton or α, which it also lists separately; the plain branch shown here is the difference. An upper limit is drawn faint and carries nothing. Where a mode has no percentage it gets what the others leave ("rest"). Percentages that add up to more than 100 are scaled down.</li>
-    <li><b>Ends.</b> A black tile is stable. A dashed tile is a nuclide for which NuDat lists no decay. A green SF badge is fission; its fragments are not followed. A grey ? is a branch whose product NuDat does not give.</li>
-    <li><b>Atoms and time.</b> The numbers are expected values for a sample that starts as the pure nuclide. A nuclide with decay modes but no half-life in NuDat is treated as decaying at once.</li>
-    <li><b>Widths.</b> A line's width is 14 units times the share to the power 0.28: a tenth of the atoms draws a line about half as wide, a hundredth about a quarter, and anything under 0.1% is a hairline with its percentage beside it.</li>
-    <li><b>Energies.</b> Q is the decay energy between the two states as they stand, worked out from NuDat's mass excesses and level energies (for ground states it agrees with the Q values NuDat lists to about 1 keV). A ≈ marks a mass taken from systematics.</li>
-    <li><b>Mass.</b> The mass beside the atom count uses the mass number in place of the atomic mass.</li>
+    <li><b>Layout.</b> Rows are mass numbers, so an α decay drops four rows. Columns are N − Z, so a β⁻ decay moves right and electron capture or β⁺ moves left. Empty rows and columns are left out.</li>
+    <li><b>Isomers.</b> An isomer has its own tile if NuDat gives it decay modes and it either lives longer than a second or decays to something other than the ground state. Other isomers are listed on the card. The share of a decay that ends in an isomer is computed from ENSDF intensities. Without an ENSDF dataset, the decay is drawn to the ground state.</li>
+    <li><b>γ rays and α lines</b> are from ENSDF decay datasets (7 December 2026), as photons per 100 decays by that mode. A decay lists its prompt γ rays. Later γ rays from an isomer are listed under the isomer. Datasets with relative intensities only are left out of the network's γ list.</li>
+    <li><b>Shares.</b> NuDat's β⁻ and capture percentages include decays followed by a neutron, proton or α, which it also lists separately. The plain branch shown here is the difference. Upper limits are drawn faint and carry no atoms. A mode without a percentage gets the remainder ("rest"). Percentages that sum to more than 100 are scaled down.</li>
+    <li><b>Ends.</b> A black tile is stable. A dashed tile has no decay listed in NuDat. A green SF badge is fission, and its fragments are not followed. A grey ? is a branch whose product NuDat does not give.</li>
+    <li><b>Atoms and time.</b> The numbers are expected values for an initially pure sample. A nuclide with decay modes but no half-life in NuDat is assumed to decay at once.</li>
+    <li><b>Widths.</b> A line's width scales as the share to the power 0.28. A share under 0.1% is drawn as a hairline with its percentage beside it.</li>
+    <li><b>Energies.</b> Q is the energy difference between the two states, computed from NuDat's mass excesses and level energies. A ≈ marks a mass from systematics.</li>
+    <li><b>Mass.</b> Sample masses are computed with the mass number instead of the atomic mass.</li>
   </ul>
   <form method="dialog"><button>Close</button></form>
 </dialog>
@@ -87,7 +87,7 @@
       <label for="dk-w">±</label><input id="dk-w" type="number" step="any" min="0" value="1" required> keV
       <label for="dk-i">at least</label><select id="dk-i"><option value="0">any intensity</option><option value="0.1">0.1 per 100 decays</option><option value="1" selected>1 per 100 decays</option><option value="10">10 per 100 decays</option></select>
       <button>Find</button></p>
-    <p class="note">γ rays and α lines are the measured ones in the ENSDF decay datasets, with their intensity per 100 decays by that mode ("rel." where ENSDF gives only relative intensities); the intensity limit applies to these. The "by Q" kinds search the decay energy between the two states, worked out from NuDat's masses.</p>
+    <p class="note">γ rays and α lines are from ENSDF decay datasets, with intensities per 100 decays by that mode ("rel." if only relative). The intensity limit applies to these. The "by Q" kinds search the decay energies computed from NuDat's masses.</p>
   </form>
   <div id="find-out" tabindex="0" role="region" aria-label="Results"></div>
   <form method="dialog"><button>Close</button></form>

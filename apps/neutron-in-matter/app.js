@@ -503,7 +503,7 @@
       } else {
         const f = tr.fate.kind;
         s = f === 'out' ? '<b>left the tank</b> with ' + C.fmtE(Ein) : f === 'through' ? '<b>came out of the far side</b> with ' + C.fmtE(Ein) + (tr.fate.clean ? ', untouched' : '')
-          : f === 'back' ? '<b>came back out of the front</b> with ' + C.fmtE(Ein) : 'still wandering after ' + C.CAP.toLocaleString('en-US') + ' collisions; given up';
+          : f === 'back' ? '<b>came back out of the front</b> with ' + C.fmtE(Ein) : 'not absorbed after ' + C.CAP.toLocaleString('en-US') + ' collisions, then stopped';
       }
       const dot = '<i style="background:' + css(Ein) + '"></i>';
       li.innerHTML = '<span class="t">' + C.fmtTime(tr.t[k]) + '</span><span>' + dot + s + '</span>';
@@ -523,7 +523,7 @@
     const dl = $('#l-rows');
     dl.textContent = '';
     if (err) { $('#l-what').textContent = ''; row(dl, 'Medium', '<span class="busy">' + err + '</span>'); return; }
-    if (!world || !tally) { $('#l-what').textContent = ''; row(dl, 'Medium', '<span class="busy">loading the cross sections…</span>'); return; }
+    if (!world || !tally) { $('#l-what').textContent = ''; row(dl, 'Medium', '<span class="busy">loading cross sections…</span>'); return; }
     const n = tally.released;
     $('#l-what').textContent = (n ? n.toLocaleString('en-US') + ' neutron' + (n > 1 ? 's' : '') : 'Neutrons') + (world.kind === 'wall' ? ' arriving with ' : ' born with ') + C.fmtE(S.E) + (tally.extra ? ', and ' + tally.extra + ' more knocked out of nuclei' : '');
     if (world.kind === 'wall') row(dl, 'Medium', world.layers.map(L => C.fmtLen(L.d) + ' of ' + lower(L.mat)).join(', then '));
@@ -531,10 +531,10 @@
     if (!n) { row(dl, 'Ends', '<span class="busy">none released yet</span>'); return; }
     const q = (a, p) => C.quantile(a, p);
     if (world.kind !== 'wall' && tally.r.length) {
-      row(dl, 'Dimensions', 'Half end within <b>' + C.fmtLen(q(tally.r, 0.5), 2) + '</b> of the start, nine in ten within <b>' + C.fmtLen(q(tally.r, 0.9), 2) + '</b>');
+      row(dl, 'Dimensions', 'Half end within <b>' + C.fmtLen(q(tally.r, 0.5), 2) + '</b> of the start, 90% within <b>' + C.fmtLen(q(tally.r, 0.9), 2) + '</b>');
     }
-    if (tally.t.length) row(dl, 'Duration', 'Half are over in <b>' + C.fmtTime(q(tally.t, 0.5), 2) + '</b>, nine in ten in <b>' + C.fmtTime(q(tally.t, 0.9), 2) + '</b>' + (world.kind === 'wall' ? ' (those that stay)' : ''));
-    row(dl, 'Collisions', 'Half have <b>' + Math.round(q(tally.n, 0.5)).toLocaleString('en-US') + '</b> or fewer; the most, ' + Math.max(...tally.n).toLocaleString('en-US'));
+    if (tally.t.length) row(dl, 'Duration', 'Half are over in <b>' + C.fmtTime(q(tally.t, 0.5), 2) + '</b>, 90% in <b>' + C.fmtTime(q(tally.t, 0.9), 2) + '</b>' + (world.kind === 'wall' ? ' (those that stay)' : ''));
+    row(dl, 'Collisions', 'Half have <b>' + Math.round(q(tally.n, 0.5)).toLocaleString('en-US') + '</b> or fewer. The maximum is ' + Math.max(...tally.n).toLocaleString('en-US'));
     const ul = el('ul');
     const add = (text, count, extra) => { const li = el('li'); li.innerHTML = '<span>' + text + (extra || '') + '</span><span>' + C.fmtPct(count / tally.ended) + '</span>'; ul.append(li); };
     const fates = tally.list();
@@ -553,10 +553,10 @@
     if (rest) add('Other ends', rest);
     const dt = el('dt', '', 'Ends'), dd = el('dd'); dd.append(ul); dl.append(dt, dd);
     if ((world.kind === 'wall' ? world.layers.map(L => L.mat) : [mat]).some(q => q.parts.some(p => p.iso.z === 18 && p.N > 0.3 * q.atoms)))
-      row(dl, 'Note', 'Near 57 keV argon is clearer in the library (a free path of 42 m) than the ARTIE experiment found (about 14 m). These threads follow the library; see About.');
+      row(dl, 'Note', 'Near 57 keV the library gives liquid argon a free path of 42 m, but the ARTIE experiment measured about 14 m. The threads follow the library.');
     if (world.kind === 'wall') {
       const ex = C.clean(world, S.E);
-      row(dl, 'Untouched', '<b>' + C.fmtPct(tally.clean / n) + '</b> crossed without a collision; exactly, e<sup>−Σd</sup> = <b>' + C.fmtPct(ex) + '</b>' +
+      row(dl, 'Untouched', '<b>' + C.fmtPct(tally.clean / n) + '</b> crossed without a collision. Expected e<sup>−Σd</sup> = <b>' + C.fmtPct(ex) + '</b>' +
         (tally.throughE.length ? '. Those that came through carry ' + C.fmtE(C.mean(tally.throughE), 2) + ' on average' : ''));
     }
   }
@@ -666,7 +666,7 @@
     if (!chartMat) return;
     const sh = C.shares(chartMat, E);
     const who = sh.who.slice(0, 3).map(w => w.iso.name + ' ' + (w.rx === 0 ? 'scattering' : w.rx === 1 ? 'capture' : w.rx === 2 ? (w.iso.xl || 'absorption') : w.rx === 3 ? 'fission' : 'inelastic') + ' ' + C.fmtPct(w.share));
-    $('#readout').innerHTML = 'At <b>' + C.fmtE(E) + '</b> the free path is <b>' + C.fmtLen(sh.free) + '</b>' + (sh.absorb > 0 ? ', and ' + C.fmtLen(1 / sh.absorb) + ' to an absorption' : '') + '. A collision there: ' + who.join(', ') + (sh.who.length > 3 ? ', …' : '') + '.';
+    $('#readout').innerHTML = 'At <b>' + C.fmtE(E) + '</b> the free path is <b>' + C.fmtLen(sh.free) + '</b>' + (sh.absorb > 0 ? ', and ' + C.fmtLen(1 / sh.absorb) + ' to an absorption' : '') + '. It collides with ' + who.join(', ') + (sh.who.length > 3 ? ', …' : '') + '.';
   }
   const chartE = e => { const r = plot.getBoundingClientRect(), x = e.clientX - r.left; return G && x >= G.m.l && x <= G.m.l + G.pw ? Math.pow(10, X0 + (x - G.m.l) / G.pw * (X1 - X0)) : null; };
   plot.addEventListener('pointermove', e => { hoverE = chartE(e); drawOverlay(); });
@@ -731,7 +731,7 @@
     if (!world || world.kind !== 'bulk' || world.box) { tip('Only where there are no walls.'); return; }
     if (!threads.length) { tip('Nothing to keep yet.'); return; }
     setGhost(threads.map(r => r.tr), lower(mat) + ', ' + C.fmtE(S.E));
-    tip('Kept. Now change the medium or the energy.');
+    tip('Kept. Now change the medium or energy.');
   };
   $('#b-link').onclick = async () => { saveHash(); try { await navigator.clipboard.writeText(location.href); tip('Link copied'); } catch (e) { tip('The link is in the address bar'); } };
 
@@ -854,27 +854,26 @@
   }
   const nIso = Object.values(C.IDX.el).reduce((s, e) => s + e.iso.length, 0);
   $('#about-body').innerHTML = `
-    <p>Every thread is one random history. A neutron flies a distance drawn from the free path at its energy, meets a nucleus chosen by cross section, and scatters, is captured, or knocks something out; then again, until it ends. Nothing is tuned: the free path, the 0.3 ms a neutron lasts in liquid argon and the 2.7 cm it diffuses in water all come out of the tables.</p>
-    <h3>Where the numbers come from</h3>
-    <ul>
-      <li>Cross sections: <b>ENDF/B-VIII.1</b>, the evaluated library distributed by the National Nuclear Data Center at Brookhaven, in the form Los Alamos processes for transport codes (<a href="https://nucleardata.lanl.gov/ace/lib81">Lib81</a>, at 293.6 K). ${nIso} nuclides: every isotope found in nature, and tritium.</li>
-      <li>Hydrogen bound in water and in polyethylene: the library's thermal scattering tables (<a href="https://nucleardata.lanl.gov/ace/endf81sab">ENDF81SaB</a>).</li>
-      <li>Natural abundances: NIST. Concrete: NIST's Portland concrete. The other densities are handbook values and can be changed.</li>
-    </ul>
-    <h3>What is simplified</h3>
-    <ul>
-      <li>The curves are thinned so that a straight line between kept points is within 1% of the library, in the total, elastic and capture cross sections.</li>
-      <li>Elastic scattering uses the library's angular distributions, averaged in bins of a tenth of a decade from 1 keV. Inelastic scattering, (n,2n) and the like are one lumped channel per nuclide: the library's outgoing energies summarised in 16 equally likely bins at 12 energies per decade. Neutrons from (n,2n) are followed; neutrons from fission are not.</li>
-      <li>Atoms move as a free gas at the medium's temperature, except hydrogen in water and polyethylene. So crystals and liquids are not right for the slowest neutrons (graphite, heavy water, liquid argon below a few meV), and the resonances keep their 293.6 K width at any temperature.</li>
-      <li>In the unresolved resonance range of heavy nuclei the average cross section is used. Nothing above 20 MeV. Capture γ rays and charged particles are not followed.</li>
-      <li>For design work use a transport code. This page is for seeing what a neutron does, and for a first number.</li>
-    </ul>
-    <h3>The window in argon</h3>
-    <p>In the library the total cross section of ⁴⁰Ar falls to 0.0004 b at 57.2 keV, where two ways of scattering cancel. Natural argon is then nearly transparent: the free path in the liquid is 42 m, and nine collisions in ten there are with the 0.33% of ³⁶Ar. The ARTIE experiment at Los Alamos measured the dip directly (Phys. Rev. C 108, L011601): its lowest point is 0.034 ± 0.009 (stat) +0.018 −0.011 (sys) b at 54.9 keV, a free path of about 14 m. So real neutrons in liquid argon travel far, but less far than these threads, which follow the library.</p>
-    <h3>Checks</h3>
-    <p><code>tools/check.mjs</code> compares the engine with numbers known independently: capture cross sections at 0.0253 eV, the mean energy loss per collision on hydrogen and carbon, thermal equilibrium at 3/2 kT, the time to capture against 1/(Σ<sub>a</sub>v), the diffusion length in water (2.74 cm here, about 2.75 measured), the age of fission neutrons in water (26.3 cm² here, 26 to 27 measured) and the untouched share through a wall against e<sup>−Σd</sup>.</p>
-    <h3>The set</h3>
-    <p>More from the same data centre: <a href="../capture-skyline/index.html">the γ rays a capture releases</a>, <a href="../chart-of-nuclides/index.html">the chart of nuclides</a>, <a href="../decay-chains/index.html">decay chains</a>, <a href="../reactor-antineutrinos/index.html">reactor antineutrinos</a>.</p>`;
+    <p>Each thread is a random walk. A neutron travels a distance drawn from the free path at its energy, then scatters, is captured or causes another reaction, with probabilities from the cross sections.</p>
+<h3>Data sources</h3>
+<ul>
+<li>Cross sections are from <b>ENDF/B-VIII.1</b> as processed by Los Alamos (<a href="https://nucleardata.lanl.gov/ace/lib81">Lib81</a>, 293.6 K). ${nIso} nuclides, covering the natural isotopes and tritium.</li>
+<li>Hydrogen bound in water and polyethylene uses the thermal scattering tables <a href="https://nucleardata.lanl.gov/ace/endf81sab">ENDF81SaB</a>.</li>
+<li>Natural abundances are from NIST. Concrete is NIST's Portland concrete.</li>
+</ul>
+<h3>Simplifications</h3>
+<ul>
+<li>Cross sections are interpolated to within 1% of the library.</li>
+<li>Elastic scattering uses the library's angular distributions, averaged in energy bins above 1 keV. Inelastic scattering, (n,2n) and similar reactions are combined into one channel per nuclide. Fission neutrons are not followed.</li>
+<li>Atoms move as a free gas, except hydrogen in water and polyethylene. This is not accurate for the slowest neutrons in crystals and liquids such as graphite, heavy water and liquid argon.</li>
+<li>Resonance widths are for 293.6 K at all temperatures. Average cross sections are used in the unresolved resonance range.</li>
+<li>The energy limit is 20 MeV. Capture γ rays and charged particles are not followed.</li>
+<li>Use a transport code for design work.</li>
+</ul>
+<h3>The argon window</h3>
+<p>In the library the total cross section of ⁴⁰Ar drops to 0.0004 b at 57.2 keV, which gives a free path of 42 m in liquid argon. The ARTIE experiment (Phys. Rev. C 108, L011601) measured a minimum of 0.034 ± 0.009 (stat) +0.018 −0.011 (sys) b at 54.9 keV, or about 14 m. Real neutrons at this energy travel less far than the threads shown.</p>
+<h3>Checks</h3>
+<p>The diffusion length in water is 2.74 cm here and about 2.75 cm measured. The age of fission neutrons in water is 26.3 cm² here and 26 to 27 cm² measured.</p>`;
 
   /* ---------- start ---------- */
   (async function start() {

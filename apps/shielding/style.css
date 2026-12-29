@@ -31,7 +31,6 @@ a { color: var(--mark); }
 sup { line-height: 0; }
 
 .mast { padding-block: 0.25rem 1rem; }
-.eyebrow { margin: 0.9rem 0 0; font: 700 0.95rem/1.2 var(--head); letter-spacing: 0.16em; text-transform: uppercase; color: var(--mark); }
 h1 { font: 400 clamp(2.6rem, 9vw, 5rem)/0.95 var(--stencil); letter-spacing: 0.02em; text-transform: uppercase; margin: 0.15rem 0 0.6rem; }
 h2 { font: 700 1.45rem/1.2 var(--head); letter-spacing: 0.06em; text-transform: uppercase; margin: 2.4rem 0 0.6rem; padding-block-end: 0.3rem; border-block-end: 3px solid var(--ink); }
 .lede { max-inline-size: 46rem; margin: 0; font-size: 1.1rem; color: var(--muted); }

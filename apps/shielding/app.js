@@ -53,9 +53,9 @@
   async function decay(name) {
     if (!decays.has(name)) {
       const answer = await fetch('../api/endf/decay/' + encodeURIComponent(name), { signal: AbortSignal.timeout(30000) }).catch(() => null);
-      if (!answer) throw new Error('The lines of this source could not be loaded: the site did not answer. Choose it again to try again.');
-      if (answer.status === 404) throw new Error(`The site knows no nuclide called “${name}”. Write it like Eu-152, or Tc-99m for an isomer.`);
-      if (!answer.ok) throw new Error('The lines of this source could not be loaded: the site did not answer. Choose it again to try again.');
+      if (!answer) throw new Error('The lines of this source could not be loaded. Choose it again to retry.');
+      if (answer.status === 404) throw new Error(`No nuclide called “${name}”. Write it like Eu-152, or Tc-99m for an isomer.`);
+      if (!answer.ok) throw new Error('The lines of this source could not be loaded. Choose it again to retry.');
       decays.set(name, await answer.json());
     }
     return decays.get(name);
@@ -81,7 +81,7 @@
     } else { const g = S.GAMMAS.find(q => q.id === id); ask = g.ask; isomer = g.isomer || 0; label = g.name; note = g.note || ''; }
     const files = await decay(ask), file = files.find(f => f.state === ['ground state', 'first isomer', 'second isomer'][isomer]);
     const lines = file ? S.linesOf(file) : [];
-    if (!lines.length) throw new Error(`The library has no γ or X-ray line of ${NIM.fmtE(S.LINE_EMIN)} or more, in at least one decay in a thousand, for ${label}.`);
+    if (!lines.length) throw new Error(`No γ or X-ray line of ${NIM.fmtE(S.LINE_EMIN)} or more, above 0.1 per 100 decays, for ${label}.`);
     return { kind, label: `${label} γ rays`, lines, note };
   }
 
@@ -93,7 +93,7 @@
       if (!String(L.thick).trim() || !(d >= 1e-4 && d <= 1000)) said[i] = 'Give a thickness from 1 µm to 10 m.';
       if (L.preset !== 'own') return { def: S.PRESETS.find(p => p.id === L.preset), d };
       const rho = +String(L.rho).trim().replace(',', '.');
-      if (!L.f.trim()) said[i] = 'Write a formula, like Bi4Ge3O12, or parts by mass, like Fe 70 + Cr 19 + Ni 11.';
+      if (!L.f.trim()) said[i] = 'Write a formula like Bi4Ge3O12, or parts by mass like Fe 70 + Cr 19 + Ni 11.';
       else if (!(rho > 0)) said[i] = 'Give a density in g/cm³.';
       return { def: { name: nameOf(L), f: L.f.trim(), rho, T: 293.6 }, d };
     });
@@ -106,7 +106,7 @@
     run = null;
     for (const id of ['#source-said', '#wall-said']) { $(id).hidden = true; $(id).textContent = ''; }
     for (const i of ['#energy', '#nuclide']) $(i).removeAttribute('aria-invalid');
-    $('#count').textContent = 'Getting the cross sections…'; $('#progress').removeAttribute('value'); $('#more').disabled = true;
+    $('#count').textContent = 'Loading cross sections…'; $('#progress').removeAttribute('value'); $('#more').disabled = true;
     let src, mats;
     const { defs, said } = definitions();
     document.querySelectorAll('#layers li').forEach((li, i) => {
@@ -120,14 +120,14 @@
       $('#source-said').textContent = e.message; $('#source-said').hidden = false;
       const box = state.source[state.kind] === 'energy' ? $('#energy') : state.source[state.kind] === 'nuclide' ? $('#nuclide') : null;
       if (box) box.setAttribute('aria-invalid', 'true');
-      return idle('Nothing is sent until the source is given.');
+      return idle('Choose a source to start.');
     }
-    if (said.some(Boolean)) return idle('Nothing is sent until the wall is given.');
+    if (said.some(Boolean)) return idle('Complete the wall to start.');
     try { mats = await Promise.all(defs.map(d => S.compile(d.def))); await S.ready(); }
     catch (e) {
       if (me !== serial) return;
       $('#wall-said').textContent = e.message; $('#wall-said').hidden = false;
-      return idle('Nothing is sent until the wall is given.');
+      return idle('Complete the wall to start.');
     }
     if (me !== serial) return;
     const wall = S.wallOf(defs.map((d, i) => ({ mat: mats[i], d: d.d, name: nameOf(state.layers[i]), low: low(state.layers[i], nameOf(state.layers[i])), own: state.layers[i].preset === 'own' })));
@@ -187,30 +187,30 @@
     const wallText = `${thick(r.wall.d)} · ${num(r.grams, 4)} g/cm²`;
     if (r.kind === 'gamma') {
       $('#tiles').replaceChildren(
-        tile('main', counted(res.share, res.error, r.sent), 'Kerma in air behind the wall', 'as a share of the open beam’s, scatter included; found by counting'),
-        tile('', num(res.narrow, 4), 'A narrow beam', `exact, by kerma in air${r.src.lines.length > 1 ? `; by number of photons ${num(r.narrow.number, 4)}` : ''}`),
-        tile('', factor, 'Scatter multiplies it by', 'the reading over the narrow beam'),
+        tile('main', counted(res.share, res.error, r.sent), 'Air kerma behind the wall', 'relative to no wall, with scattering'),
+        tile('', num(res.narrow, 4), 'A narrow beam', `exact, by air kerma${r.src.lines.length > 1 ? `. By number of photons ${num(r.narrow.number, 4)}` : ''}`),
+        tile('', factor, 'Scatter factor', 'reading divided by narrow beam'),
         tile('', thick(r.wall.d), 'The wall', `${num(r.grams, 4)} g/cm² in ${r.wall.layers.length === 1 ? 'one layer' : r.wall.layers.length + ' layers'}`));
-      $('#read-note').textContent = res.share === 0 ? `None of the ${many(r.sent)} photons sent came through, nor anything they made: the share is under ${num(3 / r.sent, 2)} with 95% confidence. The narrow beam’s is exact however small.` : '';
-      $('#dial-read').textContent = `${counted(res.share, res.error, r.sent)} of the open beam’s kerma`;
+      $('#read-note').textContent = res.share === 0 ? `None of the ${many(r.sent)} photons came through. The share is below ${num(3 / r.sent, 2)} at 95% confidence.` : '';
+      $('#dial-read').textContent = `${counted(res.share, res.error, r.sent)} of the kerma with no wall`;
     } else {
       const g = r.groups.map((c, i) => `${GROUPS[i][1]} ${num(c / r.sent, 3)}`).join(' · ');
       const G = r.G, k = G.kerma();
       $('#tiles').replaceChildren(
-        tile('main', counted(res.share, res.error, r.sent), 'Neutrons through, per neutron sent', r.through ? g : 'found by counting'),
-        tile('main', G.through ? `${counted(k.value, k.error, r.sent)} pGy cm²` : G.born ? `under ${num(3 / r.sent, 2)} photons` : 'none made', 'Their capture γ rays behind the wall',
-          G.through ? `kerma in air per neutron sent on each cm² of the wall; ${num(G.through / r.sent, 3)} photons come through per neutron sent, ${NIM.fmtE(G.throughE / G.through, 3)} each on average`
-            : G.born ? `per neutron sent: none of the ${many(G.born)} photons made came through` : 'no neutron ended in a capture that gives γ rays'),
-        tile('', num(res.narrow, 4), 'A narrow beam', r.src.spectrum ? 'exact: the untouched share, over the spectrum' : 'exact: the untouched share'),
-        tile('', factor, 'Scatter multiplies the neutrons by', 'those through over the narrow beam'),
+        tile('main', counted(res.share, res.error, r.sent), 'Neutrons through per neutron sent', r.through ? g : 'simulated'),
+        tile('main', G.through ? `${counted(k.value, k.error, r.sent)} pGy cm²` : G.born ? `under ${num(3 / r.sent, 2)} photons` : 'none made', 'Capture γ rays behind the wall',
+          G.through ? `air kerma per neutron/cm², with ${num(G.through / r.sent, 3)} photons per neutron sent and a mean energy of ${NIM.fmtE(G.throughE / G.through, 3)}`
+            : G.born ? `per neutron sent. None of the ${many(G.born)} photons came through` : 'no captures with γ rays'),
+        tile('', num(res.narrow, 4), 'A narrow beam', r.src.spectrum ? 'exact, averaged over the spectrum' : 'exact'),
+        tile('', factor, 'Scatter factor for neutrons', 'neutrons through divided by narrow beam'),
         tile('', thick(r.wall.d), 'The wall', `${num(r.grams, 4)} g/cm² in ${r.wall.layers.length === 1 ? 'one layer' : r.wall.layers.length + ' layers'}`));
-      $('#read-note').textContent = (r.through ? '' : `None of the ${many(r.sent)} neutrons sent came through: the share is under ${num(3 / r.sent, 2)} with 95% confidence. `) + 'The neutrons are a count, not a dose. The γ rays are those the captures give, and the 478 keV photon of boron-10; those of fast neutrons scattering inelastically are not followed.';
+      $('#read-note').textContent = (r.through ? '' : `None of the ${many(r.sent)} neutrons came through. The share is below ${num(3 / r.sent, 2)} at 95% confidence. `) + 'The neutron reading is a count and not a dose. γ rays from inelastic scattering are not included.';
       $('#dial-read').textContent = `${counted(res.share, res.error, r.sent)} neutrons and ${num(G.through / r.sent, 3)} capture photons through per neutron sent`;
       res.photons = G.through / r.sent;
     }
     fates(r); picture(r); dial(res);
     const drawn = Math.min(r.sent, DRAWN[r.kind]);
-    $('#castle-cap').textContent = `${r.src.label}${r.kind === 'gamma' && !r.src.bare ? ` (${r.src.lines.length === 1 ? NIM.fmtE(r.src.lines[0][0], 4) : r.src.lines.length + ' lines, ' + NIM.fmtE(r.src.lines[0][0], 4) + ' to ' + NIM.fmtE(r.src.lines[r.src.lines.length - 1][0], 4)})` : ''} on ${r.wall.layers.map(L => `${thick(L.d)} of ${L.low}`).join(', then ')}: ${wallText}. The first ${drawn} ${word} are drawn.`;
+    $('#castle-cap').textContent = `${r.src.label}${r.kind === 'gamma' && !r.src.bare ? ` (${r.src.lines.length === 1 ? NIM.fmtE(r.src.lines[0][0], 4) : r.src.lines.length + ' lines, ' + NIM.fmtE(r.src.lines[0][0], 4) + ' to ' + NIM.fmtE(r.src.lines[r.src.lines.length - 1][0], 4)})` : ''} on ${r.wall.layers.map(L => `${thick(L.d)} of ${L.low}`).join(', then ')}. ${wallText}. The first ${drawn} ${word} are drawn.`;
   }
 
   function fates(r) {
@@ -226,7 +226,7 @@
         row('', 'Back out of the front', part(T.back, n), e(T.backE)),
         row('', 'Ended in the wall', part(T.ended, n), e(left)),
         ...r.wall.layers.map((L, i) => row('', `… energy left in layer ${i + 1}, ${L.low}`, '–', e(T.gave[i]))));
-      $('#fate-note').textContent = 'A photon counts as through if it, or a photon it made on the way, left the far side; as back if not, and it left by the front. The energy counts every photon that left. The energy left in a layer is what the electrons took there.';
+      $('#fate-note').textContent = 'A photon counts as through if it or a photon it produced left the far side.';
     } else {
       head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, ''), el('th', { scope: 'col' }, 'Per neutron sent'), el('th', { scope: 'col' }, 'Mostly')));
       const list = T.list(), count = kind => list.filter(f => f.kind === kind).reduce((s, f) => s + f.count, 0);
@@ -244,14 +244,14 @@
         }),
       ];
       const G = r.G, mostly = map => G.most(map, 2).map(([name, share]) => `${name} ${NIM.fmtPct(share)}`).join(', ');
-      rows.push(row('sum', 'γ photons made where neutrons ended', pois(G.born), G.born ? `${mostly(G.from)} of their energy; ${NIM.fmtE(G.bornE / r.sent, 3)} per neutron sent` : ''),
-        row('', '… photons through the wall', pois(G.through), G.through ? `${mostly(G.reach)} of the kerma; ${NIM.fmtE(G.throughE / r.sent, 3)} per neutron sent` : ''),
+      rows.push(row('sum', 'γ photons produced', pois(G.born), G.born ? `${mostly(G.from)} of their energy, ${NIM.fmtE(G.bornE / r.sent, 3)} per neutron sent` : ''),
+        row('', '… photons through the wall', pois(G.through), G.through ? `${mostly(G.reach)} of the kerma, ${NIM.fmtE(G.throughE / r.sent, 3)} per neutron sent` : ''),
         row('', '… photons back out of the front', pois(G.back), G.back ? `${NIM.fmtE(G.backE / r.sent, 3)} per neutron sent` : ''));
-      if (G.silent) rows.push(row('', 'Captures whose γ rays CapGam does not list', pois(G.silent), mostly(G.mute)));
-      if (T.extra) rows.push(row('', 'Knocked out of nuclei on the way, (n,2n) and the like', pois(T.extra), ''));
-      if (count('cap')) rows.push(row('', `Given up after ${many(NIM.CAP)} collisions`, pois(count('cap')), ''));
+      if (G.silent) rows.push(row('', 'Captures without lines in CapGam', pois(G.silent), mostly(G.mute)));
+      if (T.extra) rows.push(row('', 'Extra neutrons from (n,2n) and similar', pois(T.extra), ''));
+      if (count('cap')) rows.push(row('', `Stopped after ${many(NIM.CAP)} collisions`, pois(count('cap')), ''));
       body.replaceChildren(...rows);
-      $('#fate-note').textContent = 'Every neutron is counted, those knocked out of nuclei as well, so the lines can add to a little more than one. A capture gives several photons, and a photon that makes a pair leaves two more.';
+      $('#fate-note').textContent = 'The shares can add up to more than one because (n,2n) produces extra neutrons.';
     }
   }
 
@@ -261,23 +261,23 @@
     const half = (mat, E) => thick(Math.LN2 / (r.kind === 'gamma' ? S.mu(mat, E).total : NIM.macro(mat, E)));
     if (r.kind === 'gamma') {
       const per = !r.src.bare;
-      $('#lines-h').textContent = r.src.lines.length > 1 ? 'Line by line, for a narrow beam' : 'For a narrow beam';
-      head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, 'Energy'), per ? el('th', { scope: 'col' }, 'Per 100 decays') : null, ...cols, el('th', { scope: 'col' }, 'Untouched through the wall')));
+      $('#lines-h').textContent = r.src.lines.length > 1 ? 'Narrow beam by line' : 'Narrow beam';
+      head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, 'Energy'), per ? el('th', { scope: 'col' }, 'Per 100 decays') : null, ...cols, el('th', { scope: 'col' }, 'Transmitted')));
       const rows = r.src.lines.map(([E, w, type], i) => el('tr', {}, el('th', { scope: 'row' }, `${NIM.fmtE(E, 6)}${type === 'γ' ? '' : ' ' + type}`), per ? el('td', {}, num(100 * w, 4)) : null,
         ...r.kinds.map(k => el('td', {}, half(k.mat, E))), el('td', {}, num(r.narrow.each[i].share, 4))));
       if (r.src.lines.length > 1) {
         const gap = () => r.kinds.map(() => el('td', {}, ''));
-        rows.push(el('tr', { class: 'sum' }, el('th', { scope: 'row' }, 'All lines, by number of photons'), el('td', {}, num(100 * r.sum, 4)), ...gap(), el('td', {}, num(r.narrow.number, 4))),
-          el('tr', {}, el('th', { scope: 'row' }, 'All lines, by kerma in air'), el('td', {}, ''), ...gap(), el('td', {}, num(r.narrow.kerma, 4))));
+        rows.push(el('tr', { class: 'sum' }, el('th', { scope: 'row' }, 'All lines by number of photons'), el('td', {}, num(100 * r.sum, 4)), ...gap(), el('td', {}, num(r.narrow.number, 4))),
+          el('tr', {}, el('th', { scope: 'row' }, 'All lines by air kerma'), el('td', {}, ''), ...gap(), el('td', {}, num(r.narrow.kerma, 4))));
       }
       body.replaceChildren(...rows);
-      $('#lines-note').textContent = `Exact for the library: e^(−μd) with every interaction in μ. ${per ? `Lines under ${NIM.fmtE(S.LINE_EMIN)} or in fewer than one decay in a thousand are left out. ` : ''}Ten half-value layers leave 1 in 1,024; a tenth-value layer is 3.32 of them.`;
+      $('#lines-note').textContent = `Transmission is e^(−μd). ${per ? `Lines below ${NIM.fmtE(S.LINE_EMIN)} or 0.1 per 100 decays are left out. ` : ''}A tenth-value layer is 3.32 half-value layers.`;
     } else {
-      $('#lines-h').textContent = 'For a narrow beam';
-      head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, 'Energy'), ...cols, el('th', { scope: 'col' }, 'Untouched through the wall')));
+      $('#lines-h').textContent = 'Narrow beam';
+      head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, 'Energy'), ...cols, el('th', { scope: 'col' }, 'Transmitted')));
       body.replaceChildren(el('tr', {}, el('th', { scope: 'row' }, r.src.spectrum ? 'The fission spectrum' : NIM.fmtE(r.src.e, 5)),
         ...r.kinds.map(k => el('td', {}, r.src.spectrum ? '–' : half(k.mat, r.src.e))), el('td', {}, num(r.narrow, 4))));
-      $('#lines-note').textContent = `Exact for the library: e^(−Σd) with every reaction in Σ${r.src.spectrum ? ', averaged over the spectrum, in which the half-value layer changes with the energy (the chart has it)' : ''}. A neutron that scatters is not gone, so behind a wall there are many more than this.`;
+      $('#lines-note').textContent = `Transmission is e^(−Σd)${r.src.spectrum ? ', averaged over the spectrum' : ''}. Scattered neutrons are not counted here, so many more get through a real wall.`;
     }
   }
 
@@ -435,7 +435,7 @@
     geometry = { W, H, m, pw, ph, x0, x1, xs, ys, y0, y1 };
     plot.setAttribute('viewBox', `0 0 ${W} ${H}`);
     plot.replaceChildren(...kids, svg('g', { id: 'cross' }));
-    $('#caption').textContent = `${state.view === 'half' ? 'The thickness that halves a narrow beam' : 'The attenuation coefficient by mass'} of ${r.kind === 'gamma' ? 'photons' : 'neutrons'}, in ${r.kinds.length === 1 ? r.kinds[0].low : 'the materials of the wall'}`;
+    $('#caption').textContent = `${state.view === 'half' ? 'Half-value layer' : 'Mass attenuation coefficient'} of ${r.kind === 'gamma' ? 'photons' : 'neutrons'}, in ${r.kinds.length === 1 ? r.kinds[0].low : 'the materials of the wall'}`;
     $('#legend').replaceChildren(...r.kinds.map((k, i) => el('span', {}, svg('svg', { viewBox: '0 0 18 8', 'aria-hidden': 'true' }, svg('line', { class: `c${i + 1}`, x1: 0, x2: 18, y1: 4, y2: 4, 'stroke-width': 3 })), k.name)));
     read();
   }
@@ -479,9 +479,9 @@
       const what = el('select', { class: 'what', 'aria-label': `Material of layer ${i + 1}` }, ...S.PRESETS.map(p => el('option', { value: p.id, selected: p.id === L.preset }, p.name)), el('option', { value: 'own', selected: L.preset === 'own' }, 'a material of your own…'));
       const th = el('input', { class: 'thick', inputmode: 'decimal', autocomplete: 'off', value: L.thick, 'aria-label': `Thickness of layer ${i + 1}`, 'aria-describedby': `said-${i}` });
       const unit = el('select', { 'aria-label': `Unit of the thickness of layer ${i + 1}` }, ...Object.keys(UNIT).map(u => el('option', { value: u, selected: u === L.unit }, u)));
-      const gone = el('button', { type: 'button', 'aria-label': `Take layer ${i + 1} away`, disabled: state.layers.length === 1 }, '×');
-      const formula = el('input', { class: 'formula', autocomplete: 'off', spellcheck: 'false', value: L.f, placeholder: 'Bi4Ge3O12', 'aria-label': `Formula of layer ${i + 1}, or parts by mass`, 'aria-describedby': `said-${i}` });
-      const density = el('input', { class: 'density', inputmode: 'decimal', autocomplete: 'off', value: L.rho, placeholder: 'g/cm³', 'aria-label': `Density of layer ${i + 1} in grams per cubic centimetre`, 'aria-describedby': `said-${i}` });
+      const gone = el('button', { type: 'button', 'aria-label': `Remove layer ${i + 1}`, disabled: state.layers.length === 1 }, '×');
+      const formula = el('input', { class: 'formula', autocomplete: 'off', spellcheck: 'false', value: L.f, placeholder: 'Bi4Ge3O12', 'aria-label': `Formula or parts by mass of layer ${i + 1}`, 'aria-describedby': `said-${i}` });
+      const density = el('input', { class: 'density', inputmode: 'decimal', autocomplete: 'off', value: L.rho, placeholder: 'g/cm³', 'aria-label': `Density of layer ${i + 1} in g/cm³`, 'aria-describedby': `said-${i}` });
       const own = el('div', { class: 'own', hidden: L.preset !== 'own' }, formula, density);
       what.addEventListener('change', () => { L.preset = what.value; own.hidden = L.preset !== 'own'; if (L.preset === 'own' && !(L.f.trim() && L.rho)) formula.focus(); else start(); });
       th.addEventListener('change', () => { L.thick = th.value; start(); });

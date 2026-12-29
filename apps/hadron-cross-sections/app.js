@@ -132,7 +132,7 @@
     $('#whole').hidden = !state.zoom;
     drawn = null;
     const who = [...new Set(visible.map(s => s.beam))].map(label);
-    $('#caption').textContent = visible.length ? `Cross sections of ${list(who)} on ${onWhat()}, in millibarns, against the ${what}${visible.some(s => s.calc) ? '; the dashed curves are calculated, not measured' : ''}` : 'Tick a beam, and something to count, to draw its measurements.';
+    $('#caption').textContent = visible.length ? `Cross sections of ${list(who)} on ${onWhat()} in millibarns against ${what}${visible.some(s => s.calc) ? '. Dashed curves are calculated' : ''}` : 'Tick a beam and a reaction to draw its measurements.';
     if (!visible.length) { state.pick = null; read(); numbers(); return; }
 
     for (const s of visible) {
@@ -145,7 +145,7 @@
     if (!state.xlog) full[0] = Math.max(0, full[0]);
     const x = state.zoom ? [Math.max(full[0], state.zoom[0]), Math.min(full[1], state.zoom[1])] : full;
     const inside = visible.flatMap(s => s.points.filter(q => q.x >= x[0] && q.x <= x[1]).map(q => ({ q, s })));
-    if (!inside.length) { $('#caption').textContent += '. No measurement in this part of the chart.'; state.pick = null; read(); numbers(); return; }
+    if (!inside.length) { $('#caption').textContent += '. No measurement in this range.'; state.pick = null; read(); numbers(); return; }
     // up the chart: the points and their error bars, a bar counting for no more than a factor of two from its point
     const y = bounds(Math.min(...inside.map(i => Math.max(i.q.s - i.q.dn, i.q.s / 2))), Math.max(...inside.map(i => Math.min(i.q.s + i.q.up, i.q.s * 2))), state.ylog);
     if (!state.ylog) y[0] = Math.max(0, y[0]);
@@ -206,7 +206,7 @@
     // the curves of a kind share one entry: the colour is the beam's, as on its points and beside its name above
     for (const kind of ['total', 'inelastic']) if (visible.some(s => s.calc && s.kind === kind))
       $('#legend').append(el('li', {}, g('svg', { class: 'line', viewBox: '0 0 30 16', 'aria-hidden': 'true' }, g('line', { class: `calc ${kind}`, stroke: 'currentColor', x1: 1, x2: 29, y1: 8, y2: 8 })), `calculated ${kind}`));
-    if (fitted) $('#legend').append(el('li', {}, g('svg', { class: 'line', viewBox: '0 0 30 16', 'aria-hidden': 'true' }, g('line', { class: 'fit', stroke: 'currentColor', x1: 1, x2: 29, y1: 8, y2: 8 })), 'the PDG’s fit of 2016'));
+    if (fitted) $('#legend').append(el('li', {}, g('svg', { class: 'line', viewBox: '0 0 30 16', 'aria-hidden': 'true' }, g('line', { class: 'fit', stroke: 'currentColor', x1: 1, x2: 29, y1: 8, y2: 8 })), 'PDG fit of 2016'));
     svg.append(plot, g('rect', { class: 'band', id: 'band', y: T, height: H - T - B, visibility: 'hidden' }),
       g('line', { class: 'cross', id: 'cross', y1: T, y2: H - B, visibility: 'hidden' }), g('circle', { class: 'picked', id: 'picked', r: r + 4, visibility: 'hidden' }));
 
@@ -247,7 +247,7 @@
     cross.setAttribute('x1', pick.X); cross.setAttribute('x2', pick.X); cross.setAttribute('visibility', 'visible');
     ring.setAttribute('cx', pick.X); ring.setAttribute('cy', pick.Y); ring.setAttribute('visibility', 'visible');
     $('#at').textContent = `${named(pick.s)} on ${onWhat()} at ${where()}: ${measured(pick.q)} mb`;
-    head.append(el('tr', {}, ...['Beam, and what is counted', 'Momentum', 'Kinetic energy', nucleon() ? '√s' : null, 'Cross section, mb', 'As an area', mat ? `A collision every` : null, 'From']
+    head.append(el('tr', {}, ...['Beam and reaction', 'Momentum', 'Kinetic energy', nucleon() ? '√s' : null, 'Cross section, mb', 'As an area', mat ? `A collision every` : null, 'From']
       .filter(Boolean).map(h => el('th', { scope: 'col', class: h === '√s' ? 'asis' : null }, h))));
     for (const { s, q, far } of got) {
       const m = X.beams[s.beam].mass, bin = q.hi > q.lo ? `, bin ${gev(q.lo, '/c')} to ${gev(q.hi, '/c')}` : '', free = X.free(state.target, q.s);
@@ -262,7 +262,7 @@
         el('td', { class: 'words' }, q.ref + (q.given === 'T' ? '. Given as kinetic energy' : '') + (q.note ? `. ${q.note}` : ''))));
     }
     const away = got.filter(r => r.far).map(r => named(r.s));
-    if (away.length) $('#read-note').textContent = `Nothing was measured within 10% of the crosshair for ${list(away)}: the faint row${away.length > 1 ? 's are their' : ' is its'} nearest measurement${away.length > 1 ? 's' : ''}, at the momentum the row gives.`;
+    if (away.length) $('#read-note').textContent = `No measurement within 10% of the crosshair for ${list(away)}. The faint row${away.length > 1 ? 's are their' : ' is its'} nearest one${away.length > 1 ? 's' : ''}.`;
     wall(got);
   }
 
@@ -274,8 +274,8 @@
     board.replaceChildren();
     if (!got.length) {
       board.setAttribute('viewBox', `0 0 ${W} ${rowH}`);
-      board.append(g('text', { class: 'none', x: W / 2, y: rowH / 2, 'text-anchor': 'middle' }, 'Nothing to paint yet.'));
-      $('#board-cap').textContent = 'Tick a beam to paint its targets.';
+      board.append(g('text', { class: 'none', x: W / 2, y: rowH / 2, 'text-anchor': 'middle' }, 'Nothing to draw yet.'));
+      $('#board-cap').textContent = 'Tick a beam to draw its targets.';
       return;
     }
     const by = new Map();
@@ -324,8 +324,8 @@
         x += 2 * r0 + gap + slack;
       }
     });
-    const said = groups.map(rows => `${label(rows[0].s.beam)}: ${rows.map(r => `${r.s.word} ${millibarn(r.q.s)}${r.far ? ` (the nearest there is, at ${spot(r.q)})` : ''}`).join(', ')}`);
-    $('#board-cap').textContent = `On ${onWhat()} near ${where()}, from the outside in. ${said.join('. ')}. The braced square is ${door >= 1000 ? `${door / 1000} b` : `${door} mb`}, ${fig(side, 3)} fm on a side.`;
+    const said = groups.map(rows => `${label(rows[0].s.beam)}: ${rows.map(r => `${r.s.word} ${millibarn(r.q.s)}${r.far ? ` (nearest, at ${spot(r.q)})` : ''}`).join(', ')}`);
+    $('#board-cap').textContent = `On ${onWhat()} near ${where()}. ${said.join('. ')}. The square is ${door >= 1000 ? `${door / 1000} b` : `${door} mb`} with sides of ${fig(side, 3)} fm.`;
   }
 
   // ---- the points in view, as a table ----
@@ -336,9 +336,9 @@
     box.hidden = !drawn;
     if (!drawn) return;
     const n = drawn.points.length;
-    $('#numbers-note').textContent = n > LISTED ? `${n} points are in view; the ${LISTED} of lowest momentum are listed. Look closer at a part of the chart for the others.` : `${n} point${n > 1 ? 's' : ''} in view.`;
+    $('#numbers-note').textContent = n > LISTED ? `${n} points in view. The ${LISTED} of lowest momentum are listed.` : `${n} point${n > 1 ? 's' : ''} in view.`;
     if (!box.open) return;
-    head.append(el('tr', {}, ...['Beam, and what is counted', 'Momentum, GeV/c', 'Kinetic energy, GeV', 'Cross section, mb', '+', '−', 'From'].map(h => el('th', { scope: 'col' }, h))));
+    head.append(el('tr', {}, ...['Beam and reaction', 'Momentum, GeV/c', 'Kinetic energy, GeV', 'Cross section, mb', '+', '−', 'From'].map(h => el('th', { scope: 'col' }, h))));
     for (const { q, s } of [...drawn.points].sort((a, b) => a.q.p - b.q.p).slice(0, LISTED))
       body.append(el('tr', {}, el('th', { scope: 'row' }, named(s)), el('td', {}, fig(q.p, 6)), el('td', {}, fig(X.kinetic(q.p, X.beams[s.beam].mass), 6)),
         el('td', {}, fig(q.s, 5)), el('td', {}, s.calc ? '–' : fig(q.up, 3)), el('td', {}, s.calc ? '–' : fig(q.dn, 3)), el('td', { class: 'words' }, q.ref)));
@@ -351,7 +351,7 @@
   function fitted() {
     const calc = all.some(s => s.calc), G = X.data.glauber;
     $('#fit-row').hidden = !(calc || nucleon() && shown().some(s => s.kind === 'total' && X.fit(s.beam, state.target)));
-    $('#fit-what').textContent = calc ? `calculated from ${gev(G.from, '/c')} to ${gev(G.to, '/c')}` : 'the PDG’s fit above √s = 5 GeV';
+    $('#fit-what').textContent = calc ? `calculated from ${gev(G.from, '/c')} to ${gev(G.to, '/c')}` : 'PDG fit above √s = 5 GeV';
   }
   function controls() {            // built again for each target: the beams and the things counted that it has
     const t = target(), has = X.BEAMS.filter(b => all.some(s => s.beam === b)), on = beams(), mat = stuff();
@@ -366,7 +366,7 @@
       });
       return el('label', {}, box, el('i', { style: `--c: var(--s${COLOUR[b]})` }), label(b));
     }));
-    $('#beam-note').textContent = bare.length ? `Nothing measured is here for ${list(bare.map(label))} on ${onWhat()}: for ${bare.length > 1 ? 'them' : 'it'} there is the calculation alone.`
+    $('#beam-note').textContent = bare.length ? `No measurement here for ${list(bare.map(label))} on ${onWhat()}. Only the calculation is shown.`
       : has.length === 1 ? `Only ${label(has[0])} has been measured here on ${onWhat()}.` : '';
     const kinds = X.KINDS.filter(k => all.some(s => s.kind === k));
     $('#kinds').replaceChildren(...kinds.map(k => {
@@ -380,8 +380,8 @@
     fitted();
     $('[name=axis][value=w]').disabled = !nucleon();
     $('[name=axis][value=w]').parentElement.hidden = !nucleon();
-    $('#target-note').textContent = mat ? `Mean free paths are worked out for ${mat}, ${t.density} g/cm³.`
-      : state.target === 'n' ? 'No mean free path: there is no target of free neutrons.' : 'No mean free path: the PDG’s materials have no entry for the separated isotope.';
+    $('#target-note').textContent = mat ? `Mean free paths are for ${mat} at ${t.density} g/cm³.`
+      : state.target === 'n' ? 'No mean free path because there is no free-neutron target.' : 'No mean free path because the PDG does not list this isotope as a material.';
   }
   function choose(sym) {
     state.target = sym; state.zoom = null; state.pick = null;
@@ -467,7 +467,7 @@
 
   {
     const F = X.data.fit;
-    $('#fit-numbers').textContent = `Here M = ${F.M} GeV, H = ${F.H.toFixed(4)} mb (${F.lambda} times that on a deuteron), η₁ = ${F.eta1} and η₂ = ${F.eta2}; for a pion on a proton P = ${F.rows['pi/p'][0]}, R₁ = ${F.rows['pi/p'][1]} and R₂ = ${F.rows['pi/p'][2]} mb.`;
+    $('#fit-numbers').textContent = `M = ${F.M} GeV, H = ${F.H.toFixed(4)} mb (${F.lambda} times that on a deuteron), η₁ = ${F.eta1} and η₂ = ${F.eta2}. For a pion on a proton P = ${F.rows['pi/p'][0]}, R₁ = ${F.rows['pi/p'][1]} and R₂ = ${F.rows['pi/p'][2]} mb.`;
   }
   $('#result').hidden = false;
   choose(state.target);

@@ -1,6 +1,6 @@
 {% extends "entry.html" %}
 {% block title %}{{ x.symbol }}-{{ x.a }} · {% endblock %}
-{% block description %}{{ x.symbol }}-{{ x.a }}: half-life, decay modes, masses and Q values from NuDat 3, with its decay gamma rays and adopted levels from ENSDF, and its decay data, fission yields and neutron cross sections from ENDF/B-VIII.1.{% endblock %}
+{% block description %}Half-life, decay modes, masses, Q values, gamma rays, levels, fission yields and neutron cross sections of {{ x.symbol }}-{{ x.a }} from NuDat 3, ENSDF and ENDF/B-VIII.1.{% endblock %}
 {% macro nuc(n) %}<a href="{{ root }}/nuclide/{{ n.slug }}">{{ n.name|nuclide }}</a>{% endmacro %}
 {% macro modes(s) %}{% for m in s.decay_modes %}{{ m.label }}{% if m.share %} {{ m.share }}{% endif %}{% if not m.observed %} (predicted){% endif %}{% if m.product and m.mode != "IT" %} to {{ nuc(m.product) }}{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}{% endmacro %}
 {% block entry_name %}{{ x.name|nuclide }}{% endblock %}
@@ -24,7 +24,7 @@
     {%- if x.cross_sections %}<li><a href="#neutrons">Neutron cross sections</a> <span>{{ x.cross_sections|map(attribute="reactions")|map("length")|sum }}</span></li>{% endif %}
     {%- if x.decays %}<li><a href="#decays">Decay radiation</a> <span>{{ x.decays|sum(attribute="n_gammas") }} γ</span></li>{% endif %}
     {%- if x.endf.decays %}<li><a href="#endf-decay">Decay data in ENDF</a></li>{% endif %}
-    {%- if x.endf.fission %}<li><a href="#fission">What its fission makes</a></li>{% endif %}
+    {%- if x.endf.fission %}<li><a href="#fission">Fission products</a></li>{% endif %}
     {%- if x.endf.yields %}<li><a href="#yields">Made in fission</a> <span>{{ x.endf.yields|length }}</span></li>{% endif %}
     {%- if x.adopted and x.adopted.levels %}<li><a href="#levels">Adopted levels</a> <span>{{ x.adopted.n_levels }}</span></li>{% endif %}
 {% endblock %}
@@ -95,14 +95,14 @@
     </div>
     {% endif %}
   </div>
-  <p class="source">From NuDat 3; the uncertainty in the last digits is in parentheses.</p>
+  <p class="source">From NuDat 3. Uncertainties in the last digits are in parentheses.</p>
 </section>
 {% endif %}
 
 {% if x.cross_sections %}
 <section aria-labelledby="neutrons">
   <h2 id="neutrons">Neutron cross sections</h2>
-  <p class="facts">How likely each reaction of a neutron with {{ x.name|nuclide }} is, against the neutron's energy: ENDF/B-VIII.1 in the tables Los Alamos makes of it for transport codes (<a href="https://nucleardata.lanl.gov/ace/lib81">Lib81</a>), in which the thermal motion of the target at 293.6 K is folded in. The curves are thinned: a straight line between two kept points, on logarithmic scales, is within 1% of every point of the table left out between them. The values at 0.0253 eV are from the table's own points.</p>
+  <p class="facts">From ENDF/B-VIII.1 as processed by Los Alamos at 293.6 K (<a href="https://nucleardata.lanl.gov/ace/lib81">Lib81</a>). The curves are thinned to within 1% of the tables.</p>
   {% for t in x.cross_sections %}
   {% set k = loop.index %}
   <article class="decay">
@@ -121,7 +121,7 @@
       </div>
       <p class="xs-note"></p>
       <p class="visually-hidden xs-said" aria-live="polite"></p>
-      <figcaption>Drag across the plot to look closer at a range of energies; double-click for the whole range. Tick a reaction in the table to draw it.</figcaption>
+      <figcaption>Drag to zoom in. Double-click to reset. Tick a reaction in the table to draw it.</figcaption>
     </figure>
     <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-xs-{{ k }}">
     <table id="xs-{{ k }}" class="xs-table">
@@ -129,12 +129,12 @@
       <thead><tr><th>Reaction</th><th>Energy released, MeV</th><th>Starts at</th><th>At 0.0253 eV, barns</th><th>Points kept</th></tr></thead>
       <tbody>
       {% for r in t.reactions %}
-      <tr><th><label><input type="checkbox" value="{{ r.mt }}" data-name="{{ r.reaction }}" data-slot="{{ r.slot }}"{% if r.open %} checked{% endif %}> <span class="xs-key s{{ r.slot }}{% if not r.slot %} d{{ r.mt % 3 }}{% endif %}"></span> {{ r.reaction }}</label>{% if r.summed %} (added up here from its parts){% endif %}</th><td class="num">{{ r.q }}</td><td class="num">{{ r.starts }}</td><td class="num">{{ r.thermal }}</td><td class="num">{{ "{:,}".format(r.points) }}</td></tr>
+      <tr><th><label><input type="checkbox" value="{{ r.mt }}" data-name="{{ r.reaction }}" data-slot="{{ r.slot }}"{% if r.open %} checked{% endif %}> <span class="xs-key s{{ r.slot }}{% if not r.slot %} d{{ r.mt % 3 }}{% endif %}"></span> {{ r.reaction }}</label>{% if r.summed %} (sum of its parts){% endif %}</th><td class="num">{{ r.q }}</td><td class="num">{{ r.starts }}</td><td class="num">{{ r.thermal }}</td><td class="num">{{ "{:,}".format(r.points) }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
     </div>
-    <p class="facts">Table {{ t.file }} was made on {{ t.made }}{% if t.erratum %} and is the one of the library's erratum of 2026-06-15{% endif %}; its grid has {{ "{:,}".format(t.points) }} energies up to {{ t.top }}.</p>
+    <p class="facts">Table {{ t.file }} of {{ t.made }}{% if t.erratum %} (erratum of 2026-06-15){% endif %} has {{ "{:,}".format(t.points) }} energies up to {{ t.top }}.</p>
   </article>
   {% endfor %}
 </section>
@@ -147,7 +147,7 @@
   {% for d in x.decays %}
   <article class="decay">
     <h3>{{ d.mode }}{% if d.product %} to {{ nuc(d.product) }}{% endif %}</h3>
-    <p class="facts">From the {{ d.parent_energy or "?" }} keV state{% if d.parent_spin_parity %}, {{ d.parent_spin_parity|spin }}{% endif %}{% if d.half_life %}; half-life {{ d.half_life }}{% endif %}{% if d.q %}; Q = {{ d.q }} keV{% endif %}{% if d.branching %}; share of this mode {{ d.branching }}{% endif %}.
+    <p class="facts">From the {{ d.parent_energy or "?" }} keV state{% if d.parent_spin_parity %}, {{ d.parent_spin_parity|spin }}{% endif %}{% if d.half_life %}, half-life {{ d.half_life }}{% endif %}{% if d.q %}, Q = {{ d.q }} keV{% endif %}{% if d.branching %}, branching {{ d.branching }}{% endif %}.
       ENSDF dataset “{{ d.dsid }}”{% if d.authors %}, evaluated by {{ d.authors }}{% endif %}{% if d.citation %}, {{ d.citation }}{% endif %}.</p>
     {% if d.gammas %}
     <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-decay-{{ loop.index }}">
@@ -170,13 +170,13 @@
 {% if x.endf.decays %}
 <section aria-labelledby="endf-decay">
   <h2 id="endf-decay">Decay data in {{ x.endf.library }}</h2>
-  <p class="facts">The library's decay file for each state. The numbers are the file's own, digit for digit; energies are in keV here (the files give eV), and an uncertainty is left out where the file has none. A half-life is in seconds in the file; where another unit suits it, that follows, rounded to six figures, with a year of 365.25 days.</p>
+  <p class="facts">Values are as given in the library, with energies converted to keV.</p>
   {% for d in x.endf.decays %}
   {% set k = loop.index %}
   <article class="decay">
     <h3>{{ d.state|capitalize }}{% if d.level_energy != "0" %}, {{ d.level_energy }} keV{% endif %}</h3>
-    <p class="facts">{% if d.spin_parity %}J<sup>π</sup> = {{ d.spin_parity|spin }}; {% endif %}{% if d.stable %}stable{% else %}half-life {{ d.half_life }}{% if d.half_life_converted %}, which is {{ d.half_life_converted }}{% endif %}{% endif %}.
-      {% if not d.stable %}Mean energy per decay, keV: electrons and positrons {{ d.mean_energy.electrons }}; photons {{ d.mean_energy.photons }}; heavy particles {{ d.mean_energy.heavy_particles }}.{% endif %}
+    <p class="facts">{% if d.spin_parity %}J<sup>π</sup> = {{ d.spin_parity|spin }}, {% endif %}{% if d.stable %}stable{% else %}half-life {{ d.half_life }}{% if d.half_life_converted %} ({{ d.half_life_converted }}){% endif %}{% endif %}.
+      {% if not d.stable %}Mean energy per decay in keV is {{ d.mean_energy.electrons }} for electrons and positrons, {{ d.mean_energy.photons }} for photons and {{ d.mean_energy.heavy_particles }} for heavy particles.{% endif %}
       File {{ d.file }}.</p>
     {% if d.modes %}
     <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-endf-modes-{{ k }}">
@@ -194,7 +194,7 @@
     {% if d.radiations %}
     <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-endf-rad-{{ k }}">
     <table>
-      <caption id="c-endf-rad-{{ k }}">What the file lists for each kind of radiation</caption>
+      <caption id="c-endf-rad-{{ k }}">Radiation types in the file</caption>
       <thead><tr><th>Radiation</th><th>Lines</th><th>Continuous spectrum</th><th>Mean energy per decay, keV</th></tr></thead>
       <tbody>
       {% for r in d.radiations %}
@@ -216,7 +216,7 @@
     </div>
     {% endif %}
     <details>
-      <summary>What the file says about itself</summary>
+      <summary>Comments in the file</summary>
       <pre>{{ d.description }}</pre>
     </details>
   </article>
@@ -226,14 +226,14 @@
 
 {% if x.endf.fission %}
 <section aria-labelledby="fission">
-  <h2 id="fission">What its fission makes</h2>
-  <p class="facts">The products of the fission of {{ x.name|nuclide }} by a neutron, from the neutron-induced fission yields of {{ x.endf.library }}, highest cumulative yield first. Independent: made directly, before any decay. Cumulative: directly or through the decays of others. 0.0253 eV is a thermal neutron.</p>
+  <h2 id="fission">Fission products</h2>
+  <p class="facts">Neutron-induced fission yields of {{ x.name|nuclide }} from {{ x.endf.library }}. Independent yields are before any decay. Cumulative yields include decays of other products.</p>
   {% for f in x.endf.fission %}
   <article class="decay">
     <h3>By a neutron of {{ f.neutron_energy }}{% if f.state != "ground state" %}, on the {{ f.state }}{% endif %}</h3>
     <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-fission-{{ loop.index }}">
     <table>
-      <caption id="c-fission-{{ loop.index }}">Per fission: the {{ f.products|length }} highest cumulative yields of {{ "{:,}".format(f.n_products) }} products</caption>
+      <caption id="c-fission-{{ loop.index }}">The {{ f.products|length }} highest cumulative yields per fission of {{ "{:,}".format(f.n_products) }} products</caption>
       <thead><tr><th>Product</th><th>State made</th><th>Independent</th><th>Cumulative</th></tr></thead>
       <tbody>
       {% for p in f.products %}
@@ -251,10 +251,10 @@
 {% set isomers = x.endf.yields|rejectattr("state", "equalto", "ground state")|list %}
 <section aria-labelledby="yields">
   <h2 id="yields">Made in fission</h2>
-  <p class="facts">How many {{ x.name|nuclide }} nuclei one fission makes, from the neutron-induced fission yields of {{ x.endf.library }}. Independent: made directly, before any decay. Cumulative: directly or through the decays of others. 0.0253 eV is a thermal neutron.</p>
+  <p class="facts">Yields of {{ x.name|nuclide }} in neutron-induced fission from {{ x.endf.library }}. Independent yields are before any decay. Cumulative yields include decays of other products.</p>
   <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-yields">
   <table>
-    <caption id="c-yields">Per fission, for each nuclide the library covers and each neutron energy it gives</caption>
+    <caption id="c-yields">Yield per fission</caption>
     <thead><tr><th>Fission of</th><th>Neutron energy</th>{% if isomers %}<th>State made</th>{% endif %}<th>Independent</th><th>Cumulative</th></tr></thead>
     <tbody>
     {% for y in x.endf.yields %}
@@ -269,7 +269,7 @@
 {% if x.adopted and x.adopted.levels %}
 <section aria-labelledby="levels">
   <h2 id="levels">Adopted levels</h2>
-  <p class="facts">ENSDF lists {{ x.adopted.n_levels }} level{{ "" if x.adopted.n_levels == 1 else "s" }} and {{ x.adopted.n_gammas }} gamma ray{{ "" if x.adopted.n_gammas == 1 else "s" }}{% if x.adopted.authors %}; evaluated by {{ x.adopted.authors }}{% endif %}{% if x.adopted.citation %}, {{ x.adopted.citation }}{% endif %}{% if x.adopted.cutoff %}, literature to {{ x.adopted.cutoff }}{% endif %}.</p>
+  <p class="facts">ENSDF lists {{ x.adopted.n_levels }} level{{ "" if x.adopted.n_levels == 1 else "s" }} and {{ x.adopted.n_gammas }} gamma ray{{ "" if x.adopted.n_gammas == 1 else "s" }}{% if x.adopted.authors %}, evaluated by {{ x.adopted.authors }}{% endif %}{% if x.adopted.citation %}, {{ x.adopted.citation }}{% endif %}{% if x.adopted.cutoff %}, literature to {{ x.adopted.cutoff }}{% endif %}.</p>
   <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-levels">
   <table>
     <caption id="c-levels">{% if x.adopted.n_levels > x.adopted.levels|length %}The lowest {{ x.adopted.levels|length }} levels{% else %}All levels{% endif %}</caption>
@@ -283,7 +283,7 @@
   </div>
   {% if x.adopted.xref %}
   <details>
-    <summary>What the letters under “Seen in” stand for</summary>
+    <summary>Key to “Seen in”</summary>
     <dl class="key">
       {% for r in x.adopted.xref %}<dt>{{ r.symbol }}</dt><dd>{{ r.dsid }}</dd>{% endfor %}
     </dl>

@@ -47,9 +47,9 @@
     $('date').innerHTML = '<span class="star">★</span>' + (S.mode === 'year' ? S.year : S.mode === 'all' ? P.y0 + ' – ' + P.y1 : 'Now showing') + '<span class="star">★</span>';
     $('count').innerHTML = S.mode === 'year' ? (py ? int(py.n) + (py.n === 1 ? ' measurement' : ' measurements') + inF + ' published in ' + S.year + (py.n === 1 ? ' is' : ' are') + ' still in the ' + THIS + ' Listings, under ' + py.acts + (py.acts === 1 ? ' code. ' : ' codes. ') + int(py.used) + ' of them ' + (py.used === 1 ? 'feeds' : 'feed') + ' a ' + THIS + ' average or fit.' : 'Nothing' + inF + ' published in ' + S.year + ' is still in the ' + THIS + ' Listings.')
       : S.mode === 'all' ? 'All ' + int(sum) + ' measurements by experiments' + inF + ' in the ' + THIS + ' Listings, under ' + list.length + ' codes.'
-      : list.length ? int(sum) + ' values of the ' + THIS + ' Summary Tables' + inF + ', by the experiment that holds them. A value that rests on several measurements is shared among them by weight.'
-      : 'No value with an error' + inF + ' in the ' + THIS + ' Summary Tables can be traced to an experiment’s measurement; what that field prints there are limits.';
-    $('rule-of-size').textContent = 'The area of a name set in wood type is its share of the ' + (S.mode === 'today' ? 'values' : 'measurements') + ' among the names set large. Data: PDG ' + THIS + ', CC BY 4.0. Codes named from the PDG’s key of 2014. Not a PDG product.';
+      : list.length ? int(sum) + ' values of the ' + THIS + ' Summary Tables' + inF + ' by experiment. A value from several measurements is shared among them by weight.'
+      : 'No value' + inF + ' in the ' + THIS + ' Summary Tables can be traced to a measurement with an error. This field gives mostly limits.';
+    $('rule-of-size').textContent = 'The area of a large name is its share of the ' + (S.mode === 'today' ? 'values' : 'measurements') + ' shown in large type. Data from PDG ' + THIS + ', CC BY 4.0. Codes are named from the PDG’s key of 2014. Not a PDG product.';
     if (!list.length || W < 40) { el.innerHTML = list.length ? '' : '<p class="dark">No performance</p>'; $('also').innerHTML = ''; return; }
     var cells = P.layout(big, W, Ht), gap = W < 420 ? 5 : 8, texts = '', caps = '', hits = '';
     cells.forEach(function (c) {
@@ -67,7 +67,7 @@
         '<title>' + esc(a.c + (a.name ? ': ' + a.name : '') + ' · ' + amount(c.item.w) + unit(c.item.w)) + '</title>' +
         '<rect class="hit" x="' + (x - 2).toFixed(1) + '" y="' + (y - 2).toFixed(1) + '" width="' + (w + 4).toFixed(1) + '" height="' + (h + 4).toFixed(1) + '" fill="transparent"' + (on ? ' stroke="#c2351f" stroke-width="3"' : '') + '/></g>';
     });
-    el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Ht + '" role="group" aria-label="The names set large"><g filter="url(#ink)" style="mix-blend-mode:multiply">' + texts + '</g>' + caps + hits + '</svg>';
+    el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Ht + '" role="group" aria-label="Names in large type"><g filter="url(#ink)" style="mix-blend-mode:multiply">' + texts + '</g>' + caps + hits + '</svg>';
     el.classList.remove('press'); void el.offsetWidth; el.classList.add('press');
     var shown = rest.slice(0, Math.max(4, Math.floor(2 * W / 80) - 2));   // two lines of them
     $('also').innerHTML = shown.length ? 'Also on the bill ' + shown.map(function (x) {
@@ -119,39 +119,39 @@
   function renderStub() {
     var a = S.act && P.byCode[S.act], h;
     if (!a) {
-      h = '<h2 class="plain">The small print</h2>' +
-        '<p>The size of a name is a count. Drag the year and the bill is set again from what that year published; “today’s values” sets it by who holds the numbers the book prints now. Press a name for its stub.</p>' +
+      h = '<h2 class="plain">About</h2>' +
+        '<p>The size of a name shows its number of measurements. Drag the year to see what was published then. “Today’s values” shows which experiments the current values come from. Press a name for details.</p>' +
         '<h3>What is counted</h3>' +
-        '<p>A measurement here is one row of the Listings: one number from one paper under one quantity. A paper often gives many, so a count is of numbers, not of papers.</p>' +
-        '<p>The ' + THIS + ' Listings hold ' + int(B.total) + ' such rows. ' + int(B.coded) + ' carry a technique code, ' + B.codes + ' codes in all. <b>Only experiments’ own measurements are on the bills:</b> ' + int(B.shown) + ' rows under ' + P.acts.length + ' codes. The PDG’s own key (' + B.info.keyDate.replace(/^.*?(\d{4})$/, '$1') + ') names ' + B.keyed + ' of those codes, which cover ' + int(B.keyedMeas) + ' rows; the ' + (P.acts.length - B.keyed) + ' newer codes are printed as they stand, with no name guessed.</p>' +
-        '<h3>Left off every bill</h3>' +
-        '<p>' + int(B.offMeas) + ' rows under ' + B.off.length + ' codes that are not an experiment’s own measurement: analyses of other people’s data, reviews, fits, theory, lattice calculations, and bounds drawn from astronomy and cosmology.</p><p class="fine">' +
+        '<p>A measurement is one number from one paper in the Listings. A paper can have many.</p>' +
+        '<p>The ' + THIS + ' Listings hold ' + int(B.total) + ' such rows. ' + int(B.coded) + ' have a technique code, with ' + B.codes + ' codes in all. <b>Only experiments’ own measurements are shown.</b> These are ' + int(B.shown) + ' rows under ' + P.acts.length + ' codes. The PDG’s own key (' + B.info.keyDate.replace(/^.*?(\d{4})$/, '$1') + ') names ' + B.keyed + ' of those codes, which cover ' + int(B.keyedMeas) + ' rows. The ' + (P.acts.length - B.keyed) + ' newer codes are shown without a name.</p>' +
+        '<h3>What is left out</h3>' +
+        '<p>' + int(B.offMeas) + ' rows under ' + B.off.length + ' codes that are not an experiment’s own measurement, such as analyses of other data, reviews, fits, theory, lattice calculations and astrophysical bounds.</p><p class="fine">' +
         B.off.map(function (o) { return '<b>' + esc(o[0]) + '</b> ' + int(o[2]) + (o[1] ? ' (' + esc(o[1].charAt(0).toLowerCase() + o[1].slice(1)) + ')' : ' (not in the key; its two papers are Laurent-Pietarinen analyses)'); }).join(' · ') + '</p>' +
-        '<h3>The fields of physics</h3>' +
-        '<p>A bill can be set for one field. A field is a set of the Review’s sections, grouped by this page:</p><p class="fine">' +
+        '<h3>Fields of physics</h3>' +
+        '<p>Each field is a group of sections of the Review.</p><p class="fine">' +
         B.fields.map(function (f, i) { var t = P.bill('all', 0, i); return '<b>' + esc(f[0]) + '</b> ' + int(t.reduce(function (z, x) { return z + x.w; }, 0)) + ' rows (' + esc(f[2]) + ')'; }).join(' · ') + '</p>' +
-        '<p>Only measurements still listed in ' + THIS + ' are in the file. What an earlier edition dropped is on no bill, so an early year shows what survives of it.</p>' +
-        '<h3>Who holds today’s values</h3>' +
-        '<p>' + int(K.values) + ' values in the ' + THIS + ' Summary Tables carry an error. <b>' + int(K.single) + ' rest on one listed measurement alone.</b> ' + int(K.several) + ' rest on several and are shared here by the weight 1/error² of a plain average; the Review’s fits and correlations are not redone. ' + int(K.untraced) + ' cannot be traced to listed measurements this way and are on no bill.</p>' +
-        '<p>Of the ' + int(K.traced) + ' traced values, ' + int(K.off) + ' are held by rows left off the bills (partial-wave analyses hold most of them) and ' + int(K.uncoded) + ' by rows with no code. The bill shows the other <b>' + int(K.onBill) + '</b>.</p>' +
-        '<p>The median year of that weight is ' + K.median + '. ' + int(K.before[1980]) + ' values’ worth was published before 1980, ' + int(K.before[2000]) + ' before 2000.</p>' +
-        '<h3>The oldest papers still holding more than half of a value</h3><ol>' +
+        '<p>Only measurements still listed in ' + THIS + ' are in the file, so early years are incomplete.</p>' +
+        '<h3>Today’s values</h3>' +
+        '<p>' + int(K.values) + ' values in the ' + THIS + ' Summary Tables have an error. <b>' + int(K.single) + ' come from a single listed measurement.</b> ' + int(K.several) + ' come from several and are shared by the weight 1/error². The Review’s fits and correlations are not repeated. ' + int(K.untraced) + ' cannot be traced to listed measurements and are not shown.</p>' +
+        '<p>Of the ' + int(K.traced) + ' traced values, ' + int(K.off) + ' come from entries that are left out, mostly partial-wave analyses, and ' + int(K.uncoded) + ' from entries without a code. The bill shows the other <b>' + int(K.onBill) + '</b>.</p>' +
+        '<p>The median publication year by weight is ' + K.median + '. ' + int(K.before[1980]) + ' values come from before 1980 and ' + int(K.before[2000]) + ' before 2000.</p>' +
+        '<h3>Oldest papers with more than half of a value</h3><ol>' +
         B.oldest.map(function (o) { return '<li><span class="pc">' + Math.round(o[4] * 100) + '%</span><span>' + qLink(o[1], '&v=ideogram') + '<small>' + esc(o[3]) + ' · <button type="button" data-c="' + esc(o[2]) + '"><u>' + esc(o[2]) + '</u></button></small></span></li>'; }).join('') + '</ol>' +
-        '<h3>Source</h3><p class="fine">' + B.info.citation + '. Data file ' + esc(B.info.file) + ', released ' + esc(B.info.release) + ', licence ' + esc(B.info.license) + '. Technique codes are named from the PDG’s own list at pdg.lbl.gov/rpp/encoders/technique.txt, report of ' + esc(B.info.keyDate) + '. Which codes count as experiments, and the two inks, are this page’s reading of that list. Each quantity links to its history in <a href="../pdg-history/index.html">the companion piece</a>. This page is not a PDG product.</p>';
+        '<h3>Source</h3><p class="fine">' + B.info.citation + '. Data file ' + esc(B.info.file) + ', released ' + esc(B.info.release) + ', licence ' + esc(B.info.license) + '. Technique codes are named from the PDG’s own list at pdg.lbl.gov/rpp/encoders/technique.txt, report of ' + esc(B.info.keyDate) + '. The choice of which codes count as experiments is my own. Each quantity links to its history in <a href="../pdg-history/index.html">PDG History</a>. This page is not a PDG product.</p>';
     } else {
       var rankN = a.i + 1, rankH = P.acts.filter(function (x) { return x.hold > a.hold; }).length + 1, peak = a.by.reduce(function (m, r) { return r[1] > m[1] ? r : m; }, a.by[0]);
       var inField = S.field == null ? null : a.f[S.field] || { n: 0, hold: 0, at: {} }, at = (inField || a).at[S.year];
       h = '<h2 class="k' + a.kind + '">' + esc(a.c) + '</h2>' +
-        '<p class="nm">' + (a.name ? esc(a.name) : 'Not in the PDG’s key of 2014') + '</p><p class="kd">' + P.kinds[a.kind] + (a.kind === 2 ? '; the page does not guess its name' : '') + '</p>' +
-        spark(a) + '<p class="legend">Measurements by year of publication, ' + (a.y0 === a.y1 ? a.y0 : a.y0 + ' to ' + a.y1) + '. Solid: used for a ' + THIS + ' average or fit.</p>' +
+        '<p class="nm">' + (a.name ? esc(a.name) : 'Not in the PDG’s key of 2014') + '</p><p class="kd">' + P.kinds[a.kind] + '</p>' +
+        spark(a) + '<p class="legend">Measurements by year of publication, ' + (a.y0 === a.y1 ? a.y0 : a.y0 + ' to ' + a.y1) + '. Solid bars are used for a ' + THIS + ' average or fit.</p>' +
         '<dl><dt>' + int(a.n) + '</dt><dd>' + (a.n === 1 ? 'measurement' : 'measurements') + ' in the ' + THIS + ' Listings, from ' + int(a.papers) + (a.papers === 1 ? ' paper' : ' papers') + ' (no. ' + rankN + ' of ' + P.acts.length + ')</dd>' +
         '<dt>' + int(a.used) + '</dt><dd>of them used for a ' + THIS + ' average or fit</dd>' +
         '<dt>' + (a.hold >= 100 ? int(a.hold) : Math.round(a.hold * 10) / 10) + '</dt><dd>Summary Table values held today' + (a.hold > 0 ? ' (no. ' + rankH + '), ' + int(a.solo) + ' of them alone' : '') + '</dd>' +
         (inField ? '<dt>' + int(inField.n) + '</dt><dd>of its measurements are in ' + esc(B.fields[S.field][1]) + ', holding ' + (Math.round(inField.hold * 10) / 10) + ' values there</dd>' : '') +
         (S.mode === 'year' ? '<dt>' + (at ? at[1] : 0) + '</dt><dd>published in ' + S.year + (inField ? ' in that field' : '') + '</dd>' : '') + '</dl>' +
-        '<div class="row"><button type="button" class="go" data-year="' + peak[0] + '">its biggest year, ' + peak[0] + '</button><button type="button" class="go" data-c="">the small print</button></div>' +
-        '<h3>What it measured most</h3><p>' + a.roots.map(function (r) { return B.roots[r[0]] + ' <span class="of">' + r[1] + '</span>'; }).join(' · ') + '</p>' +
-        (a.top.length ? '<h3>Its largest holdings today</h3><ol>' + a.top.map(function (t) { return '<li><span class="pc">' + Math.round(t[1] * 100) + '%</span><span>' + qLink(t[0], '&v=ideogram') + '<small>' + esc(t[3]) + '</small></span></li>'; }).join('') + '</ol>' : '<p class="fine">It holds no Summary Table value that could be traced.</p>');
+        '<div class="row"><button type="button" class="go" data-year="' + peak[0] + '">busiest year, ' + peak[0] + '</button><button type="button" class="go" data-c="">about</button></div>' +
+        '<h3>Main subjects</h3><p>' + a.roots.map(function (r) { return B.roots[r[0]] + ' <span class="of">' + r[1] + '</span>'; }).join(' · ') + '</p>' +
+        (a.top.length ? '<h3>Largest shares of today’s values</h3><ol>' + a.top.map(function (t) { return '<li><span class="pc">' + Math.round(t[1] * 100) + '%</span><span>' + qLink(t[0], '&v=ideogram') + '<small>' + esc(t[3]) + '</small></span></li>'; }).join('') + '</ol>' : '<p class="fine">No current Summary Table value was traced to it.</p>');
     }
     $('stub').innerHTML = h;
   }
@@ -220,7 +220,7 @@
       active = found.length ? 0 : -1;
       hits.innerHTML = found.map(function (a, i) {
         return '<li role="option" id="hit-' + i + '" data-i="' + i + '" aria-selected="' + (i === active) + '"><span class="cd k' + a.kind + '">' + esc(a.c) + '</span><span class="nm">' + esc(a.name || 'not in the PDG’s key') + '</span><span class="ct">' + int(a.n) + '</span></li>';
-      }).join('') || (q.value.trim() ? '<li class="none" role="option" aria-disabled="true">No act by that code or name</li>' : '');
+      }).join('') || (q.value.trim() ? '<li class="none" role="option" aria-disabled="true">No experiment with that code or name</li>' : '');
       hits.hidden = !q.value.trim();
       q.setAttribute('aria-expanded', hits.hidden ? 'false' : 'true');
       if (active >= 0) q.setAttribute('aria-activedescendant', 'hit-0'); else q.removeAttribute('aria-activedescendant');

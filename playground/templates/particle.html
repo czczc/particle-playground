@@ -1,6 +1,6 @@
 {% extends "entry.html" %}
 {% block title %}{{ x.name }} · {% endblock %}
-{% block description %}{{ x.name }}: mass, lifetime, decay modes and the other Summary Table values of the 2026 Review of Particle Physics.{% endblock %}
+{% block description %}Mass, lifetime, decay modes and other Summary Table values of {{ x.name }} from the 2026 Review of Particle Physics.{% endblock %}
 {% block entry_name %}{{ x.name|pdgname }}{% endblock %}
 {% block facts %}
   <p>{{ x.kind|capitalize }}{% if x.kind %}; {% endif %}PDG identifier {{ x.pdgid }}</p>
@@ -46,7 +46,7 @@
     {% endfor %}
   </ol>
   {% if many %}</div>{% endif %}
-  <p class="source">{% if listed.marked %}A point is a branching fraction on a logarithmic scale, a bar a range, an open arrow an upper limit. {% endif %}The fraction is the 2026 value where the PDG gives one.</p>
+  <p class="source">{% if listed.marked %}Points are branching fractions on a logarithmic scale. Bars are ranges and open arrows are upper limits. {% endif %}Fractions are the PDG's 2026 values where available.</p>
 </section>
 {% endif %}
 

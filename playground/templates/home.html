@@ -16,14 +16,14 @@
 <section class="first" aria-label="Map of the nuclides, with the apps on it">
   <div class="map" data-map="{{ root }}/api/home/map" data-frame='{{ map.FRAME|tojson }}' data-root="{{ root }}">
     <div class="intro">
-      <p>{{ "{:,}".format(about.nuclides) }} nuclides and {{ about.particles }} particles to look up, and {{ apps|length }} apps to play with them.</p>
-      <p class="try">Point at the land for a nuclide, or try
+      <p>{{ "{:,}".format(about.nuclides) }} nuclides and {{ about.particles }} particles to look up, and {{ apps|length }} apps to explore them.</p>
+      <p class="try">Point at the map to find a nuclide, or try
         <a href="{{ root }}/nuclide/Cs-137">{{ "137Cs"|nuclide }}</a>,
         <a href="{{ root }}/nuclide/K-40">{{ "40K"|nuclide }}</a>,
         <a href="{{ root }}/particle/S010">K<sup>±</sup></a>,
         <a href="{{ root }}/particle/S126">the Higgs boson</a>
-        or <a href="{{ root }}/search?q=1460.8+keV">whose γ ray is 1460.8 keV</a>.</p>
-      {{ go(map.WHOLE, "This map in full: ") }}
+        or <a href="{{ root }}/search?q=1460.8+keV">a 1460.8 keV γ ray</a>.</p>
+      {{ go(map.WHOLE) }}
       <p class="status"></p>
     </div>
     <div class="land">
@@ -72,7 +72,7 @@
 </section>
 
 <section class="things" aria-labelledby="apps">
-  <h2 id="apps">Things to do</h2>
+  <h2 id="apps">Apps and pages</h2>
   <ul>
     {%- for folder, a in apps.items() %}
     <li>{{ sign(folder) }}<div><a href="{{ a.url }}">{{ a.title }}</a>
@@ -80,15 +80,15 @@
       <p class="from">{{ map.WHERE[folder] }}. {{ a.data }}</p></div></li>
     {%- endfor %}
     <li>{{ sign("nuclide") }}<div><a href="{{ root }}/nuclide/Cs-137">Nuclide pages</a>
-      <p>Half-life and isomers, levels, decay radiation, neutron cross sections and fission yields, for every nuclide there is.</p>
-      <p class="from">Anywhere on the land. Here, {{ "137Cs"|nuclide }}</p></div></li>
+      <p>Half-life, isomers, levels, decay radiation, neutron cross sections and fission yields.</p>
+      <p class="from">Example {{ "137Cs"|nuclide }}</p></div></li>
     <li>{{ sign("particle") }}<div><a href="{{ root }}/particle/S010">Particle pages</a>
-      <p>Summary Table values and decay modes, for every particle entry in the Review of Particle Physics.</p>
-      <p class="from">On the particle islands. Here, K<sup>±</sup></p></div></li>
+      <p>Summary Table values and decay modes from the Review of Particle Physics.</p>
+      <p class="from">Example K<sup>±</sup></p></div></li>
   </ul>
 </section>
 {% endblock %}
 {% block counts %}
 
-  <p>{{ "{:,}".format(about.gammas) }} gamma rays from Brookhaven's nuclear data center and {{ "{:,}".format(about.measurements) }} measurements from the Particle Data Group are behind these pages.</p>
+  <p>{{ "{:,}".format(about.gammas) }} gamma rays from the National Nuclear Data Center and {{ "{:,}".format(about.measurements) }} measurements from the Particle Data Group.</p>
 {%- endblock %}

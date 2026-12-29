@@ -105,7 +105,7 @@
     lay.sort((p, q) => q.c - p.c);
     const rest = Float64Array.from(X.tot);
     for (const l of lay) for (let e = 0; e < NE; e++) rest[e] = Math.max(0, rest[e] - l.sp[e]);
-    X.parents = { view: S.view, layers: [{ i: -1, sp: rest, col: '#8d9aa0', label: 'all the others' }, ...lay] };
+    X.parents = { view: S.view, layers: [{ i: -1, sp: rest, col: '#8d9aa0', label: 'all others' }, ...lay] };
     return X.parents;
   }
   // layers from the bottom up
@@ -163,7 +163,7 @@
     };
     const body = ev.chains.map(chain).join('');
     return `<div class="head">Fission ${num(P.fissions, 0)}: ${FUEL[ev.f]} + n → ${ev.pair.light.label} + ${ev.pair.heavy.label}${nn > 0 ? ' + ' + (nn > 1 ? nn + ' ' : '') + 'n' : ''}</div>${body}` +
-      `<div class="foot">${nu} antineutrino${nu === 1 ? '' : 's'}, ${above} above the detection threshold${nu ? '; the last one left ' + fmtT(lastT) + ' after the fission' : ''}.${missing ? ' ' + missing + ' decay' + (missing > 1 ? 's have' : ' has') + ' no branch in the library.' : ''}</div>`;
+      `<div class="foot">${nu} antineutrino${nu === 1 ? '' : 's'}, ${above} above the detection threshold${nu ? '. Nothing more decays ' + fmtT(lastT) + ' after the fission' : ''}.${missing ? ' ' + missing + ' decay' + (missing > 1 ? 's have' : ' has') + ' no branch in the library' : ''}</div>`;
   }
   function pour(now, dt) {
     if (!P.run || S.mode !== 'sand') return;
@@ -296,7 +296,7 @@
     const xt = xOf(IBD_THR);
     cx.setLineDash([3, 4]); cx.strokeStyle = INK; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(xt, G.yTop - 24); cx.lineTo(xt, G.yBase); cx.stroke(); cx.setLineDash([]);
     cx.fillStyle = INK; cx.textAlign = 'left'; cx.textBaseline = 'bottom'; cx.font = '600 13.5px "Source Sans 3", sans-serif';
-    cx.fillText('1.806 MeV: inverse beta decay begins', xt + 6, G.yTop - 8);
+    cx.fillText('1.806 MeV inverse beta decay threshold', xt + 6, G.yTop - 8);
     // the height scale
     cx.textAlign = 'right'; cx.textBaseline = 'middle'; cx.font = '600 13px "Source Sans 3", sans-serif';
     const tick = (y, t) => { cx.fillStyle = INK; cx.fillRect(G.x0 - 6, y - 0.75, 6, 1.5); cx.fillText(t, G.x0 - 9, y); };
@@ -330,7 +330,7 @@
     cx.fillStyle = 'rgba(244,234,210,.85)'; cx.textAlign = 'center';
     const marks = [[1, '1 s'], [60, '1 min'], [3600, '1 h'], [DAY, '1 d'], [30 * DAY, '30 d'], [YEAR, '1 y'], [30 * YEAR, '30 y']];
     for (const [t, s] of marks) { if (w < 300 && (s === '1 min' || s === '30 d' || s === '30 y')) continue; const x = x0 + EDGES.indexOf(t) * cw; cx.fillRect(x - 0.5, y + h, 1, 4); cx.fillText(s, x, y + h + 5); }
-    cx.textAlign = 'left'; cx.fillText('sent this long after the fission', x0, y - 17);
+    cx.textAlign = 'left'; cx.fillText('time from fission to emission', x0, y - 17);
   }
   function overlays(sc) {
     // the chosen energy window
@@ -400,8 +400,8 @@
     const list = R.contributors(M, X.W, a, b, det), key = det ? 'ibd' : 'n', tot = list.reduce((s, x) => s + x[key], 0);
     const shown = list.slice(0, S.more ? 40 : 10);
     $('#who-sum').innerHTML = tot > 0
-      ? `${num(list.length, 0)} nuclides send ${det ? 'a yield of <b>' + sig(tot * 1e43, 3) + '</b> ×10⁻⁴³ cm²' : '<b>' + sig(tot, 3) + '</b> antineutrinos'} per fission into this window. Shares of ${det ? 'that yield' : 'them'}:`
-      : 'Nothing is sent into this window.';
+      ? `${num(list.length, 0)} nuclides emit ${det ? 'a yield of <b>' + sig(tot * 1e43, 3) + '</b> ×10⁻⁴³ cm²' : '<b>' + sig(tot, 3) + '</b> antineutrinos'} per fission in this window. Shares of ${det ? 'that yield' : 'them'}`
+      : 'Nothing is emitted in this window.';
     $('#who').innerHTML = shown.map((x) => {
       const n = M.nuc[x.i], p = 100 * x[key] / tot;
       return `<li><button type="button" data-i="${x.i}"><span class="nm">${n.label}</span><span class="bar"><i style="width:${Math.min(100, p / (100 * shown[0][key] / tot) * 100).toFixed(1)}%"></i></span><span class="pc">${p >= 10 ? p.toFixed(1) : p.toFixed(2)}%</span><span></span><span class="hl">half-life ${fmtHalf(n)}${n.f ? ' · <span class="model">model spectrum</span>' : ''}</span></button></li>`;
@@ -419,10 +419,10 @@
     const efis = S.fr.reduce((s, f, i) => s + f * EFIS[i], 0), fis = p * 1e9 / (efis * 1.602176634e-13);
     const rate = fis * T.ibd * np / (4 * Math.PI * l * l * 1e4) * DAY;
     $('#d-out').innerHTML = p > 0 && l > 0 && np > 0 ? `${sig(rate, 3)} <small>events a day · ${sig(fis, 3).replace('×10^', '×10<sup>') + '</sup>'} fissions a second</small>` : '';
-    $('#time-note').textContent = S.off > 0 ? 'Shut down: everything is counted per fission of the power it ran at.' : S.on === Infinity ? 'For ever: every chain in balance, as the usual summation assumes.' : '';
+    $('#time-note').textContent = S.off > 0 ? 'Counts are per fission before shutdown.' : S.on === Infinity ? 'In equilibrium.' : '';
     const sum = S.raw.reduce((s, v) => s + v, 0);
-    $('#fuel-note').textContent = Math.abs(sum - 100) > 0.05 && sum > 0 ? `These add up to ${+sum.toFixed(1)}; they are scaled to 100.` : '';
-    $('#view-note').textContent = { emit: '', log: '', det: 'Each antineutrino is counted by its chance of inverse beta decay on a proton.', share: 'At each energy, the antineutrinos split by layer.' }[S.view] + (S.mode === 'sand' && S.layers === 'wait' && S.view !== 'share' ? (S.view === 'emit' || S.view === 'log' ? '' : ' ') + 'The dashed line is the hill for endless fissions.' : '');
+    $('#fuel-note').textContent = Math.abs(sum - 100) > 0.05 && sum > 0 ? `These add up to ${+sum.toFixed(1)} and are scaled to 100.` : '';
+    $('#view-note').textContent = { emit: '', log: '', det: 'Each antineutrino is weighted by the inverse beta decay cross section.', share: 'Share of each layer at each energy.' }[S.view] + (S.mode === 'sand' && S.layers === 'wait' && S.view !== 'share' ? (S.view === 'emit' || S.view === 'log' ? '' : ' ') + 'The dashed line is the full spectrum.' : '');
   }
   function refresh(keepSand) {
     compute(); if (!keepSand) rebin();
@@ -432,7 +432,7 @@
     for (const [id, arr, key] of [['#t-on', ON, 'on'], ['#t-off', OFF, 'off']]) {
       const el = $(id), v = arr[+el.value]; S[key] = v;
       el.style.setProperty('--p', (100 * el.value / el.max) + '%');
-      const txt = key === 'off' && v === 0 ? 'no time (it is running)' : fmtT(v);
+      const txt = key === 'off' && v === 0 ? 'no time (still running)' : fmtT(v);
       $(id === '#t-on' ? '#o-on' : '#o-off').textContent = txt; el.setAttribute('aria-valuetext', txt);
     }
   }
@@ -472,31 +472,31 @@
     const shareN = X.T.n > 0 ? 100 * X.W[i] * M.perDecay[i] / X.T.n : 0, shareI = X.T.ibd > 0 ? 100 * X.W[i] * ibd / X.T.ibd : 0;
     const modes = (n.md || []).map((m) => `${({ 1: 'β⁻', 15: 'β⁻ n', 155: 'β⁻ 2n', 1555: 'β⁻ 3n', 2: 'electron capture or β⁺', 3: 'isomeric transition', 4: 'α', 11: 'double β⁻', 14: 'β⁻ α', 5: 'n' }[m[0]] || 'mode ' + m[0])} ${sig(100 * m[1], 4)}%${m[2] >= 0 ? ' to ' + M.nuc[m[2]].label : ''}`).join('; ');
     const br = (n.b || []).slice().sort((p, q) => q[1] - p[1]).slice(0, 8);
-    const src = !n.l ? 'It is not in the decay sublibrary: taken here to β-decay at once, sending no antineutrino that is counted.'
-      : n.f ? `The library gives only a calculated electron spectrum for it (no measured branches). Here that curve is matched with ${n.b.length} allowed branches on a ladder of endpoints, and the antineutrinos follow from those.`
+    const src = !n.l ? 'Not in the decay sublibrary. It is assumed to β-decay at once and its antineutrinos are not counted.'
+      : n.f ? `The library gives only a calculated electron spectrum for it. Here that spectrum is fitted with ${n.b.length} allowed branches to get the antineutrinos.`
       : n.b ? `${n.b.length} β⁻ branch${n.b.length > 1 ? 'es' : ''} in the library${n.src ? '' : ', from ENSDF'}.` : n.s ? '' : 'The library lists no β⁻ spectrum for it.';
     const TAGS = { G: 'Greenwood et al. (1997)', A: 'Algora et al. (2010)', R: 'Rasco et al. (2016)' };
-    const basis = !n.src ? '' : n.src === 'T' ? ' Their intensities were adjusted in the library to match the electron spectrum measured by Tengblad et al.'
-      : n.src[1] === 'i' ? ` Their intensities are from the total absorption measurement of ${TAGS[n.src[0]]}.`
-      : ` The library takes this nuclide's mean energies from the total absorption measurement of ${TAGS[n.src[0]]}${n.mb ? ` (mean β energy ${num(n.mb[0], 0)} keV)` : ''}, but the spectrum used here is ${n.f ? 'still the calculated one' : 'still built from the branches seen with γ rays'}${n.mb ? `, which gives ${num(n.mb[1], 0)} keV` : ''}.`;
+    const basis = !n.src ? '' : n.src === 'T' ? ' The library adjusted the intensities to the electron spectrum measured by Tengblad et al.'
+      : n.src[1] === 'i' ? ` Intensities are from the total absorption measurement of ${TAGS[n.src[0]]}.`
+      : ` The library takes the mean energies from the total absorption measurement of ${TAGS[n.src[0]]}${n.mb ? ` (mean β energy ${num(n.mb[0], 0)} keV)` : ''}, but the spectrum used here is ${n.f ? 'the calculated one' : 'from the branches seen with γ rays'}${n.mb ? `, which gives ${num(n.mb[1], 0)} keV` : ''}.`;
     const sym = R.SYM[n.z];
     $('#nuc-b').innerHTML = `
       <dl class="facts">
-        <dt>Half-life</dt><dd>${fmtHalf(n)}</dd>
-        ${modes ? `<dt>Decays</dt><dd>${modes}</dd>` : ''}
-        ${n.qBeta ? `<dt>Q(β⁻)</dt><dd>${num(n.qBeta / 1000, 3)} MeV</dd>` : ''}
-        ${M.perDecay[i] > 0 ? `<dt>Antineutrinos listed</dt><dd>${num(M.perDecay[i], 3)} per decay, ${num(ibd * 1e43, 3)} ×10⁻⁴³ cm² of yield per decay</dd>` : ''}
-        ${X.W[i] > 0 ? `<dt>In the present hill</dt><dd>${sig(X.W[i], 3)} decays per fission: ${sig(shareN, 3)}% of the antineutrinos, ${sig(shareI, 3)}% of the yield</dd>` : ''}
-      </dl>
-      <p>${src}${basis}</p>
-      ${M.perDecay[i] > 0 ? '<canvas id="nuc-c" width="1280" height="300" role="img" aria-label="Its antineutrino spectrum per decay"></canvas><p class="note">Antineutrinos per decay per MeV, 0 to 10 MeV. Ticks along the top: the endpoints of its branches.</p>' : ''}
-      <h3>Made in fission, per fission</h3>
-      <table><tr><th>Fuel</th><th>Directly</th><th>In all (library)</th><th>Decays, as set now</th></tr>
-      ${[0, 1, 2, 3].map((f) => `<tr><td>${FUEL[f]}</td><td>${sig(n.yi[f], 4)}</td><td>${sig(n.yc[f], 4)}</td><td>${sig(per[f], 4)}</td></tr>`).join('')}</table>
-      ${br.length ? `<h3>${n.f ? 'Fitted' : 'Strongest'} branches</h3><table><tr><th>Endpoint, MeV</th><th>Per 100 decays</th><th>Shape</th></tr>${br.map((b) => `<tr><td>${num(b[0] / 1000, 3)}</td><td>${sig(100 * b[1], 4)}</td><td>${['', 'allowed shape', 'first forbidden unique', 'second forbidden unique'][b[2] || 1]}</td></tr>`).join('')}</table>` : ''}
-      ${n.l && !n.f && n.b ? `<p><a href="https://www.nndc.bnl.gov/nudat3/decaysearchdirect.jsp?nuc=${n.a}${sym}&amp;unc=NDS" target="_blank" rel="noopener">Its decay radiation in NuDat</a></p>` : ''}
-      ${n.l ? `<p><a href="../nuclide/${sym}-${n.a}">Its page, with every value</a></p>` : ''}
-      <p><button type="button" id="nuc-clear">Stop marking it on the hill</button></p>`;
+      <dt>Half-life</dt><dd>${fmtHalf(n)}</dd>
+      ${modes ? `<dt>Decays</dt><dd>${modes}</dd>` : ''}
+      ${n.qBeta ? `<dt>Q(β⁻)</dt><dd>${num(n.qBeta / 1000, 3)} MeV</dd>` : ''}
+      ${M.perDecay[i] > 0 ? `<dt>Antineutrinos</dt><dd>${num(M.perDecay[i], 3)} per decay, with an IBD yield of ${num(ibd * 1e43, 3)} ×10⁻⁴³ cm² per decay</dd>` : ''}
+      ${X.W[i] > 0 ? `<dt>In this spectrum</dt><dd>${sig(X.W[i], 3)} decays per fission, ${sig(shareN, 3)}% of the antineutrinos and ${sig(shareI, 3)}% of the IBD yield</dd>` : ''}
+    </dl>
+    <p>${src}${basis}</p>
+    ${M.perDecay[i] > 0 ? '<canvas id="nuc-c" width="1280" height="300" role="img" aria-label="Antineutrino spectrum per decay"></canvas><p class="note">Antineutrinos per decay per MeV from 0 to 10 MeV. Ticks mark the branch endpoints.</p>' : ''}
+    <h3>Yield per fission</h3>
+    <table><tr><th>Fuel</th><th>Independent</th><th>Cumulative (library)</th><th>Decays now</th></tr>
+    ${[0, 1, 2, 3].map((f) => `<tr><td>${FUEL[f]}</td><td>${sig(n.yi[f], 4)}</td><td>${sig(n.yc[f], 4)}</td><td>${sig(per[f], 4)}</td></tr>`).join('')}</table>
+    ${br.length ? `<h3>${n.f ? 'Fitted' : 'Strongest'} branches</h3><table><tr><th>Endpoint, MeV</th><th>Per 100 decays</th><th>Shape</th></tr>${br.map((b) => `<tr><td>${num(b[0] / 1000, 3)}</td><td>${sig(100 * b[1], 4)}</td><td>${['', 'allowed shape', 'first forbidden unique', 'second forbidden unique'][b[2] || 1]}</td></tr>`).join('')}</table>` : ''}
+    ${n.l && !n.f && n.b ? `<p><a href="https://www.nndc.bnl.gov/nudat3/decaysearchdirect.jsp?nuc=${n.a}${sym}&amp;unc=NDS" target="_blank" rel="noopener">Decay radiation in NuDat</a></p>` : ''}
+    ${n.l ? `<p><a href="../nuclide/${sym}-${n.a}">Nuclide page</a></p>` : ''}
+    <p><button type="button" id="nuc-clear">Stop marking it</button></p>`;
     $('#nuc-d').showModal();
     const c = $('#nuc-c');
     if (c) {
@@ -543,28 +543,26 @@
     // of the mean-only ones, those where the spectrum used here is far from the measured mean
     const off = mo.filter((n) => n.mb && Math.abs(n.mb[1] / n.mb[0] - 1) > 0.1).map((n) => `${n.label} (${num(n.mb[1], 0)} against ${num(n.mb[0], 0)} keV)`);
     $('#about-b').innerHTML = `
-      <p>Every antineutrino here comes from two files of <a href="https://www.nndc.bnl.gov/endf-releases/?version=B-VIII.1" target="_blank" rel="noopener">ENDF/B-VIII.1</a> (2024), kept by the National Nuclear Data Center at Brookhaven: the neutron-induced fission yields (thermal neutrons for ²³⁵U, ²³⁹Pu and ²⁴¹Pu, 0.5 MeV neutrons for ²³⁸U) and the decay data sublibrary. ${num(M.N, 0)} nuclides are followed; ${num(nmeas, 0)} have β⁻ branches (${num(nb, 0)} in all, nearly all taken into the library from ENSDF) and ${nm} have only a calculated electron spectrum.</p>
-      <h3>How the hill is built</h3>
-      <ul>
-        <li>Each fission product starts at its independent yield and is followed down its chain with the library's half-lives and decay modes, isomers and delayed-neutron branches included. That gives the decays of every nuclide per fission for any running time and any time since shutdown. Neutron capture on the products is not included.</li>
-        <li>Each β⁻ branch gives an antineutrino spectrum of the allowed shape with the Fermi function of a point nucleus; branches the library marks as unique forbidden get the unique shape. No finite-size, radiative or weak-magnetism corrections are applied. For the strongest emitters the mean antineutrino energy comes out about 0.5% below the figure printed in the library's own files.</li>
-        <li>The sand is a simulation. The library says how often each nuclide is made, not which two are made together: pairs are drawn so that the charges add up, every nuclide comes as often as listed, and the neutrons left over scatter by about one around their mean (the last is an assumption).</li>
-        <li>The inverse beta decay cross section is the approximation of Strumia and Vissani (Phys. Lett. B 564, 42, eq. 25). Energies per fission for the event rate are those of Ma et al. (Phys. Rev. C 88, 014605).</li>
-      </ul>
-      <h3>How far to trust it</h3>
-      <p>This is the library as it is, added up plainly. It is a way to see what the data say and who contributes where, not a prediction for an analysis. Yield per fission for a reactor run for ever, in 10⁻⁴³ cm²:</p>
-      <table><tr><th>Fuel</th><th>This page</th><th>From the library's cumulative yields</th><th>Huber and Mueller model</th><th>Summation, Estienne et al. 2019</th><th>Daya Bay, measured</th></tr>
-      ${rows.map((r, f) => `<tr><td>${FUEL[f]}</td><td>${num(r.a.ibd * 1e43, 2)}</td><td>${num(r.c.ibd * 1e43, 2)}</td><td>${lit[f][0]}</td><td>${lit[f][1]}</td><td>${lit[f][2]}</td></tr>`).join('')}</table>
-      <p class="note">Model and measured values as printed in Daya Bay, Phys. Rev. Lett. 118, 251801 (2017), which is also where the “Power reactor” fuel shares come from (57.1 : 7.6 : 29.9 : 5.4); summation values from Estienne et al., Phys. Rev. Lett. 123, 022502 (2019), Table I.</p>
-      <ul>
-        <li>In the hill as set now, calculated spectra supply ${part(0)} of all antineutrinos, ${part(IBD_THR)} of those above 1.806 MeV, ${part(5000)} above 5 MeV and ${part(8000)} above 8 MeV. ${sig(missing, 2)} of the ${num(beta, 2)} β⁻ decays per fission have no spectrum in the library at all, and send nothing here.</li>
-        <li>Most of the decay schemes were built from γ rays seen with germanium detectors, which miss weak feeding of high-lying levels; such schemes put too much strength in high-energy branches. Total absorption measurements do not have that fault. The library takes its β⁻ intensities from them for ${gi.length + ai.length + ri.length} nuclides: ${gi.join(', ')} (Greenwood et al., 1997); ${ai.join(', ')} (Algora et al., 2010); ${ri.join(', ')} (Rasco et al., 2016). For ${te.length} more (${te.join(', ')}) the intensities were adjusted to electron spectra measured by Tengblad et al.</li>
-        <li>For ${mo.length} other nuclides the library takes only the mean energies from Greenwood's total absorption measurements and keeps the older spectrum, which is what this page has to use. It differs from the measured mean β energy by more than a tenth for ${off.join(', ')}.</li>
-        <li>Total absorption measurements published after 2010 are not in the library, except ¹⁴²Cs: among them ⁸⁶Br, ⁸⁷Br, ⁸⁸Br, ⁹¹Rb, ⁹²Rb, ⁹⁴Rb, and ¹⁰⁰Nb and ¹⁰²Nb with their isomers (the list in Estienne et al., 2019, whose summation in the table above uses them).</li>
-        ${rb0 ? `<li>⁹²Rb: the library sends ${Math.round(100 * rb0[1])}% of its decays straight to the ground state, from γ-ray intensities normalised by Lhersonneau et al. (2006). Two total absorption measurements gave 87.5 ± 2.5% (Zakari-Issoufou et al., Phys. Rev. Lett. 115, 102503) and 91 ± 3% (Rasco et al., Phys. Rev. Lett. 117, 092501). Up to ENDF/B-VIII.0 the library had 51%.</li>` : ''}
-        <li>The yield and decay files were evaluated at different times and do not agree everywhere (the second and third columns differ for that reason).</li>
-      </ul>
-      <p class="note">Half-lives, yields and branches are the library's. The room for the picture is 0 to 10 MeV; the numbers run to 13 MeV.</p>`;
+      <p>The spectrum is calculated from the neutron-induced fission yields and decay data of <a href="https://www.nndc.bnl.gov/endf-releases/?version=B-VIII.1" target="_blank" rel="noopener">ENDF/B-VIII.1</a> (2024). Yields are for thermal neutrons on ²³⁵U, ²³⁹Pu and ²⁴¹Pu, and for 0.5 MeV neutrons on ²³⁸U. Of ${num(M.N, 0)} nuclides, ${num(nmeas, 0)} have β⁻ branches (${num(nb, 0)} in all) and ${nm} have only a calculated electron spectrum.</p>
+  <h3>Method</h3>
+  <ul>
+  <li>Each fission product starts at its independent yield and decays with the library's half-lives and branchings, including isomers and delayed neutrons. Neutron capture on fission products is not included.</li>
+  <li>β⁻ branches have the allowed shape with a point-nucleus Fermi function, or the unique forbidden shape where the library says so. Finite-size, radiative and weak-magnetism corrections are not applied.</li>
+  <li>The sand is a simulation. The library does not say which two fragments are produced together, so pairs are drawn with matching charges.</li>
+  <li>The inverse beta decay cross section is from Strumia and Vissani (Phys. Lett. B 564, 42, eq. 25). Energies per fission are from Ma et al. (Phys. Rev. C 88, 014605).</li>
+  </ul>
+  <h3>Accuracy</h3>
+  <p>The library is summed without corrections, so this is not a prediction for an analysis. The table compares IBD yields per fission in equilibrium, in 10⁻⁴³ cm².</p>
+  <table><tr><th>Fuel</th><th>This page</th><th>Library's cumulative yields</th><th>Huber and Mueller model</th><th>Summation, Estienne et al. 2019</th><th>Daya Bay, measured</th></tr>
+  ${rows.map((r, f) => `<tr><td>${FUEL[f]}</td><td>${num(r.a.ibd * 1e43, 2)}</td><td>${num(r.c.ibd * 1e43, 2)}</td><td>${lit[f][0]}</td><td>${lit[f][1]}</td><td>${lit[f][2]}</td></tr>`).join('')}</table>
+  <p class="note">Model and measured values and the "Power reactor" fuel shares (57.1 : 7.6 : 29.9 : 5.4) are from Daya Bay, Phys. Rev. Lett. 118, 251801 (2017). Summation values are from Estienne et al., Phys. Rev. Lett. 123, 022502 (2019), Table I.</p>
+  <ul>
+  <li>Calculated spectra supply ${part(0)} of all antineutrinos here, ${part(IBD_THR)} above 1.806 MeV, ${part(5000)} above 5 MeV and ${part(8000)} above 8 MeV. ${sig(missing, 2)} of the ${num(beta, 2)} β⁻ decays per fission have no spectrum in the library and are not counted.</li>
+  <li>Most decay schemes come from germanium detectors, which miss weak feeding of high-lying levels and so overestimate high-energy branches. Total absorption measurements avoid this. The library uses them for the intensities of ${gi.length + ai.length + ri.length} nuclides, which are ${gi.join(', ')} (Greenwood et al., 1997), ${ai.join(', ')} (Algora et al., 2010) and ${ri.join(', ')} (Rasco et al., 2016). For ${te.length} more (${te.join(', ')}) it uses electron spectra measured by Tengblad et al.</li>
+  <li>For ${mo.length} other nuclides the library takes only the mean energies from Greenwood's measurements and keeps the older spectrum. The two differ by more than 10% for ${off.join(', ')}.</li>
+  <li>Later total absorption measurements are not in the library, except ¹⁴²Cs. They include ⁸⁶Br, ⁸⁷Br, ⁸⁸Br, ⁹¹Rb, ⁹²Rb, ⁹⁴Rb, ¹⁰⁰Nb and ¹⁰²Nb.</li>
+  ${rb0 ? `<li>For ⁹²Rb the library has a ground-state branch of ${Math.round(100 * rb0[1])}%. Two total absorption measurements give 87.5 ± 2.5% (Zakari-Issoufou et al., Phys. Rev. Lett. 115, 102503) and 91 ± 3% (Rasco et al., Phys. Rev. Lett. 117, 092501).</li>` : ''}
+  </ul>`;
     $('#about-d').showModal();
   }
 
@@ -604,7 +602,7 @@
     $('#b-copy').addEventListener('click', copyList);
     $('#b-csv').addEventListener('click', csv);
     $('#b-about').addEventListener('click', about);
-    $('#find').addEventListener('submit', (e) => { e.preventDefault(); const i = find($('#q').value); $('#find-note').textContent = i < 0 ? 'Not among the fission products followed here. Write it as 92Rb or Rb-92; add m for an isomer.' : ''; if (i >= 0) openNuclide(i); });
+    $('#find').addEventListener('submit', (e) => { e.preventDefault(); const i = find($('#q').value); $('#find-note').textContent = i < 0 ? 'Not among the fission products here. Write it as 92Rb or Rb-92, and add m for an isomer.' : ''; if (i >= 0) openNuclide(i); });
     // As a name is typed the site suggests nuclides (../static/suggest.js). Kept here: the fission products followed,
     // a nuclide's isomers after its ground state, each with its half-life as this page has it (ENDF/B-VIII.1).
     $('#find').suggestions = (items) => items.flatMap((x) => ['', 'm', 'm2'].map((m) => find(x.slug + m)).filter((i) => i >= 0)).slice(0, 8)

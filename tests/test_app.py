@@ -78,7 +78,7 @@ def test_what_a_nuclides_fission_makes_and_the_full_lists():
     cumulative = [float(p["cumulative"].split(" ±")[0]) for p in fission[0]["products"]]
     assert cumulative == sorted(cumulative, reverse=True) and cumulative[0] > 0.07
     page = client.get("/nuclide/U-235").text
-    assert "What its fission makes" in page and "highest cumulative yields of 1,247 products" in page and "Made in fission" not in page
+    assert "Fission products" in page and "highest cumulative yields per fission of 1,247 products" in page and "Made in fission" not in page
 
     full = client.get("/api/endf/fission/U-235").json()
     assert [(g["file"], g["neutron_energy"], len(g["products"])) for g in full] == [

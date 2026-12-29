@@ -126,7 +126,7 @@
     }
     if (!comps.length) return { error: 'Type a formula, like H2O or Ar.' };
     if (comps.length === 1 && comps[0].parts == null) comps[0].parts = 100;
-    if (comps.some(c => c.parts == null || !(c.parts > 0))) return { error: 'With more than one ingredient, give each its parts by mass, like H2O 99.9 + Gd 0.1.' };
+    if (comps.some(c => c.parts == null || !(c.parts > 0))) return { error: 'Give each ingredient its parts by mass, like H2O 99.9 + Gd 0.1.' };
     return { comps };
   }
   function readFormula(f, atoms, mult) {

@@ -111,9 +111,9 @@
     let pairs = 0, taller = 0;
     for (const d of T) if ((d.a - d.z) % 2 === 1) for (const e of T) if (e.z === d.z && Math.abs(e.a - d.a) === 1) { pairs++; if (d.sn > e.sn) taller++; }
     const low = T.filter(d => d.a > 40).sort((a, b) => a.sn - b.sn).slice(0, 2), shell = low.every(d => [50, 82, 126].includes(d.a - d.z));
-    const lines = ['The roofline is nuclear binding.'];
-    if (taller === pairs) lines.push('In all ' + pairs + ' pairs of neighbouring isotopes, the target with an odd number of neutrons has the taller tower: the neutron it catches finds a partner.');
-    if (shell) lines.push('The two lowest roofs past calcium, ' + low.map(d => d.name).sort().join(' and ') + ', already hold a full shell of neutrons.');
+    const lines = [];
+    if (taller === pairs) lines.push('In all ' + pairs + ' pairs of neighbouring isotopes, the target with an odd number of neutrons has the taller tower because its captured neutron forms a pair.');
+    if (shell) lines.push('The two lowest roofs past calcium, ' + low.map(d => d.name).sort().join(' and ') + ', have a full neutron shell.');
     return lines.join(' ');
   })();
 
@@ -470,18 +470,18 @@
     body.append(el('p', 'ds', d.element + ' · CapGam dataset ' + d.dsid));
     const dl = el('dl');
     const row = (k, v, title) => { const dd = el('dd', '', v); if (title) dd.title = title; dl.append(el('dt', '', k), dd); };
-    row('Roof', keV1(d.sn), 'the neutron separation energy of ' + d.product);
+    row('Roof', keV1(d.sn), 'neutron separation energy of ' + d.product);
     row('Capture cross section', fmtXs(d), d.xs ? 'as written in the dataset: ' + d.xs[1] : '');
     row('Natural abundance', d.ab ? +(d.ab * 100).toPrecision(4) + ' %' : 'none (radioactive)');
     row('Gamma rays listed', d.n.toLocaleString('en-US') + ', ' + b.primaries + ' primary');
-    if (d.E[d.n - 1] > d.sn + 5) row('Highest line', keV1(d.E[d.n - 1]) + ' (over the roof)');
+    if (d.E[d.n - 1] > d.sn + 5) row('Highest line', keV1(d.E[d.n - 1]) + ' (above the roof)');
     body.append(dl);
     const p = el('p', 'books');
     if (d.abs) {
       const share = b.carried / d.sn;
-      p.append('Per capture, the listed lines carry ', el('b', '', fmtNum(b.carried, 4) + ' keV'), ' in ' + fmtNum(b.perCapture, 3) + ' gamma rays. That is ' + (share * 100).toFixed(0) + '% of the roof.');
-      if (share > 1.1) p.append(' That is more than a capture releases, so these intensities cannot all be per capture.');
-    } else p.append('CapGam has no normalization for this dataset: intensities are relative to its strongest line.');
+      p.append('The listed lines carry ', el('b', '', fmtNum(b.carried, 4) + ' keV'), ' per capture in ' + fmtNum(b.perCapture, 3) + ' gamma rays. That is ' + (share * 100).toFixed(0) + '% of the roof.');
+      if (share > 1.1) p.append(' That is more than a capture releases, so these intensities cannot be per capture.');
+    } else p.append('CapGam has no normalization for this dataset. Intensities are relative to its strongest line.');
     body.append(p);
 
     const idx = Array.from({ length: d.n }, (_, k) => k);
@@ -502,16 +502,16 @@
     body.append(tb);
     if (!tableAll && d.n > LIMIT) { const m = el('button', 'more', 'Show all ' + d.n.toLocaleString('en-US') + ' lines'); m.type = 'button'; m.onclick = () => { tableAll = true; renderDetail(); }; body.append(m); }
     if (state.hot >= 0) {
-      const w = el('button', 'more', 'Who else has a line near ' + fmtTok(d.toks[state.hot]) + ' keV?'); w.type = 'button';
+      const w = el('button', 'more', 'Other targets with a line near ' + fmtTok(d.toks[state.hot]) + ' keV?'); w.type = 'button';
       w.onclick = () => { setTab('line'); $('#q-e').value = d.toks[state.hot].split(/\s+/)[0]; runLine(); if (!wide()) fold(tool, false); };
       body.append(w);
     }
     const links = el('p', 'links'), a1 = el('a', '', 'This dataset in CapGam'), a2 = el('a', '', 'ENSDF dataset (PDF)');
     a1.href = 'https://www.nndc.bnl.gov/capgam/by-target.html?dsid=' + encodeURIComponent(d.dsid); a2.href = d.pdf;
     for (const a of [a1, a2]) { a.target = '_blank'; a.rel = 'noopener'; }
-    const a0 = el('a', '', 'Follow one capture, in 3D'); a0.href = 'cascade.html#n=' + d.sym + d.a + (d.sib > 1 ? '.' + (d.sibIndex + 1) : '');
+    const a0 = el('a', '', 'Follow one capture in 3D'); a0.href = 'cascade.html#n=' + d.sym + d.a + (d.sib > 1 ? '.' + (d.sibIndex + 1) : '');
     const a3 = el('a', '', 'Level scheme'); a3.href = a0.getAttribute('href') + '&scheme=1';
-    const a4 = el('a', '', 'The target\u2019s page, with every value'); a4.href = '../nuclide/' + d.sym + '-' + d.a;
+    const a4 = el('a', '', 'Nuclide page of the target'); a4.href = '../nuclide/' + d.sym + '-' + d.a;
     links.prepend(a0, a3); links.append(a4, a1, a2); body.append(links);
     const hot = body.querySelector('tr.hot'); if (hot) hot.scrollIntoView({ block: 'nearest' });
   }
@@ -564,7 +564,7 @@
   function runLine() {
     const e0 = parseFloat($('#q-e').value), tol = Math.abs(parseFloat($('#q-tol').value)), list = $('#line-list'), cnt = $('#line-count');
     list.replaceChildren(); cnt.classList.remove('err');
-    if (!isFinite(e0)) { state.beam = null; cnt.textContent = 'Type an energy to sweep the city at that height.'; overDirty = true; return; }
+    if (!isFinite(e0)) { state.beam = null; cnt.textContent = 'Type an energy to highlight it across the city.'; overDirty = true; return; }
     if (!isFinite(tol)) { state.beam = null; cnt.textContent = 'Give a window, like 1 keV.'; cnt.classList.add('err'); overDirty = true; return; }
     const hits = findLines(e0, tol);
     hits.sort(state.sort === 'r' ? (a, b) => (b.r == null ? -1 : b.r) - (a.r == null ? -1 : a.r) : (a, b) => Math.abs(a.dE) - Math.abs(b.dE));
@@ -605,16 +605,16 @@
       out.append(b);
     }
     if (rest > 0 || rows.length > 14) out.append(el('p', 'note', 'and ' + (res.rows.length - Math.min(14, rows.length)) + ' more, each under ' + (rows.length > 14 ? pct(rows[13].share) : '0.05%') + '.'));
-    if (res.warn.length) out.append(el('p', 'note warn', 'CapGam lists radiative capture only. In ' + res.warn.join(', ') + ' most slow neutrons are absorbed another way, so these are shares of the captures that give gamma rays.'));
+    if (res.warn.length) out.append(el('p', 'note warn', 'CapGam lists radiative capture only. In ' + res.warn.join(', ') + ' most slow neutrons are absorbed in other ways. These are shares of the radiative captures.'));
     const miss = res.missing.filter(m => m.ab >= 1e-5);
     if (miss.length) out.append(el('p', 'note', 'Left out: ' + miss.map(m => m.name + ' (' + +(m.ab * 100).toPrecision(2) + '% of its element, ' + m.why + ')').join('; ') + '.'));
     if (res.lines.length) {
-      out.append(el('h3', '', 'Brightest lines, per 100 captures in this material'));
+      out.append(el('h3', '', 'Brightest lines per 100 captures in this material'));
       const ul = el('ul', 'hits');
       for (const l of res.lines.slice(0, 12)) ul.append(hitButton(l.d, fmtTok(l.d.toks[l.j]) + ' keV', fmtNum(l.I, 3), l.d.P[l.j] === '1' ? 'pri' : '', () => choose(l.d, l.j)));
       out.append(ul);
     }
-    if (res.covered < 0.995) out.append(el('p', 'note', 'These lines stand for ' + (res.covered * 100).toFixed(1) + '% of the captures. The rest fall on targets whose intensities CapGam gives only in relative units.'));
+    if (res.covered < 0.995) out.append(el('p', 'note', 'These lines cover ' + (res.covered * 100).toFixed(1) + '% of the captures. CapGam gives only relative intensities for the rest.'));
     dirty = true; overDirty = true; writeHash();
   }
   $('#q-mat').addEventListener('input', runMat);

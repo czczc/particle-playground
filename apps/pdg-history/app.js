@@ -37,7 +37,7 @@
   }
   function withStats(then) {
     if (STATS) return then();
-    loadStats().then(then, function () { $('hindsight').innerHTML = '<span class="warn">The report card and the list of searches did not load: the site did not answer.</span>'; });
+    loadStats().then(then, function () { $('hindsight').innerHTML = '<span class="warn">The report card and the list of searches could not be loaded.</span>'; });
   }
 
   function series() { return S.Q && S.Q.series[S.si] || null; }
@@ -62,7 +62,7 @@
       if (!$('q').value.trim() && !(keep && keep.list)) showContents(H.rootOf(n));
       else markCurrent();
       saveHash();
-    }).catch(function () { $('plot').classList.remove('loading'); $('hindsight').innerHTML = '<span class="warn">That part of the data did not load.</span>'; });
+    }).catch(function () { $('plot').classList.remove('loading'); $('hindsight').innerHTML = '<span class="warn">That part of the data could not be loaded.</span>'; });
   }
 
   /* ---------- the middle of the board ---------- */
@@ -80,7 +80,7 @@
     $('name').title = n.desc + '  [' + n.id + ']';
     document.title = H.text(n) + (n !== root ? ' (' + H.text(root) + ')' : '') + ': PDG history';
     var p = ptAt(Sr, S.asOf), val = $('value'), html;
-    if (!Sr) html = '<span style="font-size:.55em">no summary value: measurements only</span>';
+    if (!Sr) html = '<span style="font-size:.55em">measurements only</span>';
     else if (!p) html = '<span style="font-size:.55em">not in the book yet</span>';
     else html = vHTML(p) || H.esc(p.dv);
     if (val.innerHTML !== html) {
@@ -118,7 +118,7 @@
   }
 
   function hindsight(Sr, p) {
-    if (!Sr) return 'The Review lists measurements under this entry and prints no value of its own.';
+    if (!Sr) return 'The Review lists measurements here but gives no value.';
     var P = Sr.pts, last = P[P.length - 1], ch = changedPts(Sr), out = '';
     if (!p) return 'First printed in the ' + P[0].year + ' edition.';
     if (S.view === 'ideo') return ideoWords(Sr);
@@ -133,26 +133,26 @@
         }
       } else out = 'The ' + last.year + ' edition prints ' + (vHTML(last) || H.esc(last.dv)) + '.';
     } else {
-      out = 'In the book since ' + P[0].year + (last.e < LAST ? ' and last printed in ' + last.year : '') + '; ' + (ch.length === 1 ? 'never changed' : 'printed with ' + ch.length + ' different values') + '.';
+      out = 'In the book since ' + P[0].year + (last.e < LAST ? ' and last printed in ' + last.year : '') + (ch.length === 1 ? ' and never changed' : ', with ' + ch.length + ' different values') + '.';
       var big = null;
       P.forEach(function (x) { if (x.pull != null && !x.brk && (!big || Math.abs(x.pull) > Math.abs(big.pull))) big = x; });
-      if (big && Math.abs(big.pull) >= 1.5) out += ' Largest single move: <b>' + sigma(big.pull) + ' error bars</b> ' + (big.pull > 0 ? 'up' : 'down') + ' in ' + big.year + '.';
+      if (big && Math.abs(big.pull) >= 1.5) out += ' The largest change is <b>' + sigma(big.pull) + ' error bars</b> ' + (big.pull > 0 ? 'up' : 'down') + ' in ' + big.year + '.';
     }
     Sr.notes.forEach(function (nt) {
       if (nt.kind === 'scale') out += ' <span class="warn">Editions before ' + nt.before + ' are stored 10' + sup(-nt.k) + ' times ' + (nt.k < 0 ? 'larger' : 'smaller').replace(/^(larger|smaller)$/, nt.k < 0 ? 'larger' : 'smaller') + ' in the file and are drawn rescaled.</span>';
     });
-    if (Sr.hasBreak) out += ' <span class="warn">A dashed yellow mark is where the stored entry changes its meaning, not a measured move.</span>';
+    if (Sr.hasBreak) out += ' <span class="warn">A dashed yellow mark shows a change in the meaning of the entry.</span>';
     var k = H.textOff(p);
     if (k && !Sr.notes.some(function (nt) { return nt.kind === 'scale' && p.year < nt.before; }))
-      out += ' <span class="warn">The file stores this as ' + H.num(p.v) + (p.unit ? ' ' + H.unitHTML(p.unit) : '') + ', 10' + sup(Math.abs(k)) + ' times ' + (k < 0 ? 'smaller' : 'larger') + ' than its own text above. The plot draws the stored number.</span>';
+      out += ' <span class="warn">The file stores this as ' + H.num(p.v) + (p.unit ? ' ' + H.unitHTML(p.unit) : '') + ', 10' + sup(Math.abs(k)) + ' times ' + (k < 0 ? 'smaller' : 'larger') + ' than its text above. The plot uses the stored number.</span>';
     return out;
   }
   function ideoWords(Sr) {
     var I = H.ideogram(S.Q, Sr), b = I.book;
-    return '<b>χ² = ' + I.chi2.toFixed(1) + '</b> for the ' + I.rows.length + ' measurements used, about the book’s value: √(χ²/(N−1)) = ' + I.s.toFixed(2) + '; the Review prints ' + (b.sf > 1.005 ? 'S = ' + b.sf : 'no scale factor') + '.' +
-      (b.vt !== 'AC' && b.vt !== 'D' && H.typeWords[b.vt] ? ' The book’s value is “' + H.typeWords[b.vt] + '”, not a plain average of these.' : '') +
-      (I.sibs ? ' <span class="warn">This entry prints ' + (I.sibs + 1) + ' values in one edition and lists their measurements together' + (I.left ? '; the ' + I.left + ' whose comment names another of them are left out here.' : '.') + '</span>' : '') +
-      ' Below, their ideogram: a Gaussian each, its area in proportion to 1/error.';
+    return '<b>χ² = ' + I.chi2.toFixed(1) + '</b> for the ' + I.rows.length + ' measurements used, with √(χ²/(N−1)) = ' + I.s.toFixed(2) + '. The Review gives ' + (b.sf > 1.005 ? 'S = ' + b.sf : 'no scale factor') + '.' +
+      (b.vt !== 'AC' && b.vt !== 'D' && H.typeWords[b.vt] ? ' The published value is “' + H.typeWords[b.vt] + '” and not a plain average.' : '') +
+      (I.sibs ? ' <span class="warn">This entry prints ' + (I.sibs + 1) + ' values in one edition and lists their measurements together' + '.' + (I.left ? ' The ' + I.left + ' that name another one in their comment are left out here.' : '') + '</span>' : '') +
+      ' The ideogram below is a sum of Gaussians with area proportional to 1/error.';
   }
   function sup(n) { return '<sup>' + String(n).replace('-', '−') + '</sup>'; }
   function seeded(a) { return function () { a |= 0; a = a + 0x6D2B79F5 | 0; var t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -341,13 +341,13 @@
         o.push('<text x="' + (xe - 7) + '" y="' + (T + 12) + '" text-anchor="end" ' + (flat ? 'font-size="12.5" font-weight="600"' : 'font-size="15" font-family="Mynerve, cursive"') + ' fill="' + C.sel + '">' + (flat ? 'as of the ' + asYear + ' edition' : 'the board in ' + asYear) + '</text>');
       }
     }
-    if (!Sr && !shown.length) o.push('<text x="' + (W / 2) + '" y="' + (Ht / 2) + '" text-anchor="middle" font-size="15" fill="' + C.dim + '">nothing with a number to draw: see the list on the right</text>');
+    if (!Sr && !shown.length) o.push('<text x="' + (W / 2) + '" y="' + (Ht / 2) + '" text-anchor="middle" font-size="15" fill="' + C.dim + '">no numbers to draw. See the list on the right</text>');
     if (print) {
       var n = S.Q.node, root = H.rootOf(n);
       o.unshift('<rect width="' + W + '" height="' + Ht + '" fill="#fff"/>');
       o.push('<text x="' + L + '" y="18" font-size="14" font-weight="bold" fill="#111">' + svgText(H.html(n)) + (n !== root ? '  (' + svgText(H.html(root)) + ')' : '') + '</text>');
-      o.push('<text x="' + L + '" y="35" font-size="10.5" fill="#555">Line and band: the value and error printed in each edition of the Review of Particle Physics.</text>');
-      o.push('<text x="' + L + '" y="49" font-size="10.5" fill="#555">Points: measurements in the ' + THIS + ' Listings, at their year of publication (filled: used for the ' + THIS + ' value). Data: PDG ' + THIS + ', CC BY 4.0.</text>');
+      o.push('<text x="' + L + '" y="35" font-size="10.5" fill="#555">The line and band are the value and error in each edition of the Review of Particle Physics.</text>');
+      o.push('<text x="' + L + '" y="49" font-size="10.5" fill="#555">Points are measurements in the ' + THIS + ' Listings by year of publication (filled if used for the ' + THIS + ' value). Data from PDG ' + THIS + ', CC BY 4.0.</text>');
     }
     return { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + Ht + '" width="' + W + '" height="' + Ht + '" font-family=\'' + C.font + '\'>' + o.join('') + '</svg>', hit: hit, geo: { L: L, R: R, T: T, B: B, W: W, H: Ht, x0: x0, x1: x1, D0: D0, D1: D1, canLog: canLog, log: log } };
   }
@@ -399,8 +399,8 @@
       var nd = Q.node, root = H.rootOf(nd);
       o.unshift('<rect width="' + W + '" height="' + Ht + '" fill="#fff"/>');
       o.push('<text x="8" y="18" font-size="14" font-weight="bold" fill="#111">' + svgText(H.html(nd)) + (nd !== root ? '  (' + svgText(H.html(root)) + ')' : '') + '</text>');
-      o.push('<text x="8" y="35" font-size="10.5" fill="#555">The ' + n + ' measurements used for the ' + THIS + ' value and their ideogram (one Gaussian each, area in proportion to 1/error). Line and band: the Review’s value and error.</text>');
-      o.push('<text x="8" y="49" font-size="10.5" fill="#555">Right: each measurement’s share of χ² = ' + I.chi2.toFixed(1) + ', counted from the Review’s value' + (b.sf > 1.005 ? ' (printed scale factor ' + b.sf + ')' : '') + '. Data: PDG ' + THIS + ', CC BY 4.0.</text>');
+      o.push('<text x="8" y="35" font-size="10.5" fill="#555">The ' + n + ' measurements used for the ' + THIS + ' value and their ideogram (Gaussians with area proportional to 1/error). The line and band are the Review’s value and error.</text>');
+      o.push('<text x="8" y="49" font-size="10.5" fill="#555">On the right is each measurement’s share of χ² = ' + I.chi2.toFixed(1) + ' relative to the Review’s value' + (b.sf > 1.005 ? ' (scale factor ' + b.sf + ')' : '') + '. Data from PDG ' + THIS + ', CC BY 4.0.</text>');
     }
     return { svg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + Ht + '" width="' + W + '" height="' + Ht + '" font-family=\'' + C.font + '\'>' + o.join('') + '</svg>', hit: hit, geo: { ideo: true, canLog: false, log: false } };
   }
@@ -426,20 +426,20 @@
       var used = m.used ? 1 : 0;
       if (used !== state) {
         state = used;
-        h += '<h3 class="grp">' + (used ? 'Used for the ' + THIS + ' value' : 'Listed, not used for averages, fits or limits') + '</h3>';
+        h += '<h3 class="grp">' + (used ? 'Used for the ' + THIS + ' value' : 'Listed but not used') + '</h3>';
       }
       var v = H.valueHTML(m.dv, m.p10, m.pct, m.unit) || '—';
       var href = m.doi ? 'https://doi.org/' + m.doi : m.inspire ? 'https://inspirehep.net/literature/' + m.inspire : '';
       var bits = [m.tecn, m.cl ? 'CL ' + m.cl + '%' : '', m.col, H.tidy(m.comment)].concat(m.extra.map(function (x) { return H.tidy(x[0] + ' ' + x[1]); })).filter(Boolean);
-      if (H.textOff(m)) bits.push('<span class="warn">stored as ' + H.num(m.v) + ', which differs from this text</span>');
+      if (H.textOff(m)) bits.push('<span class="warn">stored as ' + H.num(m.v) + ', unlike this text</span>');
       h += '<div class="m' + (used ? '' : ' not') + (m.year > asYear ? ' later' : '') + (S.sel === m.k ? ' sel' : '') + '" data-k="' + m.k + '" title="' + H.esc(m.title || '').replace(/"/g, '&quot;') + '">' +
         '<span class="v">' + v + '</span><span class="r">' + (href ? '<a href="' + href + '" target="_blank" rel="noopener">' + H.esc(m.ref) + '</a>' : H.esc(m.ref)) + '</span>' +
         '<span class="c">' + bits.join(' · ') + (m.journal ? (bits.length ? ' · ' : '') + H.esc(m.journal) : '') + '</span></div>';
     });
-    if (!Q.meas.length) h += '<p class="notes">No measurements are listed under this entry itself.</p>';
+    if (!Q.meas.length) h += '<p class="notes">No measurements are listed under this entry.</p>';
     var others = Q.blocks.filter(function (b) { return b.node !== Q.measFrom; });
     if (others.length || (Q.measFrom && Q.measFrom !== n)) {
-      h += '<h3>Blocks of the Listings that measure this mode</h3><div class="blocks">';
+      h += '<h3>Listings that measure this mode</h3><div class="blocks">';
       Q.blocks.forEach(function (b) { h += '<button type="button" data-id="' + b.node.id + '">' + H.html(b.node) + ' (' + b.meas.length + ')</button>'; });
       h += '</div>';
     }
@@ -450,7 +450,7 @@
     h = '';
     if (Sr) {
       Sr.notes.forEach(function (nt) {
-        h += '<p class="notes">' + (nt.kind === 'unit' ? 'Editions printed in ' + H.unitHTML(nt.from) + ' are drawn in ' + H.unitHTML(nt.to) + '.' : 'Editions before ' + nt.before + ' are stored 10' + sup(-nt.k) + ' times ' + (nt.k < 0 ? 'larger' : 'smaller') + ' in the file; the plot rescales them, the text below is as stored.') + '</p>';
+        h += '<p class="notes">' + (nt.kind === 'unit' ? 'Editions printed in ' + H.unitHTML(nt.from) + ' are drawn in ' + H.unitHTML(nt.to) + '.' : 'Editions before ' + nt.before + ' are stored 10' + sup(-nt.k) + ' times ' + (nt.k < 0 ? 'larger' : 'smaller') + ' in the file and are rescaled in the plot. The text below is as stored.') + '</p>';
       });
       var ch = changedPts(Sr), cur = ptAt(Sr, S.asOf);
       for (var i = ch.length - 1; i >= 0; i--) {
@@ -461,14 +461,14 @@
           '<span class="y">' + (p.year === until ? p.year : p.year + '–' + until) + '</span><span class="v">' + (vHTML(p) || H.esc(p.dv)) + '</span>' + pz +
           '<span class="c">' + [H.typeWords[p.vt], p.sf > 1.005 ? 'S = ' + p.sf : '', p.cl ? 'CL ' + p.cl + '%' : '', H.tidy(p.comment)].filter(Boolean).join(' · ') + '</span></div>';
       }
-      h = '<h3>' + (Sr.s ? 'Summary Table' : 'Listings') + ' value by edition. Arrows: the move, counted in the previous error bar</h3>' + h;
-    } else h = '<p class="notes">The Review prints no value for this entry.</p>';
+      h = '<h3>' + (Sr.s ? 'Summary Table' : 'Listings') + ' value by edition. Arrows show the change in units of the previous error</h3>' + h;
+    } else h = '<p class="notes">The Review gives no value for this entry.</p>';
     $('eds').innerHTML = h;
     $('t-eds').textContent = 'Editions' + (Sr ? ' (' + changedPts(Sr).length + ')' : '');
     // PDG's own note
     h = Q.notes.map(function (t) { return '<p>' + H.tidy(t) + '</p>'; }).join('');
-    $('note').innerHTML = '<div class="notes">' + (h ? '<h3>The Listings’ own note on this entry, as stored</h3>' + h : '<p>The Listings carry no header note for this entry.</p>') +
-      '<h3>As the database names it</h3><p>' + H.esc(n.desc) + ' &nbsp;[' + H.esc(n.id) + ']</p></div>';
+    $('note').innerHTML = '<div class="notes">' + (h ? '<h3>Note in the Listings</h3>' + h : '<p>The Listings have no note for this entry.</p>') +
+      '<h3>Name in the database</h3><p>' + H.esc(n.desc) + ' &nbsp;[' + H.esc(n.id) + ']</p></div>';
     $('t-note').disabled = false;
     showTab(S.tab);
   }
@@ -572,7 +572,7 @@
       h += '<h3>' + f[1] + '</h3>';
       roots.forEach(function (n) { h += '<button type="button" data-root="' + n.id + '"><span class="nm">' + H.html(n) + '</span></button>'; });
     });
-    $('list-head').innerHTML = '<span>Particles and sections of the Review</span><button type="button" id="b-hunts">searches</button>';
+    $('list-head').innerHTML = '<span>Particles and sections</span><button type="button" id="b-hunts">searches</button>';
     $('list').innerHTML = h; $('list').scrollTop = 0;
   }
   function showHunts() {               // what was looked for and not found: entries with ten or more published limits
@@ -591,7 +591,7 @@
     S.listMode = 'search';
     var res = H.search(q, 80);
     $('list-head').innerHTML = '<span>' + (res.length ? (res.length === 80 ? 'First 80 found' : res.length + ' found') : 'Nothing found') + '</span>';
-    $('list').innerHTML = res.map(function (n) { return rowHTML(n, 0, true); }).join('') || '<p class="none">Try a particle and a property, such as "tau mass", or a PDG identifier such as S017T.</p>';
+    $('list').innerHTML = res.map(function (n) { return rowHTML(n, 0, true); }).join('') || '<p class="none">Try a particle and a property such as "tau mass", or a PDG identifier such as S017T.</p>';
     $('list').scrollTop = 0;
   }
   function markCurrent() {
@@ -602,12 +602,12 @@
   function renderCard() {
     var c = STATS.cal[+$('r-cal').value], pc = function (x) { return (100 * x / c.n).toFixed(1) + '%'; };
     $('o-cal').textContent = c.year;
-    $('card-lede').innerHTML = 'Take every value that carries an error bar in the Summary Tables of one edition, and ask where the ' + THIS + ' value of the same quantity lies, counted in that old error bar.';
+    $('card-lede').innerHTML = 'This compares the values and errors in an older edition of the Summary Tables with the ' + THIS + ' values, in units of the old errors.';
     $('tally').innerHTML = [[c.w1, 1, '68.3%'], [c.w2, 2, '95.4%'], [c.w3, 3, '99.7%']].map(function (x) {
-      return '<div><b>' + pc(x[0]) + '</b><span>within ' + x[1] + ' error bar' + (x[1] > 1 ? 's' : '') + ' (' + x[2] + ' for a Gaussian error and an exact later value)</span></div>';
+      return '<div><b>' + pc(x[0]) + '</b><span>within ' + x[1] + ' error bar' + (x[1] > 1 ? 's' : '') + ' (' + x[2] + ' expected for a Gaussian)</span></div>';
     }).join('');
-    $('card-note').innerHTML = c.n.toLocaleString('en-US') + ' quantities carry a value with an error in both the ' + c.year + ' and the ' + THIS + ' Summary Tables. ' + c.same.toLocaleString('en-US') + ' of them have not changed at all and count as within; the picture shows the ' + (c.n - c.same).toLocaleString('en-US') + ' that moved, with a unit Gaussian of the same area. ' +
-      c.over5 + ' lie more than 5 error bars away' + (c.broken ? '; ' + c.broken + ' more are set aside because the stored entry changed its meaning or scale in between' : '') + '. The later value is not the truth and often shares data with the earlier one, so this flatters the old error bars.';
+    $('card-note').innerHTML = c.n.toLocaleString('en-US') + ' quantities have a value with an error in both the ' + c.year + ' and the ' + THIS + ' Summary Tables. ' + c.same.toLocaleString('en-US') + ' of them did not change and count as within one error bar. The picture shows the other ' + (c.n - c.same).toLocaleString('en-US') + ' with a unit Gaussian of the same area. ' +
+      c.over5 + ' changed by more than 5 error bars' + (c.broken ? '. ' + c.broken + ' more are left out because the entry changed its meaning or scale' : '') + '. The two editions often share data, so this overstates how well the errors held.';
     var el = $('hist'), r = el.getBoundingClientRect(), W = Math.max(300, Math.round(r.width)), Ht = Math.max(110, Math.round(r.height));
     var L = 34, R = 8, T = 8, B = 26, bins = c.hist.slice(), moved = c.n - c.same;
     bins[25] = Math.max(0, bins[25] - c.same);
@@ -624,15 +624,15 @@
     for (var t = -5; t <= 5; t++) o += '<text x="' + X(t) + '" y="' + (Ht - B + 16) + '" text-anchor="middle" font-size="11.5" fill="' + K.dim + '">' + String(t).replace('-', '−') + '</text>';
     var nt = niceTicks(0, top, 3);
     nt.t.forEach(function (v) { if (v) o += '<text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="11" fill="' + K.dim + '">' + v + '</text><path d="M' + L + ' ' + Y(v) + 'L' + (W - R) + ' ' + Y(v) + '" stroke="' + K.grid + '"/>'; });
-    o += '<text x="' + (W - R) + '" y="' + (T + 10) + '" text-anchor="end" font-size="12" fill="' + K.dim + '">where the ' + THIS + ' value lies, in ' + c.year + ' error bars' + (c.out ? '; ' + c.out + ' beyond ±5 not drawn' : '') + '</text>';
+    o += '<text x="' + (W - R) + '" y="' + (T + 10) + '" text-anchor="end" font-size="12" fill="' + K.dim + '">' + THIS + ' values in units of ' + c.year + ' error bars' + (c.out ? ' (' + c.out + ' beyond ±5 not drawn)' : '') + '</text>';
     el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Ht + '" font-family=\'' + (pl ? '"Source Sans 3", system-ui, sans-serif' : '"Playpen Sans", sans-serif') + '\'>' + o + '</svg>';
   }
   function renderMoves() {
     var tense = S.cardList === 'tense', of = function (n) { return H.html(n) + (H.rootOf(n) !== n ? ' <span class="of">' + H.html(H.rootOf(n)) + '</span>' : ''); };
     Array.prototype.forEach.call($('card-tabs').children, function (b) { b.setAttribute('aria-pressed', b.dataset.list === S.cardList ? 'true' : 'false'); });
-    $('moves-h').textContent = tense ? 'Where the measurements disagree most' : 'The largest moves between two editions';
-    $('moves-note').innerHTML = tense ? 'When the measurements behind a value scatter more than their own errors allow, the Review stretches the error by a scale factor S = √(χ²/(N−1)). These are the ' + STATS.tense.length + ' Summary Table values of ' + THIS + ' printed with S of 2 or more, out of ' + STATS.withS.toLocaleString('en-US') + ' with any. Opening one shows its measurements as an ideogram where at least two are listed with errors.'
-      : 'In units of the earlier edition’s error bar, Summary Table values only. Some are a result overturning an older one; some are a change in what the entry means. Open one and read its measurements to tell.';
+    $('moves-h').textContent = tense ? 'Largest disagreements between measurements' : 'Largest changes between two editions';
+    $('moves-note').innerHTML = tense ? 'When measurements scatter more than their errors allow, the Review enlarges the error by a scale factor S = √(χ²/(N−1)). These are the ' + STATS.tense.length + ' Summary Table values of ' + THIS + ' with S of 2 or more, out of ' + STATS.withS.toLocaleString('en-US') + ' with a scale factor.'
+      : 'Summary Table values in units of the earlier error. Some changes come from new results and some from a change in what the entry means.';
     $('moves').innerHTML = tense ? STATS.tense.map(function (t) {
       var n = H.byId[t[0]];
       return n ? '<button type="button" data-id="' + n.id + '" data-si="' + t[2] + '" data-ideo="1"><span class="z">' + t[1] + '</span><span class="yy">' + (t[3] ? 'ideogram' : 'history only') + '</span><span>' + of(n) + '</span></button>' : '';
@@ -664,7 +664,7 @@
     var Q = S.Q, n = Q.node, rows = [['# ' + H.text(n) + ' [' + n.id + '], ' + H.text(H.rootOf(n))], ['# ' + H.plain(H.info.citation || '') + '; data file ' + H.file + '; CC BY 4.0'],
       ['kind', 'series', 'edition_or_year', 'value', 'error_plus', 'error_minus', 'limit', 'unit', 'as_printed', 'type_or_reference', 'scale_factor_or_technique', 'used_for_' + THIS, 'note']];
     Q.series.forEach(function (Sr, i) {
-      Sr.pts.forEach(function (p) { rows.push(['edition', Sr.key + (i ? ' #' + (i + 1) : ''), p.year, p.v, p.ep, p.en, p.lt, p.unit, H.plain(vHTML(p)), p.vt, p.sf || '', '', (p.f !== 1 ? 'drawn times ' + p.f + '; ' : '') + (p.brk ? 'stored meaning changes here; ' : '') + p.comment]); });
+      Sr.pts.forEach(function (p) { rows.push(['edition', Sr.key + (i ? ' #' + (i + 1) : ''), p.year, p.v, p.ep, p.en, p.lt, p.unit, H.plain(vHTML(p)), p.vt, p.sf || '', '', (p.f !== 1 ? 'drawn times ' + p.f + '; ' : '') + (p.brk ? 'meaning changes here; ' : '') + p.comment]); });
     });
     Q.meas.forEach(function (m) { rows.push(['measurement', Q.measFrom ? Q.measFrom.id : '', m.year, m.v, m.ep, m.en, m.lt, m.unit, H.plain(H.valueHTML(m.dv, m.p10, m.pct, m.unit)), m.ref + (m.doi ? ' doi:' + m.doi : ''), m.tecn, m.used ? 'yes' : 'no', m.comment]); });
     return rows.map(function (r) { return r.map(function (c) { c = c == null ? '' : String(c); return /[",\n]/.test(c) ? '"' + c.replace(/"/g, '""') + '"' : c; }).join(','); }).join('\n') + '\n';
@@ -681,11 +681,11 @@
 
   function aboutHTML() {
     var c90 = STATS && STATS.cal.filter(function (c) { return c.year === 1990; })[0];
-    return '<p>The Particle Data Group publishes the data behind its <i>Review of Particle Physics</i> as a database. Besides the current values it holds what the Summary Tables printed in every edition back to 1990, and for 128 long-known quantities back to 1958, together with the measurements of the current Listings. pdgLive, the PDG’s own browser, is where the current edition is read; this board shows how each number got there.</p>' +
-      '<h3>Reading it</h3><ul><li>The white line and its band are the value and error the Review printed, edition by edition; a dot marks an edition in which it changed.</li><li>Yellow and blue marks are the measurements listed in the ' + THIS + ' edition, at their year of publication. Whether one is “used” is its status in ' + THIS + ', not at the time. Measurements the Listings have since dropped are not in the file.</li><li>Where the Review stretched an error by a scale factor S, the band has two tones: the inner one is the error before stretching.</li><li>“Ideogram” lays the measurements used for the ' + THIS + ' value side by side, with the Review’s ideogram of them underneath and each one’s share of χ² on the right. “Report card” has a list of the values printed with the largest S.</li><li>“Searches”, above the index, lists the ' + STATS.hunts.length + ' entries with ten or more published limits. A limit holds only under the assumption printed with it in the list, so two limits under one entry are often not limits on the same thing.</li><li>Move the edition slider, or press play, to see the board as it stood in an earlier year.</li><li>Scroll over the plot to zoom in time, drag to move, double-click for the whole history.</li><li>“Plain type” on the tray swaps the chalk for ordinary type on paper; the choice is remembered on this computer.</li></ul>' +
-      '<h3>What was done to the numbers</h3><ul><li>Nothing is fitted or averaged here. Values, errors and the printed text are the database’s.</li><li>The one sum is in the ideogram view: χ² of the listed measurements about the book’s value, each with its own error on the side facing the book, with no correlations and none of the Review’s own cuts. It need not reproduce the printed S, and for a value that is a fit it is not the fit’s χ².</li><li>Where the file’s printed text and its stored number differ by a power of ten, the board says so and draws the stored number.</li><li>Where an entry was stored in another unit (GeV, then MeV) it is converted (' + STATS.units + ' series). Where the stored number jumps by a clean power of ten together with its error, the earlier editions are rescaled and the board says so (' + STATS.scaled + ' series).</li><li>A step is marked as a change of meaning, not a move, when each value lies more than 20 of the other’s error bars away, or when the value leaves its old error bar by more than 8 while its own error grows more than fivefold (' + STATS.broken + ' series). The rule is mine; the Listings are the authority.</li><li>Names are converted from the database’s plain notation (the Note tab and the tooltip on the name show the original).</li></ul>' +
-      '<h3>The report card</h3><p>' + (!c90 ? '' : 'For the ' + c90.year + ' edition: of ' + c90.n + ' Summary Table values that still exist, the ' + THIS + ' value lies within the old error bar for ' + (100 * c90.w1 / c90.n).toFixed(1) + '%, within two for ' + (100 * c90.w2 / c90.n).toFixed(1) + '% and within three for ' + (100 * c90.w3 / c90.n).toFixed(1) + '%. ') + 'Only the old error is used. The later value is not the truth, the two often share data, and quantities that vanished from the tables are not counted, so the numbers describe the book, not a test of any one measurement.</p>' +
-      '<h3>Source</h3><p>' + (H.info.citation || '') + '. Data file <code>' + H.esc(H.file) + '</code>, released ' + H.esc(H.info.data_release_timestamp || '') + ', from <a href="https://pdg.lbl.gov/2026/api/index.html" target="_blank" rel="noopener">pdg.lbl.gov/2026/api</a>, licence ' + H.esc(H.info.license || '') + '. The PDG asks that every item taken from its database be checked against the Review before it is used in a publication; the pdgLive link under each list opens the entry there. This page is not a PDG product.</p>';
+    return '<p>The Particle Data Group publishes the data behind its <i>Review of Particle Physics</i> as a database. It holds Summary Table values from the editions since 1990, and since 1958 for 128 quantities, with the measurements in the current Listings.</p>' +
+      '<h3>Reading the plot</h3><ul><li>The white line and band are the value and error in each edition. A dot marks an edition in which the value changed.</li><li>Yellow and blue marks are measurements in the ' + THIS + ' Listings, by year of publication. Yellow or blue shows whether the measurement is used in ' + THIS + '. Measurements that were dropped from the Listings are not in the file.</li><li>If the Review enlarged an error by a scale factor S, the inner band is the original error.</li><li>“Ideogram” shows the measurements used for the ' + THIS + ' value and their shares of χ². “Report card” lists the values with the largest S.</li><li>“Searches” lists the ' + STATS.hunts.length + ' entries with ten or more published limits. Limits under one entry can rest on different assumptions.</li><li>Move the edition slider or press play to see an earlier year.</li><li>Scroll over the plot to zoom in time. Drag to move. Double-click to reset.</li><li>“Plain type” replaces the chalk style with ordinary type.</li></ul>' +
+      '<h3>Method</h3><ul><li>Values, errors and text are from the database without fitting or averaging.</li><li>In the ideogram view, χ² is computed from the listed measurements relative to the published value, without correlations or the Review’s cuts. It can differ from the χ² behind the printed S.</li><li>If the stored number and the printed text differ by a power of ten, the stored number is drawn and the board says so.</li><li>Entries stored in a different unit are converted (' + STATS.units + ' series). If a stored number and its error jump by a power of ten, the earlier editions are rescaled (' + STATS.scaled + ' series).</li><li>A step is marked as a change of meaning if the two values differ by more than 20 of each other’s error bars, or if the value changes by more than 8 error bars while its error grows more than fivefold (' + STATS.broken + ' series). This rule is my own.</li></ul>' +
+      '<h3>The report card</h3><p>' + (!c90 ? '' : 'Of the ' + c90.n + ' Summary Table values of ' + c90.year + ' that still exist, the ' + THIS + ' value lies within the old error bar for ' + (100 * c90.w1 / c90.n).toFixed(1) + '%, within two for ' + (100 * c90.w2 / c90.n).toFixed(1) + '% and within three for ' + (100 * c90.w3 / c90.n).toFixed(1) + '%. ') + 'Quantities that were removed from the tables are not counted.</p>' +
+      '<h3>Source</h3><p>' + (H.info.citation || '') + '. Data file <code>' + H.esc(H.file) + '</code>, released ' + H.esc(H.info.data_release_timestamp || '') + ', from <a href="https://pdg.lbl.gov/2026/api/index.html" target="_blank" rel="noopener">pdg.lbl.gov/2026/api</a>, licence ' + H.esc(H.info.license || '') + '. The PDG asks users to check database values against the Review before publishing them. This page is not a PDG product.</p>';
   }
 
   /* ---------- wiring ---------- */
@@ -760,7 +760,7 @@
         hot(m.k);
       } else {
         var p = h.p, Sr = series(), last = Sr.pts[Sr.pts.length - 1];
-        html = '<b>' + p.year + ' edition</b><br>' + (vHTML(p) || H.esc(p.dv)) + '<br><span class="dim">' + [H.typeWords[p.vt], p.sf > 1.005 ? 'scale factor ' + p.sf : '', p.pull != null && !p.brk ? (p.pull > 0 ? 'up ' : 'down ') + sigma(p.pull) + ' of the previous error bar' : '', p.brk ? 'the stored entry changes meaning here' : ''].filter(Boolean).join(' · ') + '</span>';
+        html = '<b>' + p.year + ' edition</b><br>' + (vHTML(p) || H.esc(p.dv)) + '<br><span class="dim">' + [H.typeWords[p.vt], p.sf > 1.005 ? 'scale factor ' + p.sf : '', p.pull != null && !p.brk ? (p.pull > 0 ? 'up ' : 'down ') + sigma(p.pull) + ' of the previous error bar' : '', p.brk ? 'the entry changes meaning here' : ''].filter(Boolean).join(' · ') + '</span>';
         unHot();
       }
       tag.innerHTML = html; tag.hidden = false;

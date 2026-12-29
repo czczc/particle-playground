@@ -65,7 +65,7 @@
     for (const P of S.particles) {
       if (!state.shown.has(P.name)) continue;
       const lo = S.lowest(P), hi = S.highest(P), t0 = state.beam;
-      if (t0 < lo || t0 > hi) { out.push({ P, why: t0 < lo ? `the formulas start at ${energy(lo, 3)} for it` : `the formulas end at ${energy(hi, 3)} for it` }); continue; }
+      if (t0 < lo || t0 > hi) { out.push({ P, why: t0 < lo ? `formulas start at ${energy(lo, 3)}` : `formulas end at ${energy(hi, 3)}` }); continue; }
       const range = rangeOf(P), loss = lossOf(P), total = range.range(t0) / rho, n = 240, pts = [];
       for (let j = 0; j <= n; j++) { const t = t0 * (lo / t0) ** (j / n); pts.push({ s: Math.max(0, total - range.range(t) / rho), t, loss: loss(t).total * rho }); }
       pts[0].s = 0;
@@ -104,7 +104,7 @@
     databox(null);
     if (!list.length) {
       pen.fillStyle = '#a8a396'; pen.textAlign = 'center';
-      pen.fillText(all.length ? 'No track at this energy: see the scan sheet below.' : 'Tick a particle to send it in.', w / 2, h / 2);
+      pen.fillText(all.length ? 'No track at this energy. See the track data below.' : 'Tick a particle to send it in.', w / 2, h / 2);
       reading(all);
       return;
     }
@@ -178,8 +178,8 @@
     const M = state.material, item = (k, v) => el('span', {}, el('b', {}, k), v);
     $('#databox').replaceChildren(item('Liquid', M.title), item('Density', `${fig(M.density)} g/cm³`), item('Beam', energy(state.beam)),
       item('Field', state.field ? `${fig(state.field)} T` : 'none'), ...(grid ? [item('Grid', `${fig(grid, 3)} cm`)] : []));
-    $('#frame-cap').textContent = `Tracks of ${energy(state.beam)} particles in ${M.title}, coming in from the left`
-      + (state.field ? `, in a magnetic field of ${fig(state.field)} T across the picture: a positive particle bends upwards.` : '.')
+    $('#frame-cap').textContent = `Tracks of ${energy(state.beam)} particles in ${M.title} entering from the left`
+      + (state.field ? `, in a magnetic field of ${fig(state.field)} T. Positive particles bend upwards.` : '.')
       + (state.radiative ? '' : ' Radiative loss is left out.');
   }
 
@@ -197,14 +197,14 @@
   function reading(all) {
     const list = shot ? shot.tracks : [], out = [], s = state.depth;
     if (shot && shot.lanes && s !== null) {
-      for (const t of list) { const here = along(t, s); out.push(here ? `${t.P.label} ${here.t > 0 ? energy(here.t, 3) : 'almost none'}, ${fig(here.loss, 3)} MeV/cm` : `${t.P.label} stopped at ${fig(t.total, 3)} cm`); }
+      for (const t of list) { const here = along(t, s); out.push(here ? `${t.P.label} ${here.t > 0 ? energy(here.t, 3) : 'almost none'}, ${fig(here.loss, 3)} MeV/cm` : `${t.P.label} stops at ${fig(t.total, 3)} cm`); }
       $('#read').textContent = `${fig(s, 3)} cm in: ${out.join(' · ')}`;
       hair.style.insetInlineStart = `${shot.left + s * shot.scale}px`; hair.hidden = false;
       return;
     }
     hair.hidden = true;
     for (const t of all || []) out.push(t.why ? `${t.P.label} not drawn` : `${t.P.label} ${fig(t.total, 3)} cm`);
-    $('#read').textContent = out.length ? `How far each gets: ${out.join(' · ')}` : '';
+    $('#read').textContent = out.length ? `Range ${out.join(' · ')}` : '';
   }
 
   function depthAt(e) {
@@ -237,7 +237,7 @@
     table.tHead.replaceChildren(el('tr', {}, ...['Particle', 'Momentum', 'βγ', `To electrons, ${u.loss}`, `Radiative, ${u.loss}`, `In all, ${u.loss}`, `Range, ${u.range}`].map(t => el('th', { scope: 'col' }, t))));
     table.tBodies[0].replaceChildren(...S.particles.filter(P => state.shown.has(P.name)).map(P => {
       const t = state.beam, lo = S.lowest(P), hi = S.highest(P), name = el('th', { scope: 'row' }, mark(P), P.label);
-      if (t < lo || t > hi) return el('tr', {}, name, el('td', { colspan: 6, class: 'words' }, t < lo ? `not worked out: the formulas start at ${energy(lo, 3)} for this particle` : `not worked out: the formulas end at ${energy(hi, 3)} for this particle`));
+      if (t < lo || t > hi) return el('tr', {}, name, el('td', { colspan: 6, class: 'words' }, t < lo ? `formulas start at ${energy(lo, 3)}` : `formulas end at ${energy(hi, 3)}`));
       const loss = lossOf(P)(t), range = rangeOf(P).range(t) / rho;
       return el('tr', {}, name, ...[`${energy(S.momentum(P, t))}/c`, fig(S.betaGamma(P, t)), fig(loss.electronic * rho), loss.radiative === null ? '–' : fig(loss.radiative * rho),
         fig(loss.total * rho), fig(range)].map(v => el('td', {}, v)));
@@ -301,7 +301,7 @@
 
   function draw() {
     const M = state.material, u = units(), list = curves(), svg = $('#plot');
-    const what = { loss: 'Mean energy loss', range: 'Range', left: 'Mean energy loss against the range left' }[state.view];
+    const what = { loss: 'Mean energy loss', range: 'Range', left: 'Mean energy loss against remaining range' }[state.view];
     $('#caption').textContent = `${what} in ${M.title}, ${fig(M.density)} g/cm³${state.radiative ? '' : ', without radiative loss'}`;
     svg.replaceChildren();
     svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -323,7 +323,7 @@
     }
     const marks = dots().filter(q => q[0] >= x[0] && q[0] <= x[1]);
     const ys = list.flatMap(c => c.points.map(q => q[1])).concat(marks.map(q => q[1]));
-    if (!ys.length) { $('#at').textContent = 'No curve reaches this part of the chart.'; numbers(null); return; }
+    if (!ys.length) { $('#at').textContent = 'No curve in this range.'; numbers(null); return; }
     const y = bounds(Math.min(...ys), Math.max(...ys), state.ylog), sy = scale(state.ylog, y[0], y[1]);
     const px = v => L + (W - L - R) * sx.f(v), py = v => H - B - (H - T - B) * sy.f(v);
     drawn = { list, x, y, full, sx, sy, px };
@@ -351,7 +351,7 @@
     if (marks.length) {
       const [colour] = LOOK.mu;
       for (const q of marks) svg.append(g('circle', { class: `dot f${colour}`, cx: px(q[0]).toFixed(1), cy: py(q[1]).toFixed(1), r: 2.6 }));
-      $('#legend').append(el('li', {}, g('svg', { viewBox: '0 0 36 16', 'aria-hidden': 'true' }, g('circle', { class: `dot f${colour}`, cx: 18, cy: 8, r: 4.5 })), 'the PDG’s muon table'));
+      $('#legend').append(el('li', {}, g('svg', { viewBox: '0 0 36 16', 'aria-hidden': 'true' }, g('circle', { class: `dot f${colour}`, cx: 18, cy: 8, r: 4.5 })), 'PDG muon table'));
     }
     svg.append(g('rect', { class: 'band', id: 'band', y: T, height: H - T - B, visibility: 'hidden' }), g('line', { class: 'cross', id: 'cross', y1: T, y2: H - B, visibility: 'hidden' }));
     if (state.cross !== null && (state.cross < x[0] || state.cross > x[1])) state.cross = null;
@@ -364,23 +364,23 @@
     if (!drawn) return;
     const v = state.cross, u = units(), line = $('#cross');
     for (const c of drawn.list) c.out.textContent = v === null ? '' : fig(c.at(v));
-    if (v === null) { $('#at').textContent = 'Point at the chart, or use the arrow keys on it, to read the curves.'; line?.setAttribute('visibility', 'hidden'); return; }
-    $('#at').textContent = state.view === 'left' ? `With ${fig(v)} ${u.range} left to go, in ${u.loss}:` : `At ${energy(v)}, in ${state.view === 'range' ? u.range : u.loss}:`;
+    if (v === null) { $('#at').textContent = 'Point at the chart or use the arrow keys to read the curves.'; line?.setAttribute('visibility', 'hidden'); return; }
+    $('#at').textContent = state.view === 'left' ? `With ${fig(v)} ${u.range} left in ${u.loss}` : `At ${energy(v)}, in ${state.view === 'range' ? u.range : u.loss}:`;
     line.setAttribute('x1', drawn.px(v)); line.setAttribute('x2', drawn.px(v)); line.setAttribute('visibility', 'visible');
   }
 
   function notes(list) {
     const M = state.material, said = [], has = name => list.some(c => c.P.name === name), light = list.filter(c => S.light(c.P));
-    if (!state.radiative) said.push('Radiative loss is left out: each curve is the loss to the material’s electrons alone.');
+    if (!state.radiative) said.push('Radiative loss is off.');
     else {
-      if (has('mu')) said.push(state.table ? 'The muon’s curve includes the radiative loss of the PDG’s table of this material.'
-        : M.used ? '' : 'The muon’s curve is its loss to electrons alone: there is no PDG muon table of this material to take the radiative loss from.');
-      if (light.length) said.push(S.bremsstrahlung(light[0].P, M, 1) !== null ? `The curve of ${light.map(c => c.P.label).join(' and ')} includes bremsstrahlung, and ends at 10 GeV with the tables it is worked out from.`
-        : `The curve of ${light.map(c => c.P.label).join(' and ')} is the collision loss alone: this material has an element beyond the bremsstrahlung tables.`);
-      if (light.length && state.view !== 'loss') said.push('Above the critical energy an electron’s range is a formal number: the shower its photons make reaches further (see below).');
-      if (list.some(c => !S.light(c.P) && c.P.name !== 'mu')) said.push('The other particles have no radiative loss here.');
+      if (has('mu')) said.push(state.table ? 'The muon curve includes the PDG’s radiative loss.'
+        : M.used ? '' : 'The muon curve has no radiative loss because the PDG has no table for this material.');
+      if (light.length) said.push(S.bremsstrahlung(light[0].P, M, 1) !== null ? `The curve of ${light.map(c => c.P.label).join(' and ')} includes bremsstrahlung and ends at 10 GeV.`
+        : `The curve of ${light.map(c => c.P.label).join(' and ')} has no radiative loss because this material contains an element without bremsstrahlung tables.`);
+      if (light.length && state.view !== 'loss') said.push('Above the critical energy the shower goes further than the electron’s range.');
+      if (list.some(c => !S.light(c.P) && c.P.name !== 'mu')) said.push('Other particles have no radiative loss here.');
     }
-    said.push(`A heavy particle’s curve starts at βγ = ${S.BG_MIN}, an electron’s at 10 keV, where the formulas start to hold.`);
+    said.push(`Curves of heavy particles start at βγ = ${S.BG_MIN} and electron curves at 10 keV.`);
     $('#notes').textContent = said.filter(Boolean).join(' ');
   }
 
@@ -390,7 +390,7 @@
     head.replaceChildren(); body.replaceChildren();
     table.closest('details').hidden = !d;
     if (!d) return;
-    $('#numbers-h').textContent = state.view === 'loss' ? `Mean energy loss, ${u.loss}` : state.view === 'range' ? `Range, ${u.range}` : `Mean energy loss, ${u.loss}, with this much range left`;
+    $('#numbers-h').textContent = state.view === 'loss' ? `Mean energy loss, ${u.loss}` : state.view === 'range' ? `Range, ${u.range}` : `Mean energy loss, ${u.loss}, against remaining range`;
     head.append(el('tr', {}, el('th', { scope: 'col' }, state.view === 'left' ? `Range left, ${u.range}` : 'Kinetic energy'), ...d.list.map(c => el('th', { scope: 'col' }, c.P.label))));
     let rows = [];
     if (state.xlog) for (let dec = 10 ** Math.floor(Math.log10(d.x[0]) - 1e-9); dec <= d.x[1] * 1.0001; dec *= 10) for (const m of [1, 2, 5]) rows.push(+(dec * m).toPrecision(12));
@@ -408,20 +408,20 @@
   function facts() {
     const M = state.material, f = M.fit, mu = S.particle('mu'), min = S.minimum(mu, M), sym = z => S.atoms[z][0];
     const made = M.parts.map(([z, n, w]) => `${sym(z)}${M.parts.length > 1 ? ` ${fig(n, 5)} (${fig(100 * w)}% of the mass)` : ''}`).join(', ');
-    const how = { tabulated: 'the PDG’s file, as fitted', scaled: `the PDG’s file, moved from ${fig(M.density_fit)} g/cm³ to this density`,
-      constructed: M.name === 'own' ? 'made by Sternheimer and Peierls’ recipe' : 'made by Sternheimer and Peierls’ recipe: the PDG’s file has none' }[f.how];
+    const how = { tabulated: 'PDG', scaled: `PDG, adjusted from ${fig(M.density_fit)} g/cm³ to this density`,
+      constructed: M.name === 'own' ? 'Sternheimer and Peierls' : 'Sternheimer and Peierls (not given by the PDG)' }[f.how];
     const rows = [
       ['Material', `${M.title}: ${M.kind}, ${M.state}`],
       ['Made of', made],
       ['⟨Z/A⟩', fig(M.z_over_a, 5)],
       ['Density', `${fig(M.density)} g/cm³`],
-      ['Mean excitation energy', `${fig(M.i_ev)} eV${M.name === 'own' ? (M.i_ev === M.i_rule ? ', by the rule for compounds' : `, as given (the rule gives ${fig(M.i_rule)} eV)`) : ''}`],
+      ['Mean excitation energy', `${fig(M.i_ev)} eV${M.name === 'own' ? (M.i_ev === M.i_rule ? ', from Bragg’s rule' : `, as given (Bragg’s rule gives ${fig(M.i_rule)} eV)`) : ''}`],
       ['Plasma energy', `${fig(M.plasma)} eV`],
       ['Density effect', `C̄ = ${fig(f.cbar, 5)}, x₀ = ${fig(f.x0)}, x₁ = ${fig(f.x1)}, a = ${fig(f.a, 5)}, k = ${fig(f.k, 5)}, δ₀ = ${fig(f.delta0)}: ${how}`],
-      ['A muon’s least loss to electrons', `${fig(min.loss)} MeV cm²/g = ${fig(min.loss * M.density)} MeV/cm at ${energy(min.t, 3)}`
-        + (M.minimum ? ` (the PDG’s table: ${fig(M.minimum)} MeV cm²/g at ${energy(M.minimum_t)})` : '')],
+      ['Minimum ionization of a muon', `${fig(min.loss)} MeV cm²/g = ${fig(min.loss * M.density)} MeV/cm at ${energy(min.t, 3)}`
+        + (M.minimum ? ` (PDG table ${fig(M.minimum)} MeV cm²/g at ${energy(M.minimum_t)})` : '')],
     ];
-    if (M.critical) rows.push(['Muon critical energy (the PDG’s table)', energy(M.critical)]);
+    if (M.critical) rows.push(['Muon critical energy (PDG table)', energy(M.critical)]);
     $('#mat').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
   }
 
@@ -446,7 +446,7 @@
       if (state.material !== M || asking !== mine) return;                // another material was chosen meanwhile
       const again = el('button', { type: 'button' }, 'Try again');
       again.addEventListener('click', load);
-      said.replaceChildren('The PDG’s muon table of this material could not be loaded: the site did not answer. The muon is drawn without its radiative loss. ', again);
+      said.replaceChildren('The PDG’s muon table could not be loaded. The muon is drawn without radiative loss. ', again);
       said.setAttribute('role', 'alert'); said.hidden = false;
     } finally { clearTimeout(late); }
   }
@@ -483,7 +483,7 @@
       b.addEventListener('click', () => { field.focus(); take(n); });
       return el('li', {}, b);
     }));
-    if (!all && found.length > MOST) list.append(el('li', { class: 'more' }, `and ${found.length - MOST} more: keep typing`));
+    if (!all && found.length > MOST) list.append(el('li', { class: 'more' }, `and ${found.length - MOST} more`));
     list.hidden = !found.length;
     clearTimeout(announcing);                 // said once the typing pauses, not at every letter
     announcing = setTimeout(() => { status.textContent = found.length ? `${found.length} material${found.length > 1 ? 's' : ''} below` : 'No such material'; }, 700);
@@ -494,7 +494,7 @@
     if (exact) return take(exact);
     close();
     fieldSaid.hidden = false;
-    fieldSaid.textContent = found.length ? `${found.length} materials have “${field.value}” in their names: choose one from the list as you type.` : `No material is called “${field.value}”.`;
+    fieldSaid.textContent = found.length ? `${found.length} materials have “${field.value}” in their names. Choose one from the list.` : `No material is called “${field.value}”.`;
     field.setAttribute('aria-invalid', 'true');
   }
   const picker = field.closest('.pick');
@@ -569,7 +569,7 @@
   function typedField() {
     const b = fieldBox.value.trim() === '' ? 0 : +fieldBox.value.replace(',', '.');
     const wrong = !(b >= 0 && b <= 20);
-    fieldBoxSaid.hidden = !wrong; fieldBoxSaid.textContent = wrong ? 'Give the field in tesla, from 0 to 20; 0 is no field.' : '';
+    fieldBoxSaid.hidden = !wrong; fieldBoxSaid.textContent = wrong ? 'Give the field in tesla, from 0 to 20.' : '';
     wrong ? fieldBox.setAttribute('aria-invalid', 'true') : fieldBox.removeAttribute('aria-invalid');
     if (!wrong) { state.field = b; state.depth = null; picture(); }
   }

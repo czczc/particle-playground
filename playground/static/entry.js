@@ -72,9 +72,9 @@ function decay(d, w, h) {
   }
   if (s.gammas.length) out += rays(s.gammas, y, x0 + Math.max(64, room(L)), x1 - 16, M, s.relative ? '' : ' %');
   if (d.product) out += `<a href="${X.root}/nuclide/${d.product.slug}"><text class="name" x="${M((x0 + x1) / 2)}" y="${bottom + 34}" text-anchor="middle">${isotope(d.product.name)}</text></a>`;
-  const left = [s.n_levels > L.length ? `the ${L.length} busiest of ${s.n_levels} levels` : '', s.n_gammas > s.gammas.length ? `${s.gammas.length ? s.gammas.length : 'none'} of ${count(s.n_gammas, 'γ ray', 'γ rays')}` : ''].filter(Boolean).join(' and ');
-  return [out, `The ${d.mode} decay of ${html(X.nuclide)}, from the ENSDF dataset “${text(d.dsid)}”: per 100 decays by this mode, energies in keV.${s.relative && s.gammas.length ? ' The γ rays’ intensities are relative to the strongest, 100.' : ''}
-    ${left ? `Drawn: ${left}. ` : ''}${L.length > 1 ? `Levels are ${own ? 'to a scale of their own' : 'to scale with Q'}, moved apart where they would touch; an arrow is wider where more often.` : ''}`];
+  const left = [s.n_levels > L.length ? `${L.length} of ${s.n_levels} levels` : '', s.n_gammas > s.gammas.length ? `${s.gammas.length ? s.gammas.length : 'none'} of ${count(s.n_gammas, 'γ ray', 'γ rays')}` : ''].filter(Boolean).join(' and ');
+  return [out, `The ${d.mode} decay of ${html(X.nuclide)} from the ENSDF dataset “${text(d.dsid)}”. Intensities are per 100 decays by this mode and energies are in keV.${s.relative && s.gammas.length ? ' γ-ray intensities are relative to the strongest (100).' : ''}
+    ${left ? `Showing ${left}. ` : ''}${L.length > 1 ? `Levels are ${own ? 'on their own scale' : 'to scale with Q'}. Close levels are moved apart. Wider arrows are more frequent.` : ''}`];
 }
 
 // Levels of one nuclide: what an isomer goes down through, or the lowest adopted levels.
@@ -98,7 +98,7 @@ function ways(state, w, h) {
     if (m.product && m.mode !== 'IT') out += `${rule(x1, w * 0.92, y, 5)}<a href="${X.root}/nuclide/${m.product.slug}"><text class="name" x="${x1 + 8}" y="${y - 10}">${isotope(m.product.name)}</text></a>`;
     else out += `<text x="${x1 + 4}" y="${y + 5}">${m.mode === 'IT' ? 'a lower state' : m.label.endsWith('SF') ? 'fission fragments' : 'a product not in NuDat'}</text>`;
   });
-  return [out, `How ${html(X.nuclide)} decays, by the modes in NuDat 3: ENSDF has no decay scheme or levels of it to draw.${state.decay_modes.length > list.length ? ` Drawn: ${list.length} of ${state.decay_modes.length} modes.` : ''}`];
+  return [out, `Decay modes of ${html(X.nuclide)} from NuDat 3. ENSDF has no decay scheme or levels for it.${state.decay_modes.length > list.length ? ` Showing ${list.length} of ${state.decay_modes.length} modes.` : ''}`];
 }
 
 // ---- a particle ----
@@ -118,14 +118,14 @@ function ribbons(w, h) {
   const pack = Math.min(1, space / sum), gap = Math.min(40, Math.max(0, (space - sum) / Math.max(1, modes.length - 1)));
   const name = plain(X.name), size = Math.min(narrow ? 26 : 40, (x0 - 40) / Math.max(1, name.length) * 1.6), beside = size >= 15, middle = top + S * all / 2;
   let out = `<rect x="${x0 - 26}" y="${top}" width="26" height="${S * drawn}" fill="var(--ink)"/><text class="name" ${beside ? `x="${x0 - 36}" y="${middle + 8}" text-anchor="end" style="font-size: ${size}px"` : `transform="translate(${x0 - 36} ${middle}) rotate(-90)" text-anchor="middle"`}>${text(name)}</text>`;
-  if (drawn < 0.985) out += `<rect x="${x0 - 26}" y="${top + S * drawn}" width="26" height="${S * (1 - drawn)}" fill="var(--rule)"/><text class="small" x="${x0 - 26}" y="${Math.min(h - 4, top + S + 17)}">${Math.round((1 - drawn) * 100)} % not drawn: smaller, or not measured</text>`;
+  if (drawn < 0.985) out += `<rect x="${x0 - 26}" y="${top + S * drawn}" width="26" height="${S * (1 - drawn)}" fill="var(--rule)"/><text class="small" x="${x0 - 26}" y="${Math.min(h - 4, top + S + 17)}">${Math.round((1 - drawn) * 100)} % small or not measured</text>`;
   modes.forEach((m, i) => {
     const t = thick[i], c = b + need[i] * pack / 2, to = c - t / 2, mid = (x0 + x1) / 2;
     out += `<path d="M${x0} ${a}C${mid} ${a} ${mid} ${to} ${x1} ${to}V${to + t}C${mid} ${to + t} ${mid} ${a + t} ${x0} ${a + t}Z" fill="${COLOURS[i % 8]}" opacity="${t < 3 ? 1 : 0.86}"/>${row(i, x1 + 10, c, w)}`;
     a += m.fraction * S;
     b += need[i] * pack + gap;
   });
-  return [out, `What ${X.name} decays into: ${modes.length === X.drawn.n ? 'every mode' : `the ${modes.length} largest modes`} with a measured fraction of 0.05 % or more, each ribbon as wide as its fraction.${rest()}`];
+  return [out, `Decay modes of ${X.name} with a measured fraction of 0.05 % or more${modes.length === X.drawn.n ? '' : ` (the ${modes.length} largest)`}. Ribbon width shows the fraction.${rest()}`];
 }
 
 // Bars, where a fraction is a range or the modes overlap.
@@ -137,7 +137,7 @@ function bars(w, h) {
     const y = 30 + room * i, [a, b] = m.range ?? [m.fraction, m.fraction], t = Math.min(26, room * 0.62), c = COLOURS[0];
     out += `<rect x="${x0}" y="${y + (room - t) / 2}" width="${Math.max(1.5, at(a) - x0)}" height="${t}" fill="${c}"/>${m.range ? `<rect x="${at(a)}" y="${y + (room - t) / 2}" width="${at(b) - at(a)}" height="${t}" fill="${c}" opacity="0.4"/>` : ''}${row(i, x1 + 16, y + room / 2, w)}`;
   });
-  return [out, `What ${X.name} decays into: ${modes.length === X.drawn.n ? 'every mode' : `the ${modes.length} largest modes`} with a fraction${ranges ? ' or a range' : ''} of 0.05 % or more.${ranges ? ' The pale part of a bar is the PDG’s range.' : ` They overlap, so they add up to ${Math.round(total * 100)} %.`}${rest()}`];
+  return [out, `Decay modes of ${X.name} with a fraction${ranges ? ' or range' : ''} of 0.05 % or more${modes.length === X.drawn.n ? '' : ` (the ${modes.length} largest)`}.${ranges ? ' The pale part of a bar is the PDG’s range.' : ` They overlap, so they add up to ${Math.round(total * 100)} %.`}${rest()}`];
 }
 
 // ---- which figure, and when to draw it ----
@@ -149,9 +149,9 @@ function draw() {
   const need = X.drawn ? 0 : !s ? 560 : (d && s.isomer == null ? 520 : 290) + room(s.levels) + 26 * s.gammas.length, w = Math.max(drawing.clientWidth, need);
   const [marks, words] = X.drawn ? (X.drawn.apart ? ribbons : bars)(w, h)
     : d ? d.scheme.isomer == null ? decay(d, w, h) : ladder(d.scheme, X.nuclide, w, h, d.scheme.isomer,
-        `The internal transition of the ${short(d.parent_energy)} keV state of ${html(X.nuclide)}${d.half_life ? `, half-life ${text(d.half_life)}` : ''}, from the ENSDF dataset “${text(d.dsid)}”: energies in keV, γ rays ${d.scheme.relative ? 'relative to the strongest, 100' : 'per 100 decays by this mode'}.${d.scheme.n_levels > d.scheme.levels.length ? ` Drawn: the ${d.scheme.levels.length} busiest of ${d.scheme.n_levels} levels.` : ''}`)
+        `The internal transition of the ${short(d.parent_energy)} keV state of ${html(X.nuclide)}${d.half_life ? `, half-life ${text(d.half_life)}` : ''}, from the ENSDF dataset “${text(d.dsid)}”. Energies are in keV and γ-ray intensities are ${d.scheme.relative ? 'relative to the strongest (100)' : 'per 100 decays by this mode'}.${d.scheme.n_levels > d.scheme.levels.length ? ` Showing ${d.scheme.levels.length} of ${d.scheme.n_levels} levels.` : ''}`)
     : X.ladder ? ladder(X.ladder, X.nuclide, w, h, null,
-        `${X.state?.stable ? `${html(X.nuclide)} is stable, so this is what it does when excited` : `ENSDF has no decay scheme of ${html(X.nuclide)} to draw, so these are its own levels`}: the ${X.ladder.levels.length < X.ladder.n_levels ? `lowest ${X.ladder.levels.length} of ${X.ladder.n_levels}` : X.ladder.levels.length} adopted levels in ENSDF and γ rays between them. Energies in keV; levels are to scale, moved apart where they would touch.`)
+        `${X.state?.stable ? '' : `ENSDF has no decay scheme for ${html(X.nuclide)}. `}${X.ladder.levels.length < X.ladder.n_levels ? `The lowest ${X.ladder.levels.length} of ${X.ladder.n_levels}` : `The ${X.ladder.levels.length}`} adopted levels${X.state?.stable ? ` of ${html(X.nuclide)}` : ''} in ENSDF and the γ rays between them. Energies are in keV. Close levels are moved apart.`)
     : ways(X.state, w, h);
   drawing.innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="min-inline-size: ${need}px" role="img" aria-label="${X.drawn ? 'Decay modes' : 'Decay scheme'}"><defs>${head('feed', '--feed')}${head('ray', '--gamma')}</defs>${marks}</svg>`;
   caption.innerHTML = words;

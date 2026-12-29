@@ -264,7 +264,7 @@ function draw() {
       c.beginPath(); c.moveTo(x + Math.sign(dx) * s * 0.9, y + Math.sign(dy) * s * 0.9); c.lineTo(x + dx * s * 0.82, y + dy * s * 0.82); c.stroke();
       c.fillText(text, x + dx * s + (align === 'right' ? -3 : 3), y + dy * s + (dy > 0 ? 12 : 0));
     };
-    note(SP.seed, 'iron-56: every nucleus starts here', 3.4, 1.1);
+    note(SP.seed, 'All nuclei start at iron-56', 3.4, 1.1);
     for (const [key, text, dx, dy, al] of [['88Sr', 'strontium-88', 3.4, 2.3], ['138Ba', 'barium-138', 3.4, 2.3], ['208Pb', 'lead-208', -3.4, -2.3, 'right']]) {
       const u = SP.find(key); if (img[u.k] > 0.05) note(u, text, dx, dy, al);
     }
@@ -328,40 +328,40 @@ function slipHTML(u) {
     let fine = `ENDF/B-VIII.1 at 8, 23, 30, 90 keV: ${at(8)}, ${at(23)}, ${at(30)}, ${at(90)} mb`;
     if (u.kad) fine += `<br>KADoNiS at 30 keV: ${SP.sig(u.kad[0])} ± ${SP.sig(u.kad[1], 2)} mb${u.kad[2] === 'T' ? ' (theory)' : u.kad[2] === 'C' ? ' (calculated)' : ''}`;
     out.push(`<p>Capture cross section in use: <span class="num">${SP.sig(sg)} mb</span><br><span class="fine">${fine}</span></p>`);
-  } else out.push('<p>The library has no evaluation for it: here it only decays.</p>');
+  } else out.push('<p>The library has no evaluation for it, so here it only decays.</p>');
   if (u.inNet) {
     const r = M.R[u.k];
-    if (r.cap) out.push(`<p>A neutron comes every <span class="num">${SP.years(waitYears(u))}</span> at ${dens()} per cm³.</p>`);
+    if (r.cap) out.push(`<p>Mean time between captures is <span class="num">${SP.years(waitYears(u))}</span> at ${dens()} neutrons per cm³.</p>`);
     if (r.dec) {
       const modes = u.dec.map(d => `${d[1] ? 'α' : d[0] > 0 ? 'β<sup>−</sup>' : 'electron capture'}${u.dec.length > 1 ? ' ' + SP.sig(100 * d[2]) + '%' : ''}`).join(', ');
       const f = r.cap / (r.cap + r.dec);
-      out.push(`<p>It decays (${modes}). <span class="num">${f < 1e-4 ? 'almost none' : pct(f)}</span> catch a neutron first.</p>`);
+      out.push(`<p>It decays (${modes}). <span class="num">${f < 1e-4 ? 'almost none' : pct(f)}</span> capture a neutron first.</p>`);
     }
-    out.push(`<p><span class="num">${M.visit[u.k] > 0.9995 ? 'Every nucleus' : pct(M.visit[u.k]) + ' of the nuclei'}</span> pass${M.visit[u.k] > 0.9995 ? 'es' : ''} through it on the way up.</p>`);
+    out.push(`<p><span class="num">${M.visit[u.k] > 0.9995 ? 'Every nucleus' : pct(M.visit[u.k]) + ' of the nuclei'}</span> pass${M.visit[u.k] > 0.9995 ? 'es' : ''} through it.</p>`);
   }
   if (S.mode !== 'one') {
     const n = onPlate(u), y = I.y[u.i];
-    let t = n > 1e-9 ? `On the plate: <span class="num">${SP.sig(n)}</span> per 10⁶ Si. ` : 'Nothing on the plate. ';
-    if (u.solar !== null) t += `Solar system: ${SP.sig(u.solar)} ± ${SP.sig(u.solar * el[2] / el[1], 2)}` + (y > 1e-9 ? `; after the short-lived have decayed, <span class="num">${pct(y / u.solar)}</span> of that is made here.` : '.');
+    let t = n > 1e-9 ? `Amount <span class="num">${SP.sig(n)}</span> per 10⁶ Si. ` : 'None present. ';
+    if (u.solar !== null) t += `Solar system: ${SP.sig(u.solar)} ± ${SP.sig(u.solar * el[2] / el[1], 2)}` + (y > 1e-9 ? `. After short-lived nuclides decay, <span class="num">${pct(y / u.solar)}</span> of that is made here.` : '.');
     out.push(`<p>${t}</p>`);
-  } else if (u.inNet && one.walkers) out.push(`<p>Time spent here: <span class="num">${SP.years(one.dwell[u.k] / one.walkers * M.ypt)}</span> per nucleus followed.</p>`);
+  } else if (u.inNet && one.walkers) out.push(`<p>Average time here is <span class="num">${SP.years(one.dwell[u.k] / one.walkers * M.ypt)}</span> per nucleus.</p>`);
   if (u.solar !== null) {
     const shield = SP.natural.filter(v => v.a === u.a && v.z < u.z).map(html).join(' and ');
     const y = I.y ? I.y[u.i] / u.solar : null;
     let t;
-    if (M.std.has(u)) t = `A test nuclide: stable ${shield} stands between it and the r-process, so all of it should be made here.`;
+    if (M.std.has(u)) t = `An s-only nuclide. Stable ${shield} shields it from the r-process.`;
     else if (M.branch.has(u)) t = u.betaIsomer
-      ? `The r-process cannot reach it (${shield} is in the way), but the captures that make it also feed an isomer (${u.iso[0][1]}) that β-decays and that this page does not follow: it is overcounted.`
-      : `The r-process cannot reach it (${shield} is in the way), but only ${pct(M.cmp.share[u.k] || 0)} of the flow at A = ${u.a} goes through it: its amount hangs on a branching.`;
-    else if (u.shielded) t = `Neither process reaches it: ${shield} shields it from the r-process and the s-path passes it by. A p-nuclide.`;
-    else if (!u.inNet || M.visit[u.k] < 1e-3) t = 'The s-path passes it by: the r-process made it.';
-    else t = 'Both processes can make it: what the s-process does not account for is the r-process share.';
+      ? `Stable ${shield} shields it from the r-process. Captures also feed an isomer (${u.iso[0][1]}) that β-decays and is not followed here, so this amount is too high.`
+      : `Stable ${shield} shields it from the r-process. Only ${pct(M.cmp.share[u.k] || 0)} of the flow at A = ${u.a} passes through it because of a branching.`;
+    else if (u.shielded) t = `A p-nuclide. ${shield} shields it from the r-process and the s-process bypasses it.`;
+    else if (!u.inNet || M.visit[u.k] < 1e-3) t = 'An r-process nuclide. The s-process bypasses it.';
+    else t = 'Made by both processes. The part not made by the s-process is the r-process share.';
     out.push(`<p class="fine">${t}</p>`);
   }
-  if (u.betaIsomer && !M.branch.has(u)) out.push(`<p class="fine">It has an isomer (${u.iso[0][1]}) that β-decays; isomers are not followed here.</p>`);
+  if (u.betaIsomer && !M.branch.has(u)) out.push(`<p class="fine">Its isomer (${u.iso[0][1]}) β-decays and is not followed here.</p>`);
   const plain = u.a + u.el, links = [`<a class="btn" href="../chart-of-nuclides/index.html#p=${plain}">Chart of nuclides</a>`];
-  if (!u.stable) links.push(`<a class="btn" href="../decay-chains/index.html#${plain}">Its decay chain</a>`);
-  if (u.tower) links.push(`<a class="btn" href="../capture-skyline/index.html#n=${u.el}${u.a}">Its capture γ rays</a>`);
+  if (!u.stable) links.push(`<a class="btn" href="../decay-chains/index.html#${plain}">Decay chain</a>`);
+  if (u.tower) links.push(`<a class="btn" href="../capture-skyline/index.html#n=${u.el}${u.a}">Capture γ rays</a>`);
   links.push(`<a class="btn" href="../nuclide/${u.el}-${u.a}">Its page</a>`);
   out.push(`<div class="links">${links.join('')}</div>`);
   return out.join('');
@@ -395,11 +395,11 @@ function reads() {
     const c = one.cur;
     if (c) {
       const st = c.steps[Math.min(c.i, c.steps.length - 1)];
-      if (c.done) rows.push(['Now', `back at <b>${html(st.to)}</b>: polonium-210 α-decayed. The road ends in a loop.`]);
-      else rows.push(['Now at', `<b>${html(st.u)}</b> ${st.u.stable || M.R[st.u.k].cap > M.R[st.u.k].dec ? 'waiting for a neutron' : 'about to decay'}; the average stay here is ${SP.years(M.ypt / M.R[st.u.k].tot)}`]);
+      if (c.done) rows.push(['Now', `back at <b>${html(st.to)}</b> after the α decay of polonium-210`]);
+      else rows.push(['Now at', `<b>${html(st.u)}</b> ${st.u.stable || M.R[st.u.k].cap > M.R[st.u.k].dec ? 'waiting for a neutron' : 'about to decay'} with an average stay of ${SP.years(M.ypt / M.R[st.u.k].tot)}`]);
       rows.push(['Clock', `year <b>${SP.sig(c.tau * M.ypt, 4)}</b>`]);
       rows.push(['So far', `<b>${c.caps}</b> neutrons caught, <b>${c.betas}</b> β decays`]);
-    } else if (!one.walkers) rows.push(['Plate', 'unexposed. Nothing is released yet.']);
+    } else if (!one.walkers) rows.push(['Plate', 'not exposed yet']);
     if (one.walkers) {
       const top = [...one.dwell].map((v, k) => [v, k]).sort((a, b) => b[0] - a[0]).slice(0, 3).filter(t => t[0] > 0);
       rows.push(['Longest stays', top.map(t => `${html(SP.nodes[t[1]])} ${SP.years(t[0] / one.walkers * M.ypt)}`).join(', ') + (one.walkers > 1 ? ` (mean of ${one.walkers})` : '')]);
@@ -413,12 +413,12 @@ function reads() {
     if (tau > 0 && M.mainSet.length) {
       const y = SP.settled(f), ok = M.mainSet.every(u => y[u.i] > 0);
       const r = ok ? SP.rms(M.mainSet, y.map(v => v * SP.scaleTo(M.mainSet, y))) : Infinity;
-      rows.push(['Against the Sun', isFinite(r) && r < 20 ? `the ${M.mainSet.length} test nuclides above A = 90 miss by a factor of <b>${SP.sig(Math.exp(r), 2)}</b> (rms), whatever the scale` : 'most test nuclides are not made at all']);
+      rows.push(['Comparison with the Sun', isFinite(r) && r < 20 ? `the ${M.mainSet.length} s-only nuclides above A = 90 differ by a factor of <b>${SP.sig(Math.exp(r), 2)}</b> (rms)` : 'most s-only nuclides are not made']);
     }
   } else {
     const fe = SP.find('56Fe').solar;
-    rows.push(['Seeds', `<b>${SP.sig(100 * M.G / fe, 2)}%</b> of the solar system's iron-56, <b>${SP.sig(M.nc)}</b> neutrons each on average`]);
-    rows.push(['Against the Sun', M.mainSet.length ? `the ${M.mainSet.length} test nuclides above A = 90 agree to <b>${pct(Math.exp(M.rms) - 1)}</b> (rms)` : 'no test nuclide is free of branchings at this density']);
+    rows.push(['Seeds', `<b>${SP.sig(100 * M.G / fe, 2)}%</b> of the solar system's iron-56 with an average of <b>${SP.sig(M.nc)}</b> neutrons each`]);
+    rows.push(['Comparison with the Sun', M.mainSet.length ? `the ${M.mainSet.length} s-only nuclides above A = 90 agree within <b>${pct(Math.exp(M.rms) - 1)}</b> (rms)` : 'no s-only nuclide is free of branchings at this density']);
     if (M.weak) rows.push(['Second exposure', `τ₀ = <b>${SP.sig(M.weak.tau0, 2)}</b> mb⁻¹ on <b>${SP.sig(100 * M.weak.G / fe, 2)}%</b> of the iron-56 (fitted to ${M.lightSet.map(html).join(', ')})`]);
     const share = el => { let a = 0, b = 0; for (const u of SP.natural) if (u.el === el) { a += M.mix.y[u.i]; b += u.solar; } return `${el} ${pct(a / b)}`; };
     rows.push(['Made here', ['Sr', 'Ba', 'Eu', 'Au', 'Pb'].map(share).join(' · ')]);
@@ -506,10 +506,10 @@ function drawPlot() {
   }
   if (hover) for (const p of pts) if (p.u === hover) { c.strokeStyle = `rgb(${INK})`; c.lineWidth = 2; c.strokeRect(p.x - 7, p.y - 7, 14, 14); }
   c.restore();
-  $('#plot-read').textContent = view === 'one' ? 'bars: the nuclei followed · red line: what the cross sections say'
-    : view === 'n' ? '○ solar system · ● made here · red ring: a test nuclide (dashed: it hangs on a branching)'
-    : view === 'sn' ? 'line: the flow up the chain as calculated · red: σ × solar abundance of the test nuclides'
-    : 'blue: what the r-process must supply · grey: shielded from it · red tick: more made here than the Sun has';
+  $('#plot-read').textContent = view === 'one' ? 'bars show the followed nuclei · red line shows the expected value'
+    : view === 'n' ? '○ solar system · ● made here · red ring s-only nuclide (dashed if affected by a branching)'
+    : view === 'sn' ? 'line shows the calculated flow · red shows σ × solar abundance of s-only nuclides'
+    : 'blue shows the r-process part · grey is shielded from it · red tick means more made here than in the Sun';
 }
 
 // ---------------------------------------------------------------- moving about the plate
@@ -626,7 +626,7 @@ $('#r-nn').addEventListener('input', e => { S.nn = Math.pow(10, +e.target.value)
 $('#r-kt').addEventListener('input', e => { S.kT = KT[+e.target.value]; refresh(true); });
 $('#c-weak').addEventListener('change', e => { S.weak = e.target.checked; refresh(true); });
 $('#b-fit').addEventListener('click', () => {
-  if (!M.mainSet.length) return tip('no test nuclide to fit');
+  if (!M.mainSet.length) return tip('no s-only nuclide to fit');
   S.tau0 = SP.fit(M.p, M.mainSet, 0.03, 3).tau0; refresh(true); tip('τ₀ = ' + SP.sig(S.tau0, 3) + ' per mb');
 });
 $('#b-play').addEventListener('click', () => { playing = !playing; if (playing && S.tauI >= FRAMES) S.tauI = 0; playT = 0; playFrom = S.tauI; show(); });
@@ -636,7 +636,7 @@ $('#b-clear').addEventListener('click', () => { clearOne(); image(); reads(); })
 $('#b-fast').addEventListener('click', () => { S.fast = !S.fast; show(); });
 $('#b-home').addEventListener('click', home);
 $('#slip-close').addEventListener('click', () => setPin(null));
-$('#fold').addEventListener('click', e => { const f = $('#jacket').classList.toggle('folded'); e.target.textContent = f ? '+' : '–'; e.target.setAttribute('aria-expanded', String(!f)); e.target.title = f ? 'Unfold the record' : 'Fold this record away'; });
+$('#fold').addEventListener('click', e => { const f = $('#jacket').classList.toggle('folded'); e.target.textContent = f ? '+' : '–'; e.target.setAttribute('aria-expanded', String(!f)); e.target.title = f ? 'Unfold' : 'Fold'; });
 let rulesByHand = false;
 $('#rules-fold').addEventListener('click', e => { rulesByHand = true; const f = $('#rules').classList.toggle('folded'); e.target.setAttribute('aria-expanded', String(!f)); });
 /** which nuclides of the whole plate a paper lies on */
@@ -673,34 +673,33 @@ const about = $('#about');
 function aboutHTML() {
   const noEval = SP.nodes.filter(u => !u.macs && !u.stable && u.hl > 86400 && M.visit[u.k] > 1e-3).map(u => `${html(u)} (${u.hlText})`).join(', ');
   const isom = SP.nodes.filter(u => u.betaIsomer && M.visit[u.k] > 0.05).map(u => `${html(u)} (${u.iso[0][1]})`).join(', ');
-  return `<h2 id="about-h">The s-process, on one plate</h2>
-<p>About half of what the solar system holds of the elements between copper and bismuth was built by slow neutron capture, most of it in the helium-burning layers of red giants. A nucleus catches a neutron; if that leaves it unstable it β-decays before the next one arrives, because neutrons are scarce; and so it climbs the valley of stability from iron to lead and bismuth, where polonium-210 α-decays and the road closes on itself. How long a nucleus waits at each stop is set by that nuclide's neutron-capture cross section, so the amounts left along the road are a negative of the cross sections: most where capture is least likely, at the closed neutron shells N = 50, 82 and 126. This page runs that process from a nuclear data library and lays the result beside the solar system.</p>
-<h3>Three exposures</h3>
+  return `<h2 id="about-h">The s-process</h2>
+<p>About half of the elements between copper and bismuth were made by slow neutron capture, mostly in red giants. A nucleus captures a neutron and β-decays if it becomes unstable. It moves up the valley of stability from iron to bismuth, where the α decay of polonium-210 returns it to lead. Abundances are highest where capture cross sections are small, at the closed neutron shells N = 50, 82 and 126.</p>
+<h3>Three modes</h3>
 <ul>
-<li><b>One nucleus.</b> A random walk with the true odds: a stay drawn from the capture and decay rates, then one step. The clock runs evenly, so the long waits at <sup>88</sup>Sr, <sup>138</sup>Ba and <sup>208</sup>Pb are to scale. An image grows with the time spent at a nuclide.</li>
-<li><b>One exposure.</b> Every nucleus is given the same neutron exposure τ (neutron density × thermal velocity × time, in mb⁻¹). The abundances move up the chart as a wave.</li>
-<li><b>A star's mixture.</b> Exposures distributed as e<sup>−τ/τ₀</sup> (Seeger, Fowler and Clayton 1965): the classical model, whose solution is the product formula σN(A) ∝ Π (1 + 1/(σ<sub>i</sub>τ₀))⁻¹. The scale (how much iron was irradiated) is always set by least squares on the test nuclides above A = 90; "Best fit" also moves τ₀. With the library alone, at kT = 30 keV and 10⁸ per cm³, it returns τ₀ = 0.30 mb⁻¹, the value of the classical analyses (0.30 ± 0.01, Käppeler, Beer and Wisshak 1989), and the test nuclides agree to about 10%. The review below quotes a mean square deviation of 3% for the classical model on the s-only nuclides free of branchings, with cross sections measured for the purpose.</li>
+<li><b>One nucleus.</b> A random walk using the capture and decay rates. Waiting times are to scale.</li>
+<li><b>One exposure.</b> All nuclei get the same neutron exposure τ (neutron density × thermal velocity × time, in mb⁻¹).</li>
+<li><b>A star's mixture.</b> The classical model with exposures distributed as e<sup>−τ/τ₀</sup> (Seeger, Fowler and Clayton 1965), which gives σN(A) ∝ Π (1 + 1/(σ<sub>i</sub>τ₀))⁻¹. The scale is fitted to the s-only nuclides above A = 90, and "Best fit" also fits τ₀. At kT = 30 keV and 10⁸ per cm³ the fit gives τ₀ = 0.30 mb⁻¹, in agreement with 0.30 ± 0.01 from Käppeler, Beer and Wisshak (1989).</li>
 </ul>
 <h3>Reading the plate</h3>
-<p>Neutron number runs across and proton number up. Pencilled squares are the nuclides found in nature. The ink line is the route, as heavy as the share of nuclei that take it. A red ring marks a nuclide that the r-process cannot reach, because a stable nuclide of the same mass and lower charge stops the β-decay chains coming from the neutron-rich side: whatever the solar system has of it, the s-process must have made. A solid ring means at least 90% of the flow at that mass number passes through it; a dashed one hangs on a branching (or on an isomer, see below). The trace shows the same numbers against mass number: the abundances, the classic σ × N curve, and what is left of the solar system after the s-process is taken away, which is the r-process with its peaks near A = 80, 130 and 195.</p>
-<h3>Sources</h3>
+<p>Pencilled squares are natural nuclides. The ink line is the s-process path, and its width shows the share of nuclei. A red ring marks an s-only nuclide, which a stable isobar of lower charge shields from the r-process. A dashed ring means that less than 90% of the flow at that mass number passes through it, or that an isomer affects it. The trace shows abundances, σ × N, or the solar abundance minus the s-process, which is the r-process part with peaks near A = 80, 130 and 195.</p>
+<h3>Data sources</h3>
 <ul>
-<li>Capture cross sections: ENDF/B-VIII.1 (National Nuclear Data Center, Brookhaven), in the form Los Alamos processes for transport codes (Lib81, 293.6 K), averaged here over a Maxwellian at ${KT.join(', ')} keV. Of the 337 nuclides in common with NNDC's own published 30 keV averages for ENDF/B-VII.1 (Pritychenko and Mughabghab, Nucl. Data Sheets 113, 3120, 2012), 214 agree within 2%; the rest are evaluations that have changed since.</li>
-<li>KADoNiS values at 30 keV: the column printed beside the ENDF values in that same paper (KADoNiS as downloaded in April 2010).</li>
-<li>Half-lives and decay modes: NuDat 3 (file of ${D.nudat}).</li>
-<li>Solar system abundances: K. Lodders, "Solar Elemental Abundances" (2020), arXiv:1912.00844, Tables 8 and 9, for 4.567 billion years ago. Two rows missing from its Table 9 (<sup>152</sup>Gd, <sup>156</sup>Dy) are filled in as the remainder to 100%. The abundances of krypton and xenon are not measured: that paper derives them from s-process systematics, so their agreement here is partly circular.</li>
-<li>The physics and the history: F. Käppeler, R. Gallino, S. Bisterzo and W. Aoki, "The s process: nuclear physics, stellar models, and observations", Rev. Mod. Phys. 83, 157 (2011), arXiv:1012.5218. From it: the neutrons come from <sup>13</sup>C(α,n)<sup>16</sup>O at about 0.9 × 10⁸ K (kT ≈ 8 keV), for some 10,000 years at 10⁶ to 10⁸ per cm³, and from <sup>22</sup>Ne(α,n)<sup>25</sup>Mg for a few years at up to 10¹⁰ per cm³ (kT ≈ 23 keV); Merrill found technetium in red giants in 1952, which has no stable isotope, so it is being made there now.</li>
+<li>Capture cross sections are from ENDF/B-VIII.1 (NNDC, Brookhaven) as processed by Los Alamos (Lib81, 293.6 K), averaged over a Maxwellian at ${KT.join(', ')} keV.</li>
+<li>KADoNiS values at 30 keV are from Pritychenko and Mughabghab, Nucl. Data Sheets 113, 3120 (2012), as of April 2010.</li>
+<li>Half-lives and decay modes are from NuDat 3 (file of ${D.nudat}).</li>
+<li>Solar abundances are from K. Lodders, "Solar Elemental Abundances" (2020), arXiv:1912.00844, Tables 8 and 9. <sup>152</sup>Gd and <sup>156</sup>Dy are missing from Table 9 and are filled in as the remainder to 100%. The krypton and xenon abundances come from s-process systematics, so their agreement here is partly circular.</li>
+<li>For a review see F. Käppeler, R. Gallino, S. Bisterzo and W. Aoki, Rev. Mod. Phys. 83, 157 (2011), arXiv:1012.5218.</li>
 </ul>
-<h3>What is left out</h3>
+<h3>Simplifications</h3>
 <ul>
-<li>Temperature and neutron density are constant, and every seed is <sup>56</sup>Fe. Real stars pulse; the classical model was given up when it could not fit <sup>142</sup>Nd (Arlandini et al. 1999).</li>
-<li>Half-lives are the laboratory ones. In a star some are much shorter: the review names <sup>79</sup>Se, and <sup>151</sup>Sm by about a factor of 30 (Takahashi and Yokoi 1987). Branchings through such nuclides are wrong here: <sup>80</sup>Kr and <sup>152</sup>Gd come out near zero, and <sup>154</sup>Gd, which hangs on <sup>154</sup>Eu, comes out low.</li>
-<li>Isomers are not followed. On the route now: ${isom || 'none'}. <sup>176</sup>Lu is overcounted and <sup>176</sup>Hf missed for that reason, and part of the flow that should skip <sup>85</sup>Kr through its isomer does not.</li>
-<li>Cross sections are for nuclei in their ground state (no stellar enhancement factors), and only (n,γ) is followed.</li>
-<li>Unstable nuclides on the route that the library has no evaluation for, and that live longer than a day, can only decay here: ${noEval || 'none'}.</li>
-<li>The second, weaker exposure is a fit to two or three nuclides; the review calls the weak component "not firmly described by the classical analysis".</li>
-</ul>
-<p>Made for the exhibition at Brookhaven with the pieces beside it: <a href="../chart-of-nuclides/index.html">the chart of nuclides</a>, <a href="../decay-chains/index.html">decay chains</a>, <a href="../capture-skyline/index.html">capture γ rays</a>, <a href="../neutron-in-matter/index.html">a neutron in matter</a>.</p>`;
+<li>Temperature and neutron density are constant, and all seeds are <sup>56</sup>Fe.</li>
+<li>Half-lives are laboratory values. Some are much shorter in stars, such as <sup>79</sup>Se and <sup>151</sup>Sm. The branchings there are wrong, so <sup>80</sup>Kr and <sup>152</sup>Gd come out near zero. <sup>154</sup>Gd comes out low.</li>
+<li>Isomers are not followed. This affects ${isom || 'none'}. <sup>176</sup>Lu is too high and <sup>176</sup>Hf too low for this reason.</li>
+<li>Cross sections are for ground states, and only (n,γ) is included.</li>
+<li>Unstable nuclides without an evaluation in the library can only decay. These are ${noEval || 'none'}.</li>
+<li>The weaker second exposure is fitted to only two or three nuclides.</li>
+</ul>`;
 }
 $('#b-about').addEventListener('click', () => { $('#about-body').innerHTML = SUP(aboutHTML()); about.showModal(); about.scrollTop = 0; });
 if (!('closedBy' in HTMLDialogElement.prototype)) {

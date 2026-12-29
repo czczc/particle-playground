@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chart of Nuclides: the wall chart at reading size</title>
-<meta name="description" content="The chart of nuclides at reading size, drawn from NNDC's NuDat 3 data: half-lives, decay branches, γ lines, cross sections, masses or levels written in the squares, or any formula of yours. Choose a nuclide and the squares around it say where neutrons, neutrinos, protons, α particles, photons and its own decays lead, with Q values and thresholds. Export it as SVG, PNG or CSV.">
+<title>Chart of Nuclides</title>
+<meta name="description" content="Chart of nuclides with half-lives, decay modes, γ lines, cross sections, masses or levels in the squares, from NuDat 3. Choose a nuclide to see the products, Q values and thresholds of reactions on it. Export as SVG, PNG or CSV.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;600;700;800&family=Archivo+Narrow:wght@400;600;700&display=swap" rel="stylesheet">
@@ -51,14 +51,14 @@
   <aside>
     <div id="who" aria-live="polite"></div>
     <div id="ways">
-      <h2>Where it goes when hit, or by itself</h2>
+      <h2>Reactions and decays</h2>
       <div id="fam" role="group" aria-label="Kind of reaction"></div>
       <div id="tab"></div>
     </div>
     <div id="loc">
       <canvas id="m" role="img" aria-label="The whole chart, with the part in view framed"></canvas>
       <ul id="key"></ul>
-      <p id="units">Dark bar: found in nature. γ lines and isomers (m) in keV, everything else in MeV. #: with a mass from systematics.</p>
+      <p id="units">A dark bar marks nuclides found in nature. γ lines and isomers (m) are in keV and other energies in MeV. # marks masses from systematics.</p>
     </div>
   </aside>
 </main>
@@ -74,7 +74,7 @@
 
 <dialog id="mine-d" closedby="any" aria-labelledby="mine-h">
   <h2 id="mine-h">Your own nuclides</h2>
-  <p>One nuclide per line, with a number after it if you have one. They are ringed on the chart, and a formula can use them: <code>my</code> is your number and <code>mine</code> is true for the nuclides in the list. Nothing leaves this page; the list is kept in this browser.</p>
+  <p>Enter one nuclide per line, with an optional number. They are ringed on the chart. In a formula, <code>my</code> is your number and <code>mine</code> is true for nuclides in the list. The list stays in this browser.</p>
   <textarea id="mine-t" rows="9" spellcheck="false" aria-label="Your nuclides" placeholder="137Cs 0.31&#10;Co-60, 1.2e-3&#10;K-40"></textarea>
   <p class="msg" id="mine-m" role="status"></p>
   <div class="row">

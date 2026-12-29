@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
-<title>Hadron Cross Sections: how big a target a proton or a nucleus is</title>
-<meta name="description" content="Every measured total and elastic cross section of pions, kaons, protons, antiprotons, neutrons and hyperons on protons, neutrons and deuterons from the PDG's data files, with measurements on nuclei from helium to uranium and on argon, drawn point by point with their errors and references, and each one shown as the area it is. Where nothing was measured on a nucleus above 5 GeV/c, a Glauber calculation, marked as one.">
+<title>Hadron Cross Sections</title>
+<meta name="description" content="Total and elastic cross sections of pions, kaons, nucleons and hyperons on protons, neutrons, deuterons and nuclei, with errors and references. Data from the PDG and HEPData, with a Glauber calculation for nuclei above 5 GeV/c.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Alfa+Slab+One&family=IBM+Plex+Mono:wght@400;500&family=Zilla+Slab:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet">
@@ -16,9 +16,8 @@
 <main>
   <header class="mast">
     <a class="playground-home flow" href="../">← Particle Playground</a>
-    <p class="eyebrow">As big as a barn · 1 b = 100 fm²</p>
     <h1>Hadron Cross Sections</h1>
-    <p class="lede">How big a target is a proton to a pion? A nucleus of argon to a kaon? Pick what is thrown and what it is thrown at, and see every measurement there is here: each point as it was published, with its errors and where it comes from, and each cross section painted as the area it is.</p>
+    <p class="lede">Pick a beam and a target to see the measured cross sections. The discs show them as areas.</p>
     <p id="wait" class="hint"></p>
   </header>
 
@@ -27,32 +26,32 @@
       <div class="boards"><svg id="board" role="img" aria-labelledby="board-cap"></svg></div>
       <figcaption id="board-cap"></figcaption>
     </figure>
-    <p class="hint">Each disc has the area of one measured cross section, all to the one scale of the bar, in its beam’s colour; the discs of a beam lie on one another, the largest underneath. The square is there to compare them with. They are the measurements nearest the crosshair of the chart below: where a beam has none within 10% of it, its nearest one is painted faint, with a broken edge. A dotted ring with nothing painted in it is not a measurement: it is a cross section calculated here.</p>
+    <p class="hint">Each disc has the area of a measured cross section, to the scale of the bar. The square is for comparison. The discs use the measurements nearest the crosshair in the chart below. A faint disc with a broken edge is more than 10% away in momentum. A dotted ring is calculated.</p>
 
     <form id="ask" class="console" novalidate>
       <fieldset>
-        <legend>The target</legend>
-        <label for="target">What the beam is thrown at</label>
+        <legend>Target</legend>
+        <label for="target">Nucleon or nucleus</label>
         <select id="target"></select>
         <p id="target-note" class="hint"></p>
       </fieldset>
       <fieldset>
-        <legend>The beam</legend>
+        <legend>Beam</legend>
         <div id="beams" class="chips"></div>
         <p id="beam-note" class="hint"></p>
       </fieldset>
       <fieldset>
-        <legend>What is counted</legend>
+        <legend>Reaction</legend>
         <div id="kinds" class="ticks"></div>
         <label id="fit-row"><input type="checkbox" id="fit" checked> <span id="fit-what">the PDG’s fit above √s = 5 GeV</span></label>
       </fieldset>
     </form>
 
     <section aria-labelledby="chart-h">
-      <h2 id="chart-h">Every point</h2>
+      <h2 id="chart-h">Measurements</h2>
       <form id="chart-ask" class="row options" novalidate>
         <fieldset class="plain">
-          <legend class="visually-hidden">What the points are drawn against</legend>
+          <legend class="visually-hidden">Horizontal axis</legend>
           <label><input type="radio" name="axis" value="p" checked> beam momentum</label>
           <label><input type="radio" name="axis" value="T"> kinetic energy</label>
           <label><input type="radio" name="axis" value="w"> centre-of-mass energy √s</label>
@@ -67,7 +66,7 @@
         <figcaption id="caption"></figcaption>
         <ul id="legend" class="legend"></ul>
         <div class="plot"><svg id="plot" role="img" tabindex="0" aria-labelledby="caption" aria-describedby="plot-help"></svg></div>
-        <p id="plot-help" class="hint">Point at a measurement, or at a place on a calculated curve, to read it; drag across the chart to look closer at a part of it, and double-click for the whole range again. With the chart in focus the left and right arrow keys go from point to point, + and − look closer and wider, and 0 gives the whole range. <button type="button" id="whole" hidden>Whole range</button></p>
+        <p id="plot-help" class="hint">Point at a measurement or a calculated curve to read it. Drag to zoom in. Double-click to reset. With the chart in focus, the arrow keys move through it, + and − zoom, and 0 resets. <button type="button" id="whole" hidden>Whole range</button></p>
       </figure>
     </section>
 
@@ -82,7 +81,7 @@
 
     <section aria-labelledby="numbers-h">
       <details class="numbers">
-        <summary id="numbers-h">The points in view, as numbers</summary>
+        <summary id="numbers-h">Points in view</summary>
         <p id="numbers-note" class="hint"></p>
         <div class="scroll" tabindex="0" role="region" aria-labelledby="numbers-h">
           <table id="numbers"><thead></thead><tbody></tbody></table>
@@ -94,35 +93,34 @@
   <section aria-label="What is shown, and where it is from" class="prose about">
     <details>
     <summary>What a cross section is</summary>
-    <p>Throw a particle at a slab that holds <var>n</var> targets in each square centimetre of its face. The chance that it hits one is <var>n</var> times an area, and that area is the cross section: how big the target is, to this beam, at this energy, for this kind of collision. It is given in barns, 10⁻²⁴ cm² or 100 fm², and for hadrons in millibarns: a millibarn is a tenth of a square femtometre. The discs on the barn wall have exactly those areas.</p>
-    <p>The cross section is not the size of anything solid. The proton’s charge has a radius of 0.84 fm (the PDG’s 0.8407 ± 0.0006 fm), a disc of 22 mb; yet to a π⁺ of 280 MeV/c the proton is a target of 205 mb, a disc 5.1 fm across, because at that energy the two can fuse for a moment into a Δ(1232). Every bump in the chart at low momentum is such a resonance.</p>
-    <p><strong>What is counted.</strong> The <em>total</em> cross section counts every collision by the strong force; the <em>elastic</em> one, those that leave both particles as they were. On a nucleus the rest is the <em>inelastic</em> cross section, which different experiments call absorption, reaction or inelastic and do not define quite alike (whether a nucleon knocked out of the nucleus with nothing else made counts, for one); the page keeps each paper’s own word. Some papers give one channel of it: a pion absorbed, or coming out with its charge exchanged.</p>
-    <p><strong>The mean free path</strong> beside a measurement is the weight of a mole of the target, divided by Avogadro’s number, the density and the cross section: how far the particle goes on average before such a collision, in liquid hydrogen for a proton target, liquid deuterium, liquid argon, or the element as the PDG lists it. It is that long only while the cross section stays the same, so not for a particle that slows down on the way.</p>
+    <p>A cross section is the effective area of a target for a given beam, energy and reaction. Hadron cross sections are given in millibarns, and 1 mb = 0.1 fm².</p>
+    <p>It is not the size of a solid object. The proton’s charge radius of 0.84 fm gives a disc of 22 mb, but the π⁺p cross section reaches 205 mb at 280 MeV/c because the two form a Δ(1232). The bumps at low momentum are such resonances.</p>
+    <p><strong>Reactions.</strong> The <em>total</em> cross section counts all strong interactions. The <em>elastic</em> part leaves both particles unchanged. On nuclei the rest is called inelastic, reaction or absorption, and experiments define these differently. The page keeps each paper’s own term.</p>
+    <p><strong>Mean free path</strong> is computed from the cross section and the density of the target (liquid hydrogen, deuterium or argon, or the element as listed by the PDG). It assumes a constant cross section, so it does not apply to a particle that slows down.</p>
     </details>
 
     <details>
-    <summary>Where the points are from</summary>
-    <p><strong>On protons, neutrons and deuterons</strong>: the <a href="https://pdg.lbl.gov/2026/hadronic-xsections/">data files</a> of the Particle Data Group’s <cite>Review of Particle Physics</cite>, 30 of them, 5,403 points: every published total and elastic cross section, each with its momentum, its statistical and systematic error and its reference as the PDG abbreviates it. The files are the compilation of the COMPAS group (IHEP, Protvino) as it stood for the 2022 Review; the 2026 Review still serves them. The points at the highest momenta come from colliders and cosmic rays, given at the beam momentum that would reach the same √s on a target at rest. There is no target of free neutrons: a cross section on the neutron is deduced from one on deuterium.</p>
-    <p><strong>On nuclei</strong>: 779 points of eleven records of <a href="https://www.hepdata.net/">HEPData</a>, chosen by hand from what a search by reaction found there, from helium to uranium and from 0.2 to 640 GeV/c. This is far from everything that was measured: much of the older work on nuclei is not in HEPData, and of what is there some was left out because the record did not say plainly which reaction a column holds.</p>
-    <p><strong>On argon</strong> there are three measurements, all from liquid-argon chambers in test beams: ProtoDUNE-SP’s π⁺ between 500 and 800 MeV (one of the eleven records), and two that HEPData does not have, read here from the tables of the papers themselves, 22 points: LArIAT’s π⁻ (<cite>Phys. Rev. D</cite> 106, 052009) and ProtoDUNE-SP’s K⁺ (<cite>Phys. Rev. D</cite> 110, 092011). ProtoDUNE-SP’s π⁺ and proton cross sections below 1 GeV (arXiv:2511.11925) are published as figures only and are not here.</p>
-    <p><strong>The curve</strong> is the PDG’s own fit to the total cross sections above √s = 5 GeV, as the 2016 Review printed it, the last edition to print its numbers: <span class="formula">σ = H ln²(s/s<sub>M</sub>) + P + R₁ (s/s<sub>M</sub>)<sup>−η₁</sup> ± R₂ (s/s<sub>M</sub>)<sup>−η₂</sup></span>, with s<sub>M</sub> = (m<sub>beam</sub> + m<sub>target</sub> + M)², the plus sign for p̄, π⁻ and K⁻ and the minus sign for the others. <span id="fit-numbers"></span> It was fitted in 2016 to the data of that time, not to these files; against these files it has a χ² per point between 0.25 and 2.2, reaction by reaction.</p>
-    <p><strong>The dashed curves on a nucleus</strong> are calculated here, not measured: Glauber’s optical limit, from 5 GeV/c to 1 TeV/c, for π⁺, π⁻, K⁺, K⁻, p, p̄ and n. The beam goes straight through a nucleus of <var>A</var> nucleons spread with a density ρ(<var>r</var>), and meets each with the total cross section σ<sub>N</sub> it has on a nucleon. With <var>T</var>(<var>b</var>) the nucleons per unit area along the line that passes the centre at the distance <var>b</var>: <span class="formula">σ<sub>inelastic</sub> = ∫ d²b [1 − e<sup>−σ<sub>N</sub>T(b)</sup>]</span> and <span class="formula">σ<sub>total</sub> = 2 ∫ d²b [1 − e<sup>−σ<sub>N</sub>T(b)/2</sup>]</span>. Inelastic means here every collision but elastic scattering off the nucleus as a whole, so one that only knocks a nucleon out counts: that is what the papers’ absorption cross sections at these momenta are compared with.</p>
-    <p>σ<sub>N</sub> is the PDG’s fit above, on a proton and on a neutron in the proportion of <var>Z</var> to <var>A</var> − <var>Z</var>, with the atomic weight for <var>A</var>. The fit has no row for a pion on a neutron, which is taken as the other pion on a proton, nor for a neutron on a neutron, taken as a proton on a proton; for Λ and Σ⁻ it does not have both nucleons, and nothing is calculated. The density has the measured rms charge radius of the element’s most abundant isotope (<a href="https://www-nds.iaea.org/radii/">Angeli and Marinova’s table of 2013</a>, as the IAEA serves it): 3.4274 fm for ⁴⁰Ar. Its shape, for aluminium and heavier, is a Fermi distribution whose surface falls from 90% to 10% of the central density over 2.4 fm, the thickness Hofstadter’s group found for all of them (<cite>Phys. Rev.</cite> 101, 1131); up to oxygen it is the oscillator shell model’s (1 + α<var>r</var>²/<var>a</var>²) e<sup>−r²/a²</sup> with α = (<var>Z</var> − 2)/3. Neutrons are given the density of the protons, and the charge density is used as it is, the proton’s own size standing for the range of the force.</p>
+    <summary>Data sources</summary>
+    <p><strong>Protons, neutrons and deuterons.</strong> 5,403 points from the <a href="https://pdg.lbl.gov/2026/hadronic-xsections/">data files</a> of the <cite>Review of Particle Physics</cite>, compiled by the COMPAS group (IHEP, Protvino) for the 2022 Review. Collider and cosmic-ray points are given at the equivalent fixed-target momentum. Neutron cross sections are deduced from deuterium.</p>
+    <p><strong>Nuclei.</strong> 779 points from eleven <a href="https://www.hepdata.net/">HEPData</a> records, from helium to uranium and 0.2 to 640 GeV/c. This is a selection. Much of the older work is not in HEPData.</p>
+    <p><strong>Argon.</strong> Three liquid-argon measurements. ProtoDUNE-SP π⁺ at 500 to 800 MeV is from HEPData. LArIAT π⁻ (<cite>Phys. Rev. D</cite> 106, 052009) and ProtoDUNE-SP K⁺ (<cite>Phys. Rev. D</cite> 110, 092011) are from the tables in the papers. ProtoDUNE-SP π⁺ and proton data below 1 GeV (arXiv:2511.11925) are published only as figures and are not included.</p>
+    <p><strong>Solid curve.</strong> The PDG’s fit to total cross sections above √s = 5 GeV, as printed in the 2016 Review. <span class="formula">σ = H ln²(s/s<sub>M</sub>) + P + R₁ (s/s<sub>M</sub>)<sup>−η₁</sup> ± R₂ (s/s<sub>M</sub>)<sup>−η₂</sup></span>, with s<sub>M</sub> = (m<sub>beam</sub> + m<sub>target</sub> + M)². The plus sign is for p̄, π⁻ and K⁻. <span id="fit-numbers"></span></p>
+    <p><strong>Dashed curves on nuclei.</strong> Calculated here with Glauber’s optical limit from 5 GeV/c to 1 TeV/c. <span class="formula">σ<sub>inelastic</sub> = ∫ d²b [1 − e<sup>−σ<sub>N</sub>T(b)</sup>]</span> and <span class="formula">σ<sub>total</sub> = 2 ∫ d²b [1 − e<sup>−σ<sub>N</sub>T(b)/2</sup>]</span>, where σ<sub>N</sub> is the total cross section on a nucleon and <var>T</var>(<var>b</var>) is the number of nucleons per unit area at impact parameter <var>b</var>. Inelastic here includes quasi-elastic knockout of a nucleon.</p>
+    <p>σ<sub>N</sub> is the PDG fit averaged over protons and neutrons. Isospin symmetry is used where the fit has no neutron target. The nuclear density uses the measured rms charge radius (<a href="https://www-nds.iaea.org/radii/">Angeli and Marinova 2013</a>), with a Fermi distribution of 2.4 fm surface thickness for aluminium and heavier (<cite>Phys. Rev.</cite> 101, 1131) and a harmonic-oscillator shape for lighter nuclei. Neutrons are given the density of the protons.</p>
     </details>
 
     <details>
-    <summary>How far to trust it</summary>
+    <summary>Accuracy</summary>
     <ul>
-      <li>Nothing measured is fitted, averaged or interpolated here. A point is what its paper published, and two experiments that disagree are both drawn. The only things worked out are the curves: the PDG’s fit on a nucleon, solid, and the calculation on a nucleus, dashed.</li>
-      <li>The error bar is the statistical and the systematic error added in quadrature, or the one error the source gives. A systematic error given in percent is taken of the value.</li>
-      <li>Where a source gives kinetic energy, the momentum is worked out from it with the beam’s mass as the PDG’s files have it, and the other way round for the chart’s other axes.</li>
-      <li>Five rows of the PDG’s files give a momentum bin that does not hold the momentum. In four (K⁺ on deuterium, Weiss 94) the two ends are the wrong way round and are put right; in one (π⁻ p, Carter 71, at 0.3193 GeV/c) the point is drawn without its bin.</li>
-      <li>HEPData’s records of the older papers were typed in from the journals. The tables used here were read as HEPData gives them and not compared with the papers.</li>
-      <li>LArIAT’s cross section leaves out elastic scattering by less than 5°, so it is somewhat less than the whole total.</li>
-      <li>The calculation on a nucleus was compared with the 70 measured sets here that have points between 5 GeV/c and 1 TeV/c, 369 points, set by set, as the mean of measured over calculated. Inelastic, for π⁺, π⁻, K⁻ and protons on lithium to uranium: 0.95 to 1.04. Total, for neutrons, π⁻ and protons on beryllium to uranium: 0.98 to 1.04. It is worse for antiprotons, 0.97 to 1.10, and for K⁺, 0.83 to 1.02 from 15 points, among them ProtoDUNE-SP’s on argon at 0.93, within their errors. On helium it is 9 to 19% too low: four nucleons are too few for it.</li>
-      <li>It leaves out what would move it by a few percent: the nucleons’ own diffractive excitation on the way through (inelastic screening), the real part of the scattering amplitude, and a neutron skin. Making the surface 2.2 or 2.6 fm thick instead of 2.4 changes it by about 1% at most.</li>
-      <li>Below √s = 5 GeV, which is 12 to 13 GeV/c on a nucleon at rest, the calculation uses the PDG’s fit outside the range it was fitted in. Between 5 GeV/c and there the totals measured on protons and neutrons are within 3% of it on average, but for p̄p, which is 5% above it.</li>
-      <li>Where nothing was measured the curve is the only thing on the chart, and nothing here tests it: for protons on argon, for one.</li>
+      <li>Points are the published values, not fitted or averaged.</li>
+      <li>Error bars are the statistical and systematic errors added in quadrature.</li>
+      <li>Five rows of the PDG files have a momentum bin that does not contain the momentum. Four K⁺d rows (Weiss 94) had the bin ends swapped, which is corrected. One π⁻p row (Carter 71, 0.3193 GeV/c) is drawn without its bin.</li>
+      <li>The HEPData tables were not compared with the original papers.</li>
+      <li>LArIAT’s cross section excludes elastic scattering below 5°.</li>
+      <li>The ratio of measured to calculated cross sections on nuclei is 0.95 to 1.04 for inelastic scattering of π⁺, π⁻, K⁻ and p, and 0.98 to 1.04 for totals of n, π⁻ and p. It is 0.97 to 1.10 for p̄ and 0.83 to 1.02 for K⁺. On helium the calculation is 9 to 19% too low.</li>
+      <li>The calculation leaves out inelastic screening, the real part of the amplitude and a neutron skin. Each is an effect of a few percent.</li>
+      <li>From 5 GeV/c to about 12 GeV/c the PDG fit is used below its fitted range. Measured totals there agree with it within 3% on average, and within 5% for p̄p.</li>
+      <li>Where there are no measurements, as for protons on argon, the curve is untested.</li>
     </ul>
     </details>
   </section>

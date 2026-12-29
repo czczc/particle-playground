@@ -168,8 +168,8 @@ function read(e, press) {
   kept = Boolean(press);
   const [, , height, half] = r, low = lowest.get(r[0] + r[1]);
   show(`<b>${name(r)}</b> ${half === 'stable' ? 'stable' : half ? `half-life ${text(half)}` : 'half-life not known'}<br>`
-    + (height === null ? 'NuDat has no mass for it' : height === 0 ? `the most bound of mass number ${r[0] + r[1]}` : `${height} MeV above ${name(low)}`)
-    + (press ? `<br><a href="${root}/nuclide/${D.sym[r[0]]}-${r[0] + r[1]}">Open its page</a>` : ''), e.clientX - m.left + 16, e.clientY - m.top - 12);
+    + (height === null ? 'no mass in NuDat' : height === 0 ? `most bound isobar of A = ${r[0] + r[1]}` : `${height} MeV above ${name(low)}`)
+    + (press ? `<br><a href="${root}/nuclide/${D.sym[r[0]]}-${r[0] + r[1]}">Nuclide page</a>` : ''), e.clientX - m.left + 16, e.clientY - m.top - 12);
 }
 land.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') read(e); });
 land.addEventListener('pointerleave', () => { if (!kept) hide(); });

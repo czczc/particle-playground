@@ -295,7 +295,7 @@ function choose(i, move) {
   const r = E.row(i), z = E.Z[i];
   $('#who').style.setProperty('--tint', MODE[E.cls(i)]);
   $('#who').innerHTML = `<h2>${nameHTML(i)}</h2><p><b>${esc(r.hl || (r.md.length ? 'Half-life not given' : 'No decay data'))}</b>${C.ab[i] > 0 ? `, ${E.sig(C.ab[i], 6)}% of natural ${E.DATA.names[z]}` : ''}</p>
-    <p>${r.jp ? `<i>J</i><sup>π</sup> ${esc(r.jp)}. ` : ''}${z ? `<a href="../nuclide/${E.sym(z)}-${A(i)}">Everything about it</a>` : ''}</p>`;
+    <p>${r.jp ? `<i>J</i><sup>π</sup> ${esc(r.jp)}. ` : ''}${z ? `<a href="../nuclide/${E.sym(z)}-${A(i)}">Nuclide page</a>` : ''}</p>`;
   lead();
   if (move) centre(i); else paint();
   saveHash();
@@ -303,10 +303,10 @@ function choose(i, move) {
 function lead() {
   now = ways(S.pin);
   const decays = S.fam === 'decay';
-  $('#tab').innerHTML = !now.length ? `<p>${!decays ? 'None leads to a nuclide on the chart.' : E.T[S.pin] === Infinity ? 'Stable: it stays where it is.' : 'NuDat lists none.'}</p>`
+  $('#tab').innerHTML = !now.length ? `<p>${!decays ? 'No product on the chart.' : E.T[S.pin] === Infinity ? 'Stable.' : 'No decay listed in NuDat.'}</p>`
     : `<table><thead><tr><th scope="col">${decays ? 'Decay' : 'Reaction'}</th><th scope="col">Leaves</th><th scope="col">Q, MeV</th><th scope="col">${decays ? 'Share' : 'Threshold'}</th></tr></thead><tbody>${now.map((w) => `<tr><td>${w.t}</td>
       <td>${w.to >= 0 ? `<button type="button" data-i="${w.to}">${nameHTML(w.to)}</button>` : ''}</td><td>${isNaN(w.q) ? decays ? '' : 'no mass' : mev(w.q, 3) + (w.sys ? ' #' : '')}</td><td>${decays ? w.share : w.eth === 0 ? 'none' : mev(w.eth, 3)}</td></tr>`).join('')}</tbody></table>
-      ${decays ? '' : '<p>From atomic masses, ground state to ground state, target at rest. No Coulomb barrier.</p>'}`;
+      ${decays ? '' : '<p>From atomic masses, between ground states, for a target at rest. No Coulomb barrier.</p>'}`;
 }
 $('#tab').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) choose(+b.dataset.i, true); });
 
@@ -366,35 +366,35 @@ for (const d of document.querySelectorAll('dialog')) {
 }
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 const longDate = (d) => { const [y, m, dd] = d.split('-').map(Number); return `${dd} ${MONTHS[m - 1]} ${y}`; };
-const SOURCE = `Data: NuDat 3 (NNDC, Brookhaven), file of ${longDate(E.DATA.date)}; γ lines from ENSDF, ${longDate(E.DATA.ensdf)}.`;
+const SOURCE = `Data from NuDat 3 (NNDC, Brookhaven), file of ${longDate(E.DATA.date)}, and γ lines from ENSDF, ${longDate(E.DATA.ensdf)}.`;
 function about() {
   const UNIT = { energy: ', keV', time: ', seconds', barn: ', barns', pct: ', %' };
   $('#about').innerHTML = `
-  <p>The chart of nuclides at the size of the printed wall chart. Every number on it is from <a href="https://www.nndc.bnl.gov/nudat3/" target="_blank" rel="noopener">NuDat 3</a> of the National Nuclear Data Center at Brookhaven: the file NuDat’s own chart is drawn from, dated ${longDate(E.DATA.date)}, ${E.count.toLocaleString('en-US')} nuclides. The γ lines are from the ENSDF decay datasets (distribution of ${longDate(E.DATA.ensdf)}).</p>
+  <p>Data are from <a href="https://www.nndc.bnl.gov/nudat3/" target="_blank" rel="noopener">NuDat 3</a> of the National Nuclear Data Center at Brookhaven (chart file of ${longDate(E.DATA.date)}, ${E.count.toLocaleString('en-US')} nuclides). γ lines are from ENSDF decay datasets (${longDate(E.DATA.ensdf)}).</p>
   <h3>Reading the squares</h3>
-  <p>Colours by decay mode follow the printed charts, with the stable nuclides grey. A corner in a second colour is a second decay mode, small when its share is under 5%. Inside a square, <code>m</code> is an isomer; a γ line marked <code>via m</code> is sent out by the product’s isomer. <code>Δ</code> is the mass excess, <code>σγ</code> and <code>σf</code> are thermal neutron capture and fission, a yield is the cumulative one from fission by thermal neutrons.</p>
-  <h3>What is worked out here, not read from NuDat</h3>
+  <p>Colours show the decay mode, and stable nuclides are grey. A corner in a second colour is a second decay mode, drawn small below 5%. <code>m</code> is an isomer. <code>via m</code> marks a γ line from the product’s isomer. <code>Δ</code> is the mass excess. <code>σγ</code> and <code>σf</code> are thermal neutron capture and fission cross sections. Yields are cumulative, for thermal fission.</p>
+  <h3>Computed values</h3>
   <ul>
-    <li><b>Reactions.</b> <i>Q</i> is the mass excess of target and projectile minus that of the products, with NuDat’s atomic mass excesses, ground state to ground state. The threshold is the exact kinematic one in the laboratory for a target at rest. It knows nothing of the Coulomb barrier or of selection rules. Neutrino capture is to the ground state of the product, which is often not the state that is actually reached.</li>
-    <li><b>Masses from systematics.</b> NuDat marks ${E.DATA.rows.filter((r) => r[4]).length.toLocaleString('en-US')} mass excesses as extrapolated. <code>#</code> marks them, and the reactions and decays that use one; a colour computed from one is not marked.</li>
-    <li><b>γ lines per 100 decays</b> are ENSDF’s intensities scaled by NuDat’s share of the decay mode. Lines sent out by a shorter-lived isomer of the product (the 661.7 keV line of <sup>137</sup>Cs) are counted in, once per decay that feeds the isomer, and marked. Kept: the lines of at least 1 per 100 decays, or the three strongest.</li>
-    <li><b>Colour scales</b> run from the 3rd to the 97th percentile of the nuclides shown, so that a few extreme values do not flatten the rest. Times, cross sections, fission yields and first excited states are on a logarithmic scale.</li>
+    <li><b>Reactions.</b> <i>Q</i> values are computed from NuDat’s atomic mass excesses between ground states. Thresholds are kinematic, for a target at rest. The Coulomb barrier and selection rules are not included. Neutrino capture often goes to excited states, which have higher thresholds.</li>
+    <li><b>Systematics.</b> <code>#</code> marks the ${E.DATA.rows.filter((r) => r[4]).length.toLocaleString('en-US')} mass excesses that NuDat extrapolates, and the reactions and decays that use them.</li>
+    <li><b>γ lines</b> are per 100 decays, with lines of at least 1 per 100 decays or the three strongest. Lines from a short-lived isomer of the product are included, such as 661.7 keV for <sup>137</sup>Cs.</li>
+    <li><b>Colour scales</b> cover the 3rd to 97th percentile of the nuclides shown. Times, cross sections, fission yields and first excited states use a logarithmic scale.</li>
   </ul>
-  <h3>Writing a formula</h3>
-  <p>Arithmetic, comparisons, <code>and</code>, <code>or</code>, <code>not</code>, and numbers with units (<code>3 d</code>, <code>1.5 MeV</code>, <code>10 My</code>, <code>5%</code>). Names are not case sensitive. Energies are in keV and times in seconds unless a unit is written.</p>
+  <h3>Formulas</h3>
+  <p>Use arithmetic, comparisons, <code>and</code>, <code>or</code>, <code>not</code>, and numbers with units (<code>3 d</code>, <code>1.5 MeV</code>, <code>10 My</code>, <code>5%</code>). Energies are in keV and times in seconds if no unit is given.</p>
   <dl class="names">${Object.entries(E.VARS).map(([k, v]) => `<div><dt><code>${k}</code></dt><dd>${esc(v[2])}${UNIT[v[1]] || ''}</dd></div>`).join('')}</dl>
   <dl class="calls">
-    <div><dt><code>mode</code></dt><dd>the decay modes, as colours (stands alone)</dd></div>
-    <div><dt><code>br(x)</code></dt><dd>share of a mode in %: <code>b-</code>, <code>ec</code>, <code>a</code>, <code>sf</code>, <code>p</code>, <code>n</code>, <code>bn</code>, <code>b2n</code>, <code>ecp</code>, <code>2b</code></dd></div>
-    <div><dt><code>Q(in,out)</code>, <code>Eth(in,out)</code></dt><dd>a reaction on each nuclide: <code>n p d t h a g</code> (h is <sup>3</sup>He), with a count in front (<code>2n</code>, <code>np</code>); and <code>(nu,e-)</code>, <code>(nubar,e+)</code>, <code>(e,nu)</code></dd></div>
-    <div><dt><code>at(dz,dn,x)</code></dt><dd>x at the nuclide dz protons and dn neutrons away: <code>s2n - at(0,2,s2n)</code></dd></div>
-    <div><dt><code>M(dz,dn)</code></dt><dd>the mass excess there; <code>m_n</code>, <code>m_h</code>, <code>m_e</code>, <code>u</code> are the neutron, <sup>1</sup>H, electron and atomic mass unit in keV</dd></div>
-    <div><dt><code>gamma(E,dE)</code></dt><dd>true if a kept γ line lies within dE of E (keV)</dd></div>
-    <div><dt><code>even(x) odd(x) magic(x) has(x)</code></dt><dd>tests; <code>has</code> is true where x has a value</dd></div>
-    <div><dt><code>abs sqrt log10 ln exp min max round floor if(c,x,y)</code></dt><dd>the usual</dd></div>
+    <div><dt><code>mode</code></dt><dd>decay mode (cannot be combined)</dd></div>
+    <div><dt><code>br(x)</code></dt><dd>share of a mode in %, with x one of <code>b-</code>, <code>ec</code>, <code>a</code>, <code>sf</code>, <code>p</code>, <code>n</code>, <code>bn</code>, <code>b2n</code>, <code>ecp</code>, <code>2b</code></dd></div>
+    <div><dt><code>Q(in,out)</code>, <code>Eth(in,out)</code></dt><dd>Q value and threshold of a reaction, with <code>n p d t h a g</code> (h is <sup>3</sup>He), counts such as <code>2n</code> or <code>np</code>, and <code>(nu,e-)</code>, <code>(nubar,e+)</code>, <code>(e,nu)</code></dd></div>
+    <div><dt><code>at(dz,dn,x)</code></dt><dd>x at the nuclide dz protons and dn neutrons away, as in <code>s2n - at(0,2,s2n)</code></dd></div>
+    <div><dt><code>M(dz,dn)</code></dt><dd>mass excess there. <code>m_n</code>, <code>m_h</code>, <code>m_e</code> and <code>u</code> are the neutron, <sup>1</sup>H, electron and atomic mass unit in keV</dd></div>
+    <div><dt><code>gamma(E,dE)</code></dt><dd>true if a γ line lies within dE of E (keV)</dd></div>
+    <div><dt><code>even(x) odd(x) magic(x) has(x)</code></dt><dd>tests. <code>has</code> is true where x has a value</dd></div>
+    <div><dt><code>abs sqrt log10 ln exp min max round floor if(c,x,y)</code></dt><dd>standard functions</dd></div>
   </dl>
   <h3>Keys</h3>
-  <p>With the chart in focus: the arrow keys go from nuclide to nuclide, <code>+</code> and <code>−</code> change the size of the squares. <code>/</code> goes to Find.</p>`;
+  <p>With the chart in focus, the arrow keys move between nuclides, and <code>+</code> and <code>−</code> change the size of the squares. <code>/</code> goes to Find.</p>`;
 }
 const openAbout = () => { about(); $('#about-d').showModal(); };
 $('#b-about').onclick = openAbout; $('[data-open="about"]').onclick = openAbout;
@@ -415,9 +415,9 @@ addEventListener('keydown', (e) => { if (e.key === '/' && !/INPUT|TEXTAREA/.test
 
 // ---------- exports ----------
 function caption() {
-  const c = by, of = S.lens === 'own' ? '' : ` In the squares: ${LENS[S.lens][0]}.`;
-  return `Chart of nuclides around ${E.plain(S.pin).replace(/^\d+/, E.sup)}, coloured by ${c.mode ? 'decay mode' : label(c)}.${of}${where ? ` Shown: the ${npass.toLocaleString('en-US')} nuclides where ${S.where}.` : ''}`
-    + ` In red: ${FAMILY[S.fam][1] ? 'reactions on it and their Q values' : 'its decays and their Q values'}, MeV. Dark bar: found in nature.${E.user.size ? ` Ringed: a list of ${E.user.size}.` : ''} γ lines and isomers (m) in keV. ${SOURCE}`;
+  const c = by, of = S.lens === 'own' ? '' : ` The squares show ${LENS[S.lens][0]}.`;
+  return `Chart of nuclides around ${E.plain(S.pin).replace(/^\d+/, E.sup)}, coloured by ${c.mode ? 'decay mode' : label(c)}.${of}${where ? ` Only the ${npass.toLocaleString('en-US')} nuclides where ${S.where} are shown.` : ''}`
+    + ` Red labels show ${FAMILY[S.fam][1] ? 'reactions and their Q values' : 'decays and their Q values'} in MeV. Dark bars mark nuclides found in nature.${E.user.size ? ` A list of ${E.user.size} is ringed.` : ''} γ lines and isomers (m) are in keV. ${SOURCE}`;
 }
 /** the key and the caption under the picture; returns the height they take */
 function foot(p, y) {
