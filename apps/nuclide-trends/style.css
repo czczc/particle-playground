@@ -62,6 +62,11 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 304px; min-
 #b-whole:hover { background: var(--wash); }
 aside { border-inline-start: 1.5px solid var(--ink); padding: 12px 16px 14px; overflow: auto; min-height: 0; display: flex; flex-direction: column; }
 aside > * { flex: none; }
+#who { margin: -12px -16px 14px; padding: 11px 16px 13px; background: var(--tint, var(--wash)); border-block-end: 1.5px solid var(--ink); }
+#who h2 { font-size: 44px; letter-spacing: -0.03em; line-height: 1; }
+#who h2 sup { font-size: 0.56em; }
+#who p { margin: 4px 0 0; font-size: 15px; }
+#who .go { display: flex; flex-wrap: wrap; gap: 6px; margin-block-start: 9px; font-size: 14px; }
 aside h2 { margin: 0; font-size: 25px; font-weight: 700; line-height: 1.12; letter-spacing: -0.015em; text-wrap: balance; }
 #line { margin: 5px 0 12px; font-size: 15px; }
 aside h3 { margin: 0 0 3px; font-size: 15px; font-weight: 600; }
@@ -83,10 +88,6 @@ aside h3 { margin: 0 0 3px; font-size: 15px; font-weight: 600; }
 .suggest button:hover, .suggest button:focus-visible { background: var(--wash); outline-offset: -3px; }
 .suggest span + span { font-size: 14px; color: var(--soft); }
 #msg { margin: 0; }
-#links { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 8px; margin: 10px 0; font-size: 15px; }
-#links:empty { display: none; }
-#links a { color: var(--blue); }
-#links b { flex-basis: 100%; font-size: 17px; }
 .how { margin: auto 0 0; padding-block-start: 10px; font-size: 14px; color: var(--soft); }
 #open-key { white-space: nowrap; }
 #open-key i { display: inline-block; width: 9px; height: 9px; border: 1.5px solid var(--blue); border-radius: 50%; background: #fff; }
@@ -124,5 +125,6 @@ dialog button:hover { background: var(--wash); }
   #l-f li { min-height: 42px; }
   #l-f .group { min-height: 0; }
   aside { border: 0; border-block-start: 1.5px solid var(--ink); }
+  #who { margin-inline: -16px; }
   .how { margin-block-start: 6px; }
 }
