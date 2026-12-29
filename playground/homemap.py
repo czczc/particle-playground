@@ -1,4 +1,5 @@
 """The map on the home page: the chart of nuclides as land, the apps as places on it, the particles as islands."""
+import cmath
 import json
 import math
 import sqlite3
@@ -106,13 +107,16 @@ def slow_capture(nuclides: dict) -> list[tuple[int, int]]:
 
 
 def neutrino_masses(pdg: sqlite3.Connection) -> dict:
-    """The masses of ν₁, ν₂ and ν₃ in eV in both orderings with the lightest one massless, from the Review's Δm²₂₁ and
-    Δm²₃₂, and its upper limit from tritium β decay."""
+    """The effective masses of νe, νμ and ντ in eV, √Σ|U|²m², from the Review's mixing angles and splittings with normal
+    ordering and ν₁ massless, by particle entry. `limit`: the Review's upper limit from tritium β decay."""
     value = lambda pdgid, comment="": pdg.execute("SELECT value FROM pdgdata WHERE pdgid = ? AND edition = '2026' AND coalesce(comment, '') = ?",
                                                   (pdgid, comment)).fetchone()[0]
-    small, normal, inverted = value("S067DM3"), value("S067DM1", "Assuming normal ordering"), value("S067DM1", "Assuming inverted ordering")
-    return {"normal": [0, math.sqrt(small), math.sqrt(small + normal)],
-            "inverted": [math.sqrt(-inverted - small), math.sqrt(-inverted), 0], "limit": value("S066MAE")}
+    s12, s23, s13 = (math.sqrt(v) for v in (value("S067P12"), value("S067P23", "Assuming normal mass ordering"), value("S067P13")))
+    c12, c23, c13 = (math.sqrt(1 - s * s) for s in (s12, s23, s13))
+    phase = cmath.exp(1j * math.pi * value("S067DEL"))
+    second, third = value("S067DM3"), value("S067DM3") + value("S067DM1", "Assuming normal ordering")      # m₂², m₃²
+    rows = {"S001": (s12 * c13, s13), "S002": (c12 * c23 - s12 * s23 * s13 * phase, s23 * c13), "S036": (c12 * s23 + s12 * c23 * s13 * phase, c23 * c13)}
+    return {"flavours": {pdgid: math.sqrt(abs(u2) ** 2 * second + abs(u3) ** 2 * third) for pdgid, (u2, u3) in rows.items()}, "limit": value("S066MAE")}
 
 
 def land(con: sqlite3.Connection, pdg: sqlite3.Connection) -> dict:

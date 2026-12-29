@@ -59,7 +59,6 @@
 .islands text { font: 13px var(--text); fill: var(--ink); }
 .islands .known { font-weight: 800; paint-order: stroke; stroke: var(--sea); stroke-width: 3px; stroke-linejoin: round; }
 .islands .stable { fill: var(--sea); }
-.islands .assumed { fill: #fff; stroke: var(--coast); stroke-width: 2; }
 .islands nav { display: grid; grid-template-columns: auto auto; column-gap: 0.9rem; }
 
 .tip { position: absolute; z-index: 5; max-inline-size: 17rem; padding: 0.45rem 0.7rem; background: var(--deep); color: #fff; font-size: 0.875rem; line-height: 1.35; pointer-events: none; }
@@ -87,7 +86,7 @@
 .things a { font-weight: 800; font-size: 1.12rem; line-height: 1.2; text-decoration: none; }
 .things a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
 .things p { margin: 0.25rem 0 0; font-size: 0.94rem; line-height: 1.42; }
-.things .from { color: var(--muted); font-size: 0.85rem; margin-block-start: 0.2rem; }
+.things .from { color: var(--coast); font: italic 500 0.875rem/1.3 "Source Serif 4", Georgia, serif; margin-block-start: 0.35rem; }
 .home .site-footer { background: var(--deep); color: #eaf6f8; border: 0; }
 
 /* ---- where the names do not fit on the land: the land, then every app in a grid, then the islands ---- */

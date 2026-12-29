@@ -76,13 +76,12 @@ def test_the_islands_are_the_particles_with_a_mass_and_a_lifetime():
 
 
 @apps_built
-def test_the_neutrino_masses_give_back_the_splittings():
+def test_the_effective_masses_of_the_neutrinos():
     nu = client.get("/api/home/map").json()["nu"]
-    for order, larger in (("normal", 2.445e-3), ("inverted", -2.52e-3)):             # Δm²₃₂ of the 2026 Review, eV²
-        m1, m2, m3 = nu[order]
-        assert min(m1, m2, m3) == 0
-        assert m2 ** 2 - m1 ** 2 == pytest.approx(7.60e-5, rel=0.002) and m3 ** 2 - m2 ** 2 == pytest.approx(larger, rel=0.003)
-    assert nu["limit"] == 0.45
+    e, mu, tau = (nu["flavours"][i] for i in ("S001", "S002", "S036"))
+    assert e == pytest.approx(0.0088, abs=0.0002)                                            # the least m_β of normal ordering
+    assert e ** 2 + mu ** 2 + tau ** 2 == pytest.approx(2 * 7.60e-5 + 2.445e-3, rel=0.003)    # the mixing is unitary: m₂² + m₃²
+    assert mu > tau > e and nu["limit"] == 0.45
 
 
 @built

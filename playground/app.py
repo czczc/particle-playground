@@ -533,7 +533,7 @@ def api_stopping_muons(name: str, con: sqlite3.Connection = Depends(app_db)) -> 
 def api_home_map(con: sqlite3.Connection = Depends(app_db), pdg: sqlite3.Connection = Depends(pdg_db)) -> dict:
     """The home page's map: every nuclide with its height above the most bound one of its mass number (MeV) and its
     half-life, the ways of the s-process and of 238U's decay, what fission of 235U makes most of, and the particles by
-    mass and lifetime, with the neutrinos' masses in both orderings."""
+    mass and lifetime, with the neutrinos' effective masses."""
     return homemap.land(con, pdg)
 
 
