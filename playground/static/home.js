@@ -134,8 +134,8 @@ for (const [n, zs] of SHELLS) {
 const text = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
 const mass = (m) => m >= 1000 ? `${+(m / 1000).toPrecision(5)} GeV` : m >= 1 ? `${+m.toPrecision(5)} MeV` : m >= 1e-3 ? `${+(m * 1000).toPrecision(5)} keV` : `effective mass ${(m * 1e9).toPrecision(2)} meV if ν₁ is massless`;
 const HEIGHT = { S001: 0.5, S002: 0.27, S036: 0.73 };                          // of a neutrino in the band
-// The names on the map, and the side of the spot each is on.
-const NAMED = { S004: ['μ', -1], S009: ['π⁰', -1], S017: ['n', 1], S126: ['H', -1], S003: ['e', 1], S016: ['p', 1],
+// The names on the map, and the side of the spot each is on. The tau's is set lower, clear of the charmed hadrons.
+const NAMED = { S004: ['μ', -1], S009: ['π⁰', -1], S017: ['n', 1], S126: ['H', -1], S003: ['e', 1], S016: ['p', 1], S035: ['τ', -1, 3],
   S001: ['ν<tspan dy="3" font-size="9">e</tspan>', -1], S002: ['ν<tspan dy="3" font-size="9">μ</tspan>', 1], S036: ['ν<tspan dy="3" font-size="9">τ</tspan>', 1] };
 function islands() {
   const w = isles.clientWidth, h = isles.clientHeight, left = 52, band = 40;
@@ -144,16 +144,17 @@ function islands() {
   const x = (ev) => +(left + 6 + (Math.log10(ev) + 3) / 15 * (w - left - 26)).toFixed(1), y = (t) => +(band + 8 + (4 - Math.log10(t)) / 30 * (h - band - 30)).toFixed(1);
   const spots = [...D.isles.map(([id, name, m, t]) => ({ id, name, m, x: x(m * 1e6), y: y(t) })), ...D.still.map(([id, name, m]) => ({ id, name, m, x: x(m * 1e6), y: band / 2 })),
     ...Object.entries(D.nu.flavours).map(([id, ev]) => ({ id, name: { S001: 'νe', S002: 'νμ', S036: 'ντ' }[id], m: ev / 1e6, x: x(ev), y: band * HEIGHT[id] }))];
-  const discs = (r, fill) => spots.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="var(${fill})"/>`).join('');
+  const discs = (r, fill, of = spots) => of.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="var(${fill})"/>`).join('');
+  const named = spots.filter((p) => NAMED[p.id]);                               // on top of the others, to see and to press
   isles.innerHTML = `<rect class="stable" x="${left}" y="0" width="${w - left}" height="${band}"/><text x="${left - 6}" y="${band / 2 + 4.5}" text-anchor="end">stable</text>`
     + [[1, '1 s'], [1e-10, '10⁻¹⁰ s'], [1e-20, '10⁻²⁰ s']].map(([t, s]) => `<path d="M${left} ${y(t)}H${w}" stroke="var(--ink)" stroke-width="0.5" opacity="0.35"/><text x="${left - 6}" y="${y(t) + 4.5}" text-anchor="end">${s}</text>`).join('')
     + [[1e-3, '1 meV'], [1, '1 eV'], [1e3, '1 keV'], [1e6, '1 MeV'], [1e9, '1 GeV'], [1e12, '1 TeV']].map(([ev, s]) => `<path d="M${x(ev)} ${h - 20}v4" stroke="var(--ink)"/><text x="${x(ev)}" y="${h - 3}" text-anchor="middle">${s}</text>`).join('')
     + `<path d="M${x(D.nu.limit)} 0V${band + 14}" stroke="var(--ink)" stroke-dasharray="3 2"/><text x="${x(D.nu.limit) + 9}" y="${band + 14}">m &lt; ${D.nu.limit} eV</text>`
-    + discs(7, '--sea') + discs(4, '--coast') + discs(3, '--slope')
-    + spots.map((p) => `<a href="${root}/particle/${p.id}" tabindex="-1"><circle cx="${p.x}" cy="${p.y}" r="5" fill="transparent"><title>${text(p.name)}, ${mass(p.m)}</title></circle></a>`).join('')
-    + spots.filter((p) => NAMED[p.id]).map(({ id, x, y }) => {
-      const [name, side] = w > 480 || id !== 'S126' ? NAMED[id] : ['H', 1];
-      return `<text class="known" x="${x + 8 * side}" y="${y + 4.5}" text-anchor="${side < 0 ? 'end' : 'start'}">${name}</text>`;
+    + discs(7, '--sea') + discs(4, '--coast') + discs(3, '--slope') + discs(4, '--coast', named) + discs(3, '--slope', named)
+    + [...spots.filter((p) => !NAMED[p.id]), ...named].map((p) => `<a href="${root}/particle/${p.id}" tabindex="-1"><circle cx="${p.x}" cy="${p.y}" r="5" fill="transparent"><title>${text(p.name)}, ${mass(p.m)}</title></circle></a>`).join('')
+    + named.map(({ id, x, y }) => {
+      const [name, side, down = 0] = w > 480 || id !== 'S126' ? NAMED[id] : ['H', 1];
+      return `<text class="known" x="${x + 8 * side}" y="${y + 4.5 + down}" text-anchor="${side < 0 ? 'end' : 'start'}">${name}</text>`;
     }).join('')
     + (w > 480 ? `<text class="known" x="${x(172.6e9) + 8}" y="${y(4e-25) + 4.5}">W Z t</text>` : '');
 }
