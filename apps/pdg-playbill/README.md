@@ -1,4 +1,4 @@
-# Who measured the book
+# Particle Experiments
 
 > In Particle Playground this app's data is built from the site's databases:
 > `uv run python -m playground.build apps pdg-playbill`. Where the text below speaks of downloading

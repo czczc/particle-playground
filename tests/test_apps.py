@@ -143,7 +143,7 @@ def test_chart_of_nuclides_has_nudats_numbers():
     assert (count, len(index), compared) == (3614, 3614, 28431)
 
 
-# ---- the data: Particle Pins and Who Measured the Book against the PDG's file ----
+# ---- the data: Particle Pins and Particle Experiments against the PDG's file ----
 
 @pytest.mark.skipif(not PDG.exists(), reason="PDG file not in data/")
 def test_particle_pins_has_every_mass_width_and_spin_of_the_pdg():

@@ -167,7 +167,7 @@ CREATE TABLE particle_pins_pin (       -- one pin: a particle entry of the Revie
     charges TEXT,                      -- JSON list: the charges of the entry's states
     quarks TEXT,                       -- quark content read from the name: l for u or d, capitals for antiquarks
     charge_state TEXT,                 -- where the charge states have their own values: the one taken (0, +, 2+, -)
-    flora INTEGER                      -- the Monte Carlo number of its plant in A Flora of the Particle Table, if it has one
+    flora INTEGER                      -- the Monte Carlo number of its plant in Particle Garden, if it has one
 )""")
 db.execute("CREATE TABLE particle_pins_left (idx INTEGER PRIMARY KEY, pdgid TEXT NOT NULL, name TEXT NOT NULL, why TEXT NOT NULL)   -- entries without a pin")
 db.execute("CREATE TABLE particle_pins_info (name TEXT PRIMARY KEY, value) WITHOUT ROWID    -- the PDG's citation, licence and release; the file's name; hbar in MeV s")

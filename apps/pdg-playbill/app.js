@@ -1,4 +1,4 @@
-/* Who measured the book: setting the bill. All numbers come from core.js. */
+/* Particle Experiments: setting the bill. All numbers come from core.js. */
 (function () {
   'use strict';
   var P = window.PLAY, B = P.B, K = B.book, THIS = B.info.edition;

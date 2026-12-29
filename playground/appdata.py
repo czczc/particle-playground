@@ -109,7 +109,7 @@ def chains(con: sqlite3.Connection) -> dict:
 
 
 def flora(con: sqlite3.Connection) -> dict:
-    """A Flora of the Particle Table whole, in the shape the page reads: {baked, pdg, rows, anti}. A row: [Monte Carlo
+    """Particle Garden whole, in the shape the page reads: {baked, pdg, rows, anti}. A row: [Monte Carlo
     number, name, class, charge in thirds, mass, width in GeV, channels, source?]; a channel: [branching fraction,
     [daughters], source?]. A row's source, where the PDG has the particle: {id, m and w as the Review prints them, k
     (G a width, T a lifetime), om, ow the table's old numbers}; a channel's: [PDG identifier, printed value, what was
@@ -140,7 +140,7 @@ def history_index(con: sqlite3.Connection) -> dict:
 
 
 def playbill(con: sqlite3.Connection) -> dict:
-    """Who Measured the Book whole, in the shape the page reads. acts: per technique code on the bills [code, name,
+    """Particle Experiments whole, in the shape the page reads. acts: per technique code on the bills [code, name,
     kind, measurements, used, papers, values held, values resting on it alone, by year, most-measured particles,
     largest holdings, by field and year]. off: the codes left off. q, roots: the quantities and particles named.
     book: the Summary Table's values and who holds them. And the counts."""

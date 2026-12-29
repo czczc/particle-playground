@@ -21,7 +21,7 @@ APPS = [
     ("hadron-cross-sections", "Hadron Cross Sections", "Measured cross sections of pions, kaons and nucleons on protons and nuclei.", "PDG 2026, HEPData"),
     ("neutrino-cross-sections", "Neutrino Cross Sections", "Neutrino interactions by process, with measured, calculated and generator cross sections.", "PDG 2026, HEPData, GENIE, MARLEY"),
     ("particle-pins", "Particle Pins", "Particles by mass and lifetime, or by spin and mass squared.", "PDG 2026"),
-    ("particle-flora", "A Flora of the Particle Table", "Particle decays drawn as plants, with a fork for each decay channel.", "PDG 2026"),
+    ("particle-flora", "Particle Garden", "Particle decays drawn as plants, with a fork for each decay channel.", "PDG 2026"),
     ("pdg-history", "PDG History", "How values in the Review of Particle Physics changed over the editions.", "PDG 2026"),
-    ("pdg-playbill", "Who Measured the Book", "The experiments behind the Review of Particle Physics as a playbill.", "PDG 2026"),
+    ("pdg-playbill", "Particle Experiments", "The experiments behind the Review of Particle Physics as a playbill.", "PDG 2026"),
 ]

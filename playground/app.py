@@ -382,7 +382,7 @@ def api_chart(con: sqlite3.Connection = Depends(app_db)) -> Response:
 
 @app.get("/api/particle-flora/table")
 def api_flora(con: sqlite3.Connection = Depends(app_db)) -> Response:
-    """A Flora of the Particle Table: the Particles app's table with the PDG's numbers where it has them. `rows`:
+    """Particle Garden: the Particles app's table with the PDG's numbers where it has them. `rows`:
     [Monte Carlo number, name, class, charge in thirds of e, mass and width in GeV, channels [branching fraction,
     [daughters], source?], source?]. A row's source names the Review's entry and gives the mass and the width or
     lifetime as printed, and the table's old numbers; a channel's is [PDG identifier, printed value, what was done
@@ -392,7 +392,7 @@ def api_flora(con: sqlite3.Connection = Depends(app_db)) -> Response:
 
 @app.get("/api/pdg-playbill/bill")
 def api_playbill(con: sqlite3.Connection = Depends(app_db)) -> Response:
-    """Who Measured the Book: the measurements of the PDG's Listings counted by technique code. `acts`, per code on
+    """Particle Experiments: the measurements of the PDG's Listings counted by technique code. `acts`, per code on
     the bills: [code, the PDG's name for it, kind, measurements, of these used in an average or fit, papers,
     Summary Table values held, values resting on it alone, by year, the particles it measured most, its largest
     holdings, by field and year]. `off`: codes left off every bill. `book`: the Summary Table's values and who

@@ -1,4 +1,4 @@
-# A Flora of the Particle Table
+# Particle Garden
 
 > In Particle Playground this app's data is built from the site's databases:
 > `uv run python -m playground.build apps particle-flora`. Where the text below speaks of downloading

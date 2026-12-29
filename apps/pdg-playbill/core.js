@@ -1,4 +1,4 @@
-/* Who measured the book: the numbers behind the playbill. No drawing, no DOM.
+/* Particle Experiments: the numbers behind the playbill. No drawing, no DOM.
    Browser: window.PLAY = make(window.BILL).  Node: module.exports = make. */
 (function () {
   'use strict';
