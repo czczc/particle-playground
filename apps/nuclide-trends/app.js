@@ -5,7 +5,7 @@
 const T = window.TRENDS, E = T.E, $ = (s) => document.querySelector(s);
 const INK = '#10131a', SOFT = '#50586a', GRID = '#e4e9f0', SHELL = '#9db4cd', NAME = '#41597a', BLUE = '#0b4f8a', WHITE = '#ffffff';
 const PICK = ['#c1121f', '#0b4f8a', '#a85f00', '#1a7446', '#7b2d8b', '#007a8f'];
-const LEFT = 78, RIGHT = 14, TOP = 22, FOOT = 26, NARROWEST = 8;
+const LEFT = 78, RIGHT = 14, TOP = 22, FOOT = 46, NARROWEST = 8;
 
 const S = { along: 'z', key: 's2n', formula: '', keep: {}, x: null, pin: -1, over: -1 };
 for (const k in T.ALONG) S.keep[k] = [...T.ALONG[k].keep];
@@ -17,7 +17,7 @@ const nameText = (i) => E.plain(i).replace(/^\d+/, E.sup);
 const now = () => (S.over >= 0 ? S.over : S.pin);              // the nuclide read: under the pointer, or the one pressed
 const point = (i) => (i < 0 ? undefined : set.points.find((p) => p.i === i));
 const keep = () => S.keep[S.along];
-const heading = () => (S.key ? T.Q[S.key][2] : E.presetLabel(S.formula) || S.formula);
+const heading = () => (S.key ? T.Q[S.key][2] : E.presetLabel(S.formula)?.replace(/^[a-z](?=[a-z])/, (a) => a.toUpperCase()) || S.formula);
 const unit = () => (set.kind === 'energy' && !set.log ? ', MeV' : '');
 
 // ---------- the curves ----------
@@ -130,7 +130,8 @@ function plot(p, w, h, at) {
   p.unclip();
 
   p.line([[LEFT, TOP], [LEFT, h - FOOT], [w - RIGHT, h - FOOT]], INK, 1.2);
-  for (const x of E.ticks(x0, x1, Math.max(4, w / 110))) if (Number.isInteger(x) && x >= 0 && X(x) > LEFT + 4 && X(x) < w - RIGHT - 8) p.text(String(x), X(x), h - 7, { size: 14, align: 'center' });
+  for (const x of E.ticks(x0, x1, Math.max(4, w / 110))) if (Number.isInteger(x) && x >= 0 && X(x) > LEFT + 4 && X(x) < w - RIGHT - 8) p.text(String(x), X(x), h - FOOT + 18, { size: 14, align: 'center' });
+  p.text(T.ALONG[S.along].words, LEFT + (w - LEFT - RIGHT) / 2, h - 7, { size: 15, align: 'center' });
   p.text(heading() + unit(), 15, TOP + 2, { size: 15, align: 'right', turn: true });
 }
 
@@ -151,7 +152,7 @@ for (const by of ['n', 'z']) {
 const ramp = (t) => `rgb(${[[226, 235, 245], [11, 79, 138]].reduce((a, b) => a.map((v, k) => Math.round(v + (b[k] - v) * t)))})`;
 let B = null;
 function strip(g, w, h) {
-  const by = S.along === 'z' ? 'n' : 'z', [x0, x1] = S.x, u = (w - LEFT - RIGHT) / (x1 - x0), tall = h - 22, v = tall / (by === 'n' ? 34 : 56), mid = tall / 2 + (by === 'n' ? 0 : 4);
+  const by = S.along === 'z' ? 'n' : 'z', [x0, x1] = S.x, u = (w - LEFT - RIGHT) / (x1 - x0), tall = h - 2, v = tall / (by === 'n' ? 34 : 56), mid = tall / 2 + (by === 'n' ? 0 : 4);
   B = { by, u, v, mid };
   const values = new Map(set.points.map((p) => [p.i, p.y])), s = [...values.values()].sort((a, b) => a - b), lo = s[Math.floor(s.length * 0.03)], hi = s[Math.floor(s.length * 0.97)], gap = u > 5 ? 1 : 0, at = now(), kept = keep();
   g.save(); g.beginPath(); g.rect(LEFT, 0, w - LEFT - RIGHT, tall); g.clip();
@@ -167,7 +168,6 @@ function strip(g, w, h) {
   if (sel) { g.fillStyle = '#c1121f2e'; g.fillRect(Math.min(...sel), 0, Math.abs(sel[0] - sel[1]), tall); }
   g.restore();
   const p = canvasPen(g);
-  p.text(T.ALONG[S.along].words, LEFT + (w - LEFT - RIGHT) / 2, h - 6, { size: 15, align: 'center' });
   p.text(by === 'n' ? 'more p' : 'more n', LEFT - 8, 16, { size: 13, fill: SOFT, align: 'right' });
   p.text(by === 'n' ? 'fewer p' : 'fewer n', LEFT - 8, tall - 4, { size: 13, fill: SOFT, align: 'right' });
 }
@@ -251,13 +251,43 @@ $('#what').addEventListener('click', (e) => {
   show();
   $(`#what [data-k="${S.key}"]`).focus();
 });
-$('#l-f').innerHTML = E.PRESETS.filter((x) => x.f !== 'mode').map((x) => `<option value="${esc(x.f)}">${esc(x.label)}</option>`).join('');
 const wrong = (words) => { $('#m-f').textContent = words && `${words[0].toUpperCase()}${words.slice(1)}.`; $('#i-f').toggleAttribute('aria-invalid', false); if (words) $('#i-f').setAttribute('aria-invalid', 'true'); };
-$('#i-f').addEventListener('input', () => {
+function read() {
   const text = $('#i-f').value.trim(), c = text ? T.curves(S.along, '', text) : null;
   wrong(c && !c.ok ? c.err : '');
   if (c?.ok) { S.key = ''; S.formula = text; show(); } else if (!text) { S.key ||= T.ALONG[S.along].offer[0]; S.formula = ''; show(); }
+}
+// The formulas to choose from open under the box: all of them, or while one types those with that in the formula or
+// in its name. The arrow keys go through them, Enter takes one, Escape closes the list.
+const box = $('#i-f'), list = $('#l-f'), options = () => [...list.querySelectorAll('[role="option"]')];
+let on = -1;
+const plainText = (s) => s.toLowerCase().replace(/\s+/g, '').replace(/−/g, '-').replace(/β/g, 'b').replace(/α/g, 'a').replace(/γ/g, 'g').replace(/ν/g, 'nu').replace(/σ/g, 's');
+function offer(typed) {
+  const want = plainText(typed), hits = E.PRESETS.filter((x) => x.f !== 'mode' && (plainText(x.f).includes(want) || plainText(x.label).includes(want) || plainText(x.group).includes(want)));
+  let group = '';
+  list.innerHTML = hits.map((x, k) => `${x.group === group ? '' : `<li class="group" role="presentation">${group = x.group}</li>`}<li role="option" id="f-${k}" aria-selected="false" data-f="${esc(x.f)}"><span>${esc(x.label)}</span><code>${esc(x.f)}</code></li>`).join('');
+  on = -1; list.scrollTop = 0; open(hits.length > 0);
+  return hits.length;
+}
+function open(yes) { list.hidden = !yes; box.setAttribute('aria-expanded', yes); if (!yes) { on = -1; box.removeAttribute('aria-activedescendant'); } }
+function go(to) {
+  const all = options();
+  on = (to + all.length) % all.length;
+  all.forEach((o, k) => o.setAttribute('aria-selected', k === on));
+  all[on].scrollIntoView({ block: 'nearest' }); box.setAttribute('aria-activedescendant', all[on].id);
+}
+function choose(o) { box.value = o.dataset.f; open(false); read(); }
+box.addEventListener('input', () => { read(); if (offer(box.value)) wrong(''); });        // while names match, what is typed may be one of them
+box.addEventListener('click', () => { if (list.hidden) offer(''); });
+box.addEventListener('blur', () => { open(false); read(); });
+box.addEventListener('keydown', (e) => {
+  if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); if (list.hidden) offer(''); if (options().length) go(e.key === 'ArrowDown' ? on + 1 : on < 0 ? -1 : on - 1); }
+  else if (e.key === 'Enter') { if (on >= 0) choose(options()[on]); else open(false); }
+  else if (e.key === 'Escape' && !list.hidden) { e.preventDefault(); open(false); }
 });
+list.addEventListener('pointerdown', (e) => e.preventDefault());       // a press must not take the focus out first
+list.addEventListener('mousedown', (e) => e.preventDefault());
+list.addEventListener('click', (e) => { const o = e.target.closest('[role="option"]'); if (o) choose(o); });
 $('#picked').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; say(''); S.keep[S.along] = keep().filter((k) => k !== +b.dataset.k); paint(); saveHash(); });
 $('#add').addEventListener('submit', (e) => { e.preventDefault(); take(T.named($('#q').value, S.along)); });
 $('#add').suggestions = (items) => items.map((x) => ({ x, hit: x.slug && T.named(x.slug, S.along) })).filter((o) => o.hit?.i >= 0)
@@ -327,11 +357,11 @@ const OF = { z: 'element', n: 'neutron number', a: 'mass number' };
 function caption() {
   return `${heading()}${S.key || heading() === S.formula ? '' : ` (${S.formula})`}, one curve per ${OF[S.along]}, against the ${T.ALONG[S.along].words.toLowerCase().replace(/ [nz]$/, (m) => m.toUpperCase())}.${set.points.some((p) => p.open) ? ' Open points use extrapolated masses.' : ''} ${SOURCE}`;
 }
-function figure(p, w, h) {                                     // the plot, its axis's name and the caption; returns the height
+function figure(p, w, h) {                                     // the plot and the caption; returns the height
   const o = { size: 14 }, lines = [''];
   for (const word of caption().split(' ')) { const next = `${lines.at(-1)} ${word}`.trim(); if (width(next, o) < w - 30) lines[lines.length - 1] = next; else lines.push(word); }
-  if (p) { plot(p, w, h, S.pin); p.text(T.ALONG[S.along].words, LEFT + (w - LEFT - RIGHT) / 2, h + 14, { size: 15, align: 'center' }); lines.forEach((l, k) => p.text(l, 15, h + 44 + k * 19, o)); }
-  return Math.ceil(h + 44 + lines.length * 19);
+  if (p) { plot(p, w, h, S.pin); lines.forEach((l, k) => p.text(l, 15, h + 28 + k * 19, o)); }
+  return Math.ceil(h + 28 + lines.length * 19);
 }
 function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); }
 const fileName = () => `nuclide-trends-${S.key || 'formula'}`;

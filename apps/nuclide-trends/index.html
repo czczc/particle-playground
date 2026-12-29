@@ -25,8 +25,10 @@
   <div id="what" class="seg" role="group" aria-label="Quantity"></div>
   <div class="own">
     <label for="i-f">Your formula</label>
-    <input id="i-f" type="text" list="l-f" placeholder="sn - sp" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="m-f">
-    <datalist id="l-f"></datalist>
+    <div class="pick">
+      <input id="i-f" type="text" role="combobox" aria-expanded="false" aria-controls="l-f" aria-autocomplete="list" placeholder="sn - sp" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="m-f">
+      <ul id="l-f" role="listbox" aria-label="Formulas" hidden></ul>
+    </div>
     <output id="m-f"></output>
   </div>
 </div>

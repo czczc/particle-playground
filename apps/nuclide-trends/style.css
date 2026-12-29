@@ -31,7 +31,16 @@ code { font: 0.88em var(--mono); background: var(--wash); padding: 0 0.25em; whi
 .bar .seg { margin-inline-start: -9px; }
 .own { display: flex; align-items: center; gap: 8px; flex: 1 1 300px; font-size: 15px; }
 .own label { white-space: nowrap; }
-.own input { flex: 0 1 230px; height: 36px; padding: 0 12px; font: 15px var(--mono); }
+.pick { position: relative; flex: 0 1 230px; }
+.own input { width: 100%; height: 36px; padding: 0 12px; font: 15px var(--mono); }
+#l-f { position: absolute; z-index: 20; top: 100%; inset-inline-start: 0; width: max(100%, 25rem); max-height: min(24rem, 60dvh); overflow: auto; scrollbar-width: thin; margin: 4px 0 0; padding: 4px; list-style: none; background: #fff; border: 1.5px solid #8fabc8; border-radius: 7px; box-shadow: 0 8px 22px rgb(11 47 90 / 0.16); }
+#l-f li { display: flex; justify-content: space-between; align-items: center; gap: 14px; min-height: 34px; padding: 3px 10px; border-radius: 4px; }
+#l-f [role="option"] { cursor: pointer; }
+#l-f [role="option"]:hover { background: var(--wash); }
+#l-f [aria-selected="true"], #l-f [aria-selected="true"]:hover { background: var(--blue); color: #fff; }
+#l-f [aria-selected="true"] code { color: inherit; }
+#l-f .group { min-height: 0; padding-block: 8px 2px; font-size: 13.5px; font-weight: 700; color: var(--soft); }
+#l-f code { background: none; padding: 0; color: var(--blue); }
 :is(.own, #add) input { border: 1.5px solid #8fabc8; border-radius: 7px; background: #f5f9fd; }
 :is(.own, #add) input:hover { border-color: var(--blue); }
 :is(.own, #add) input:focus { background: #fff; border-color: var(--blue); outline: 3px solid #0b4f8a40; outline-offset: 0; }
@@ -107,7 +116,13 @@ dialog button:hover { background: var(--wash); }
   .seg button { flex: none; min-height: 44px; }
   #along { order: 1; flex: 1 1 100%; margin-inline-start: -7px; }
   .own { flex-wrap: wrap; }
-  .own input { flex: 1 1 60%; height: 44px; font-size: 16px; }
+  .pick { flex: 1 1 60%; }
+  .own input { height: 44px; font-size: 16px; }
+  .own { position: relative; }
+  .pick { position: static; }
+  #l-f { width: 100%; }
+  #l-f li { min-height: 42px; }
+  #l-f .group { min-height: 0; }
   aside { border: 0; border-block-start: 1.5px solid var(--ink); }
   .how { margin-block-start: 6px; }
 }
