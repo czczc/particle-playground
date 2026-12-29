@@ -9,7 +9,7 @@ const PICK = ['#c1121f', '#0b4f8a', '#a85f00', '#1a7446', '#7b2d8b', '#007a8f'];
 const MODE = { stable: '#c3cbd1', bm: '#a5d4f5', ec: '#f8b1a4', a: '#ffe474', sf: '#a9dca0', p: '#fcc98a', n: '#aee3dc', cl: '#dcbdea', it: WHITE, none: '#eef0f0' };
 const LEFT = 78, RIGHT = 14, TOP = 22, FOOT = 46, NARROWEST = 8;
 
-const S = { along: 'z', key: 's2n', formula: '', keep: {}, x: null, pin: -1, over: -1 };
+const S = { along: 'z', key: 's2n', formula: '', keep: {}, x: null, pin: -1, over: -1, all: false };
 for (const k in T.ALONG) S.keep[k] = [...T.ALONG[k].keep];
 let set, whole, L = null, sel = null;                          // the curves of now, the widest range, the plot's scales, and the part of the strip being dragged
 
@@ -90,6 +90,8 @@ function plot(p, w, h, at) {
   }
 
   p.clip(LEFT, 0, w - LEFT - RIGHT, h - FOOT + 4);
+  const level = S.all ? T.across[S.along](S.pin) : -1;           // where all nuclides at one N or Z are listed
+  if (level >= 0) p.line([[X(level), TOP], [X(level), h - FOOT]], '#d9e6f3', Math.max(9, u));
   const near = (q) => q.x >= x0 - 3 && q.x <= x1 + 3, size = Math.max(1, Math.min(3, u * 0.17)), chosen = point(at);
   const lines = (c) => T.lines(c.filter(near), S.along, set.step).map((run) => run.map((q) => [X(q.x), Y(q.h)]));
   const faint = S.along === 'a' ? ['#cfdbe8', '#c2d1e1'] : ['#a9c0d7', '#c7d6e4'];
@@ -104,6 +106,7 @@ function plot(p, w, h, at) {
   kept.forEach((k, j) => strong(k, PICK[j]));
   const passing = at === S.over && chosen && !kept.includes(chosen.k);      // a curve under the pointer that is not picked out
   if (passing) strong(chosen.k, INK);
+  for (const q of seen) if (q.x === level) p.dot(X(q.x), Y(q.h), Math.max(3.2, size + 1), kept.includes(q.k) ? PICK[kept.indexOf(q.k)] : INK, q.open);
 
   // the names: of the curves picked out always, of the others where there is room and the curve is long enough to tell
   const put = [];
@@ -194,17 +197,35 @@ function surface(canvas, draw) {
 
 // ---------- the words beside ----------
 function side() {
-  const a = T.ALONG[S.along], at = now(), p = point(at), x = p?.x;
+  const a = T.ALONG[S.along], at = S.all ? S.pin : now(), p = point(at), x = T.across[S.along](at);
   $('#name').textContent = heading();
   $('#line').innerHTML = S.key ? T.Q[S.key][3] : '';
-  $('#at').textContent = p ? `At ${a.axis} = ${x}` : 'Picked out';
+  $('#at').textContent = `At ${a.axis} = ${x}`;
+  $('#open-key').hidden = !set.points.some((q) => q.open);
+  if (S.all) return;
   const row = (k, colour, own) => {
-    const c = set.curves.get(k) || [], q = p && c.find((r) => r.x === x), t = T.title(k, S.along);
-    const small = q ? nameHTML(q.i) : p || !c.length ? 'no value' : `${c.length} values, ${a.axis} ${c[0].x} to ${c.at(-1).x}`;
-    return `<li style="--c: ${colour}"><div><b>${esc(t)}</b><small>${small}</small></div><strong>${q ? esc(T.text(q.v, set)) : ''}</strong>${own ? `<button type="button" data-k="${k}" aria-label="Drop ${esc(t)}">×</button>` : '<span></span>'}</li>`;
+    const q = set.curves.get(k)?.find((r) => r.x === x), t = T.title(k, S.along);
+    return `<li style="--c: ${colour}"><div><b>${esc(t)}</b><small>${q ? nameHTML(q.i) : 'no value'}</small></div><strong>${q ? esc(T.text(q.v, set)) : ''}</strong>${own ? `<button type="button" data-k="${k}" aria-label="Drop ${esc(t)}">×</button>` : '<span></span>'}</li>`;
   };
   $('#picked').innerHTML = keep().map((k, j) => row(k, PICK[j], true)).join('') + (p && S.over >= 0 && !keep().includes(p.k) ? row(p.k, INK) : '');
-  $('#open-key').hidden = !set.points.some((q) => q.open);
+}
+/** the list of all nuclides at the chosen one's N or Z. It is written anew only when something is chosen, not as the
+    pointer moves, so that a row stays the same under the pointer. */
+function listAll() {
+  const all = T.column(S.pin, S.along), list = $('#picked'), was = list.scrollTop;
+  $('#b-all').textContent = S.all ? 'Show picked out' : `Show all ${all.length}`;
+  $('#b-all').setAttribute('aria-pressed', S.all);
+  list.classList.toggle('all', S.all); list.parentElement.classList.toggle('all', S.all);
+  if (!S.all) return;
+  list.innerHTML = all.map((i) => {
+    const q = point(i), k = T.group[S.along](i), j = keep().indexOf(k), t = esc(T.title(k, S.along));
+    const value = q ? `<strong>${esc(T.text(q.v, set))}</strong>` : `<em>${S.key === 't' && E.T[i] === Infinity ? 'stable' : 'no value'}</em>`;
+    return `<li${j >= 0 ? ` style="--c: ${PICK[j]}"` : ''}><button type="button" class="choose" data-i="${i}" aria-current="${i === S.pin}"><span>${nameHTML(i)}${q?.open ? '<i title="uses an extrapolated mass"></i>' : ''}</span>${value}</button>
+      ${q || j >= 0 ? `<button type="button" data-k="${k}" aria-label="${j >= 0 ? `Drop ${t}` : `Pick out ${t}`}" title="${j >= 0 ? 'Drop the curve' : 'Pick out the curve'}">${j >= 0 ? '×' : '+'}</button>` : ''}</li>`;
+  }).join('');
+  list.scrollTop = was;
+  const row = list.querySelector('[aria-current="true"]').parentElement, top = row.offsetTop - list.offsetTop;
+  if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top - list.clientHeight / 2;
 }
 function card() {                                              // the chosen nuclide, as on the chart, and where else it can be opened
   const i = S.pin, r = E.row(i), z = E.Z[i], ab = E.col.ab[i];
@@ -214,7 +235,7 @@ function card() {                                              // the chosen nuc
 }
 const drawPlot = surface($('#c'), (g, w, h) => plot(canvasPen(g), w, h, now())), drawStrip = surface($('#s'), strip);
 const paint = () => { side(); drawPlot(); drawStrip(); };
-const settle = () => { card(); paint(); saveHash(); };        // after another nuclide, or other curves picked out
+const settle = () => { card(); listAll(); paint(); saveHash(); };        // after another nuclide, or other curves picked out
 
 // ---------- choosing ----------
 const buttons = (el, items) => { el.innerHTML = items.map(([k, html]) => `<button type="button" data-k="${k}">${html}</button>`).join(''); };
@@ -305,7 +326,18 @@ box.addEventListener('keydown', (e) => {
 list.addEventListener('pointerdown', (e) => e.preventDefault());       // a press must not take the focus out first
 list.addEventListener('mousedown', (e) => e.preventDefault());
 list.addEventListener('click', (e) => { const o = e.target.closest('[role="option"]'); if (o) choose(o); });
-$('#picked').addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; say(''); S.keep[S.along] = keep().filter((k) => k !== +b.dataset.k); paint(); saveHash(); });
+$('#b-all').addEventListener('click', () => { S.all = !S.all; S.over = -1; say(''); settle(); });
+$('#picked').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  say(''); S.over = -1;
+  if (b.dataset.i) S.pin = +b.dataset.i; else if (keep().includes(+b.dataset.k)) S.keep[S.along] = keep().filter((k) => k !== +b.dataset.k); else pick(+b.dataset.k);
+  const again = b.dataset.i ? `[data-i="${b.dataset.i}"]` : `[data-k="${b.dataset.k}"]`;
+  settle();
+  $(`#picked ${again}`)?.focus({ preventScroll: true });
+});
+$('#picked').addEventListener('pointerover', (e) => { if (S.all && e.pointerType !== 'touch') { const i = e.target.closest('li')?.querySelector('.choose').dataset.i; over(i !== undefined && point(+i) ? +i : -1); } });
+$('#picked').addEventListener('pointerleave', () => { if (S.all) over(-1); });
 $('#add').addEventListener('submit', (e) => { e.preventDefault(); take(T.named($('#q').value, S.along)); });
 $('#add').suggestions = (items) => items.map((x) => ({ x, hit: x.slug && T.named(x.slug, S.along) })).filter((o) => o.hit?.i >= 0)
   .map(({ x, hit }) => ({ label: x.label, note: E.row(hit.i).hs || '', pick: () => take(hit) }));
@@ -420,7 +452,7 @@ $('#about-x').onclick = () => $('#about-d').close();
 
 // ---------- the address remembers the view ----------
 // by: what a curve runs along, q: the quantity or c: the formula, k: the curves picked out, p: the nuclide pressed,
-// x: the range. A link with only a nuclide or a curve (#p=132Sn, #k=Sn) picks that out alone.
+// l: all nuclides at one N or Z are listed, x: the range. A link with only a nuclide or a curve (#p=132Sn, #k=Sn) picks that out alone.
 let hashTimer = 0;
 const curveName = (k) => (S.along === 'z' ? E.sym(k) : String(k));
 function saveHash(atOnce) {
@@ -431,6 +463,7 @@ function saveHash(atOnce) {
     if (S.key) q.set('q', S.key); else q.set('c', S.formula);
     q.set('k', keep().map(curveName).join(','));
     q.set('p', E.plain(S.pin));
+    if (S.all) q.set('l', 'all');
     if (!$('#b-whole').hidden) q.set('x', S.x.map((v) => +v.toFixed(1)).join(','));
     history.replaceState(null, '', `${location.pathname}${location.search}#${q}`);
   };
@@ -448,6 +481,7 @@ function loadHash() {
   else if (S.pin >= 0) S.keep[S.along] = [];
   if (S.pin < 0) S.pin = q.has('k') && keep().length ? chief(keep()[0]) : { z: E.find('132Sn').i, n: E.find('132Sn').i, a: E.find('136Xe').i }[S.along];
   if (!q.has('k') && !keep().includes(T.group[S.along](S.pin))) keep().push(T.group[S.along](S.pin));
+  S.all = q.get('l') === 'all';
   const x = (q.get('x') || '').split(',').map(Number);
   S.x = null; build();
   if (x.length === 2 && x.every(isFinite) && x[1] - x[0] >= NARROWEST - 0.1) S.x = [Math.max(whole[0], x[0]), Math.min(whole[1], x[1])];

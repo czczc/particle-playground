@@ -55,7 +55,14 @@ const at = (s) => E.find(s).i, C = E.col;
   ok(T.curves('z', 'e2').step === 2 && T.curves('z', 'sn').step === 1, 'even-even quantities join every second nuclide');
 }
 
-// 4. picking a curve out, and formulas that give no curve
+// 4. the nuclides level with one
+{
+  const n82 = T.column(at('132Sn'), 'z'), xe = T.column(at('136Xe'), 'a');
+  ok(n82.length > 25 && n82.every((i) => E.N[i] === 82) && new Set(n82.map((i) => E.Z[i])).size === n82.length && ['132Sn', '136Xe', '140Ce'].every((s) => n82.includes(at(s))), 'those with N = 82');
+  ok(xe.every((i) => E.Z[i] === 54) && xe.includes(at('124Xe')) && xe.every((i, k) => !k || E.N[i] > E.N[xe[k - 1]]), 'those with Z = 54, by mass');
+}
+
+// 5. picking a curve out, and formulas that give no curve
 ok(T.named('tin', 'z').k === 50 && T.named('132Sn', 'n').k === 82 && T.named('Sn-132', 'a').k === 132 && T.named('82', 'n').k === 82, 'names of curves');
 ok(T.named('tin', 'n') === null && T.named('xyz', 'z') === null, 'what names no curve');
 ok(!T.curves('z', '', 'mode').ok && !T.curves('z', '', 'sn > 5').ok && !T.curves('z', '', 'sn +').ok, 'what is no number');

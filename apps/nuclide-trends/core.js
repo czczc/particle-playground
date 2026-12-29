@@ -93,7 +93,13 @@ function trends(E, make = E.make) {
   const title = (k, along) => (along === 'z' ? E.DATA.names[k] ?? `Z = ${k}` : along === 'n' ? `N = ${k}` : `A = ${k}`);
   /** a value as the page writes it */
   const text = (v, set) => (set.kind !== 'energy' ? E.fmt(v, set.kind) : set.log && Math.abs(v) < 1000 ? `${E.sig(v, 4)} keV` : `${(v / 1000).toFixed(3).replace('-', '−')} MeV`);
-  return { E, M, Q, ALONG, TWIN, A, group, sure, curves, lines, named, title, text };
+  /** all nuclides level with one: those with its N, or its Z where the axis is Z, in the order of their curves */
+  function column(i, along) {
+    const x = across[along](i), out = [];
+    for (let j = 0; j < E.count; j++) if (across[along](j) === x) out.push(j);
+    return out.sort((a, b) => group[along](a) - group[along](b));
+  }
+  return { E, M, Q, ALONG, TWIN, A, group, across, column, sure, curves, lines, named, title, text };
 }
 
 if (typeof module !== 'undefined' && module.exports) module.exports = trends; else root.TRENDS = trends(root.CN);

@@ -46,7 +46,7 @@
     <div id="who"></div>
     <h2 id="name"></h2>
     <p id="line"></p>
-    <h3 id="at"></h3>
+    <div class="level"><h3 id="at"></h3><button type="button" id="b-all" aria-pressed="false"></button></div>
     <ul id="picked"></ul>
     <form id="add" autocomplete="off" data-suggest="../api/suggest?kind=nuclide&amp;limit=7">
       <label for="q" class="visually-hidden">Pick out a curve</label>
@@ -54,7 +54,8 @@
       <button type="submit">Pick out</button>
     </form>
     <p id="msg" role="status"></p>
-    <p class="how">Click a curve to pick it out. Drag across the strip under the curves to zoom. <span id="open-key"><i></i> uses an extrapolated mass.</span></p>
+    <p class="how">Click a curve to pick it out. Drag across the strip under the curves to zoom.</p>
+    <p id="open-key"><i></i> uses an extrapolated mass.</p>
     <p class="visually-hidden" id="said" aria-live="polite"></p>
   </aside>
 </main>

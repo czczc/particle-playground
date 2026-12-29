@@ -6,7 +6,8 @@ or a formula. Up to six curves are picked out in colour and read side by side at
 curves lies the chart of nuclides on the same axis, each column shifted so that the longest-lived nuclides are level.
 
 A link remembers the view, `index.html#by=n&q=pgap&k=50,82&p=132Sn&x=30,70`: what a curve runs along (`z` if left out,
-`n`, `a`), the quantity (`q`) or a formula (`c`), the curves picked out, the nuclide pressed and the range of the axis.
+`n`, `a`), the quantity (`q`) or a formula (`c`), the curves picked out, the nuclide chosen and the range of the axis.
+`l=all` lists all nuclides at the chosen one's N (or Z, where the axis is Z).
 `#p=132Sn` or `#k=Sn` alone is enough.
 
 ## Data
