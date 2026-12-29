@@ -6,12 +6,42 @@ from . import apps, fmt, mixing, scheme
 from .data import EDITION
 
 KIND = {"G": "gauge or Higgs boson", "L": "lepton", "Q": "quark", "M": "meson", "B": "baryon"}
+# What people call the particles that the PDG names by a symbol: (entry, symbol, the name shown, other names)
+NAMES = [
+    ("S017", "n", "neutron", "antineutron"), ("S016", "p", "proton", "antiproton"), ("S003", "e", "electron", "positron"), ("S004", "μ", "muon"), ("S035", "τ", "tau lepton", "tauon"),
+    ("S001", "νe", "electron neutrino", "neutrino", "antineutrino"), ("S002", "νμ", "muon neutrino", "neutrino", "antineutrino"), ("S036", "ντ", "tau neutrino", "neutrino", "antineutrino"),
+    ("S000", "γ", "photon"), ("G021", "g", "gluon"), ("S043", "W", "W boson"), ("S044", "Z", "Z boson"), ("S126", "H", "Higgs boson", "Higgs"), ("G033", "", "graviton"), ("S029", "A⁰", "axion"),
+    ("S008", "π±", "charged pion", "pion"), ("S009", "π⁰", "neutral pion", "pion"),
+    ("S010", "K±", "charged kaon", "kaon"), ("S011", "K⁰", "neutral kaon", "kaon"), ("S012", "K⁰S", "K-short", "kaon"), ("S013", "K⁰L", "K-long", "kaon"),
+    ("Q002", "u", "up quark"), ("Q001", "d", "down quark"), ("Q003", "s", "strange quark"), ("Q004", "c", "charm quark"), ("Q005", "b", "bottom quark", "beauty quark"), ("Q007", "t", "top quark"),
+    ("S031", "D±", "charged D meson", "D meson"), ("S032", "D⁰", "neutral D meson", "D meson"), ("S041", "B±", "charged B meson", "B meson"), ("S042", "B⁰", "neutral B meson", "B meson"),
+]
+CALLED = {pdgid: name for pdgid, _, name, *_ in NAMES}
 TREE = """WITH RECURSIVE tree(id) AS (SELECT id FROM pdgid WHERE pdgid = ?
           UNION ALL SELECT c.id FROM pdgid c JOIN tree ON c.parent_id = tree.id)"""
 
 
+def named(q: str) -> list[tuple[bool, str, str, str]]:
+    """Particles by what people call them: [the whole name was asked for, entry, symbol, name shown]. Each word asked for
+    begins a word of one name (charged and neutral only in full). Whole names come first, then names that begin with the text. From three letters on."""
+    asked = re.findall(r"[a-z]+", q.lower())
+    if not re.fullmatch(r"[A-Za-z][A-Za-z -]*", q.strip()) or len("".join(asked)) < 3:
+        return []
+    out = []
+    for pdgid, symbol, *names in NAMES:
+        ranks = []
+        for name in names:
+            words = re.findall(r"[a-z]+", name.lower())
+            if all(any((w == a if w in ("charged", "neutral") else w.startswith(a)) or a == w + "s" for w in words) for a in asked):
+                whole = len(asked) == len(words) and all(a in (w, w + "s") for a, w in zip(asked, words))
+                ranks.append(0 if whole else 1 if words[0].startswith(asked[0]) else 2)
+        if ranks:
+            out.append((min(ranks), pdgid, symbol, names[0]))
+    return [(rank == 0, *rest) for rank, *rest in sorted(out, key=lambda x: x[0])]
+
+
 def find(con: sqlite3.Connection, text: str) -> str | None:
-    """The PDG identifier of a particle entry from the identifier (S010), a name (K+), or a Monte Carlo number (321)."""
+    """The PDG identifier of a particle entry from the identifier (S010), a name (K+, kaon), or a Monte Carlo number (321)."""
     t = text.strip()
     if row := con.execute("SELECT pdgid FROM pdgid WHERE pdgid = ? AND data_type = 'PART'", (t.upper(),)).fetchone():
         return row["pdgid"]
@@ -19,7 +49,7 @@ def find(con: sqlite3.Connection, text: str) -> str | None:
         return row["pdgid"]
     if t.lstrip("-").isdigit() and (row := con.execute("SELECT pdgid FROM pdgparticle WHERE mcid = ?", (int(t),)).fetchone()):
         return row["pdgid"]
-    return None
+    return next((pdgid for whole, pdgid, *_ in named(t) if whole), None)
 
 
 def shown(d: sqlite3.Row) -> str:
@@ -91,7 +121,7 @@ def facts(properties: list[dict]) -> list[tuple[str, str]]:
 
 
 def search(con: sqlite3.Connection, q: str, limit: int = 40) -> list[dict]:
-    """Particle entries whose name contains the text, the exact name first."""
+    """Particle entries whose name contains the text, the exact name first, after those people call so (`called`)."""
     q = q.strip()
     if not q:
         return []
@@ -104,12 +134,16 @@ def search(con: sqlite3.Connection, q: str, limit: int = 40) -> list[dict]:
            GROUP BY i.pdgid ORDER BY rank, i.sort LIMIT ?""",
         (q, like[1:], like, like, q, limit),
     )
-    return [{"pdgid": r["pdgid"], "name": fmt.pdg_name(r["description"]), "states": r["names"]} for r in rows]
+    out = {r["pdgid"]: r for r in rows}
+    ours = [pdgid for _, pdgid, *_ in named(q)]
+    for pdgid in ours:
+        out[pdgid] = con.execute("SELECT i.pdgid, i.description, (SELECT group_concat(name, ', ') FROM pdgparticle WHERE pdgid = i.pdgid) AS names FROM pdgid i WHERE i.pdgid = ?", (pdgid,)).fetchone()
+    return [{"pdgid": k, "name": fmt.pdg_name(out[k]["description"]), "states": out[k]["names"], "called": CALLED.get(k, "")} for k in [*ours, *(k for k in out if k not in ours)]]
 
 
 def suggest(con: sqlite3.Connection, q: str, root: str = "", limit: int = 4) -> list[dict]:
     """Particle entries one of whose names begins with the text, or whose identifier or Monte Carlo number it is.
-    A name typed exactly comes first and is marked `exact`."""
+    A name typed exactly comes first and is marked `exact`, and so are the particles people call by the text (muon)."""
     q = q.strip()
     if not q:
         return []
@@ -121,5 +155,7 @@ def suggest(con: sqlite3.Connection, q: str, root: str = "", limit: int = 4) -> 
            GROUP BY i.pdgid ORDER BY rank, i.sort LIMIT ?""",
         (q, q, begins, q.upper(), q, limit),
     )
-    return [{"kind": "particle", "label": fmt.pdg_name(r["description"]), "note": "particle", "url": f"{root}/particle/{r['pdgid']}",
-             "exact": r["rank"] == 0} for r in rows]
+    ours = {pdgid: {"kind": "particle", "label": name[0].upper() + name[1:], "note": f"particle {symbol}".strip(), "url": f"{root}/particle/{pdgid}", "exact": True}
+            for _, pdgid, symbol, name in named(q)[:6]}                       # six: the quarks
+    return [*ours.values(), *({"kind": "particle", "label": fmt.pdg_name(r["description"]), "note": "particle", "url": f"{root}/particle/{r['pdgid']}",
+                               "exact": r["rank"] == 0} for r in rows if r["pdgid"] not in ours)]

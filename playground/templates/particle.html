@@ -5,7 +5,7 @@
 {% block facts %}
   <p>{{ x.kind|capitalize }}{% if x.kind %}; {% endif %}PDG identifier {{ x.pdgid }}</p>
   <dl>
-    {% for label, value in facts %}<div><dt>{{ label }}</dt><dd>{{ value }}</dd></div>
+    {% for label, value in facts %}<div><dt>{{ label }}</dt><dd>{{ value|errors }}</dd></div>
     {% endfor %}
     {% if x.quantum_numbers %}<div><dt>Quantum numbers</dt><dd>{% for k, v in x.quantum_numbers.items() %}{{ k }} = {{ v|replace("-", "−") }}{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
     {% if x.states %}<div><dt>States, with Monte Carlo numbers</dt><dd>{% for s in x.states %}{{ s.name|pdgname }}{% if s.mcid is not none %} <span class="aside">{{ s.mcid|string|replace("-", "−") }}</span>{% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</dd></div>{% endif %}
@@ -43,7 +43,7 @@
     <li data-order="{{ d.order }}" class="indent-{{ d.indent }}"><span class="mode">{{ d.description|pdgname }}</span>
       <span class="scale" aria-hidden="true">{% if listed.marked %}{% for _, at in listed.ticks %}<s style="left: {{ at }}%"></s>{% endfor %}{% endif %}
         {%- if d.span %}<i class="span" style="left: {{ d.span[0] }}%; width: {{ d.span[1] - d.span[0] }}%"></i>{% elif d.at is not none %}<i{% if d.limit %} class="limit"{% endif %} style="left: {{ d.at }}%"></i>{% endif %}</span>
-      <span class="value">{{ d.value|replace("--", "–") }}</span></li>
+      <span class="value">{{ d.value|replace("--", "–")|errors }}</span></li>
     {% endfor %}
   </ol>
   {% if many %}</div>{% endif %}
@@ -90,7 +90,7 @@
 <section aria-labelledby="properties">
   <h2 id="properties">Summary Table values</h2>
   <dl class="pairs wide">
-    {% for p in x.properties %}<div><dt>{{ p.description|pdgname }}</dt><dd>{{ p.value|replace("--", "–") }}</dd></div>
+    {% for p in x.properties %}<div><dt>{{ p.description|pdgname }}</dt><dd>{{ p.value|replace("--", "–")|errors }}</dd></div>
     {% endfor %}
   </dl>
   <p class="source">Review of Particle Physics, 2026 edition, in the PDG's own wording.</p>

@@ -793,3 +793,45 @@ def test_the_neutrino_and_quark_pages_have_their_mixing():
     assert "Quark mixing" in top and "1.002 ±&nbsp;0.024" in top and "nuglass" not in top
     assert client.get("/api/particle/S010").json()["mixing"] is None and "id=\"mixing\"" not in client.get("/particle/S010").text
     assert "nuglass" not in client.get("/").text                           # the home page lists this site's own apps
+
+
+@built
+def test_search_finds_the_apps():
+    ask = lambda q: [(x["kind"], x["label"], x["url"]) for x in client.get("/api/suggest", params={"q": q}).json()]
+    assert ask("neutron capture")[0] == ("app", "Neutron Captures", "/capture-skyline/") and ask("garden")[0] == ("app", "Particle Garden", "/particle-flora/")
+    assert ask("s-process") == [("app", "The s-process", "/s-process/")]
+    assert not [x for q in ("K", "pi", "cs", "argon", "the") for x in ask(q) if x[0] == "app"]
+    found = lambda q: [(x["title"], x["named"]) for x in client.get("/api/search", params={"q": q}).json()["apps"]]
+    assert found("neutron")[:2] == [("Neutron Captures", True), ("A Neutron in Matter", True)] and found("isotones") == [("Nuclide Trends", False)]
+    # an app of that name stands at the top of the page, one that only mentions it at the end
+    top, end = client.get("/search?q=particle").text, client.get("/search?q=argon").text
+    assert 'id="s-apps"' in top and 0 < end.index('id="s-materials"') < end.index('id="s-apps"')
+    prefixed = TestClient(app, root_path="/twister/particle-playground")
+    assert prefixed.get("/api/suggest", params={"q": "garden"}).json()[0]["url"] == "/twister/particle-playground/particle-flora/"
+
+
+@built
+def test_unequal_errors_stand_one_above_the_other():
+    page = client.get("/particle/Q007").text
+    assert page.count('1.42<span class="ss"><sup>+0.19</sup><sub>−0.15</sub></span> GeV') == 2 and "+0.19-0.15" not in page       # at the side and in the table
+    assert "−0.15 ±&nbsp;0.20 GeV" in page
+
+
+@built
+def test_particles_by_what_people_call_them():
+    ask = lambda q: [(x["label"], x["note"]) for x in client.get("/api/suggest", params={"q": q}).json()]
+    assert ask("neutron")[:2] == [("Neutron", "particle n"), ("Neutron Captures", "app")]
+    assert ask("muons")[0] == ("Muon", "particle μ") and [x[1] for x in ask("pion")] == ["particle π±", "particle π⁰"]
+    assert [x[1] for x in ask("quark")] == [f"particle {q}" for q in "udscbt"] and ("Iron", "element Fe") == ask("iron")[0]
+    assert [x[1] for x in ask("neutr")][:5] == ["particle n", "particle νe", "particle νμ", "particle ντ", "app"] and ask("neutral pion") == [("Neutral pion", "particle π⁰")]
+    found = lambda q: [(x["name"], x["called"]) for x in client.get("/api/search", params={"q": q}).json()["particles"]]
+    assert found("higgs") == [("H", "Higgs boson")] and found("proton") == [("p", "proton")] and found("K+")[0] == ("K±", "charged kaon")
+    page = client.get("/search?q=neutron").text                             # the particle, then the apps
+    assert page.count('id="s-particles"') == 1 and page.index('id="s-particles"') < page.index('id="s-apps"')
+    assert client.get("/particle/muon", follow_redirects=False).headers["location"] == "/particle/S004"
+    con = connect(PDG)
+    from playground import particles
+    kinds = dict(con.execute("SELECT pdgid, flags FROM pdgid WHERE data_type = 'PART'").fetchall())
+    names = {pdgid: con.execute("SELECT name FROM pdgparticle WHERE pdgid = ?", (pdgid,)).fetchall() for pdgid, *_ in particles.NAMES}
+    assert all(kinds[pdgid] == ("Q" if "quark" in name else "M" if re.search("pion|kaon|meson|K-", name) else kinds[pdgid]) for pdgid, _, name, *_ in particles.NAMES)
+    assert len(names) == len(particles.NAMES) == len(set(particles.CALLED.values()))

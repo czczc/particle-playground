@@ -1,4 +1,5 @@
 """The apps, as listed on the home page. Each is a folder under apps/, served at /<folder>/."""
+import re
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent.parent / "apps"
@@ -29,3 +30,22 @@ APPS = [
     ("pdg-history", "PDG History", "How values in the Review of Particle Physics changed over the editions.", "PDG 2026"),
     ("pdg-playbill", "Particle Experiments", "The experiments behind the Review of Particle Physics as a playbill.", "PDG 2026"),
 ]
+
+
+def words(text: str) -> list[str]:
+    return [w for w in re.findall(r"[^\W_]+", text.lower().replace("γ", "gamma")) if w not in ("a", "an", "and", "by", "in", "of", "or", "the", "to", "with")]
+
+
+def search(q: str, root: str = "") -> list[dict]:
+    """The apps with a word that begins with each word asked for: in the title or the folder's name (`named`), those whose
+    title begins with the text first, then those with it in their line on the home page. From three letters on."""
+    asked, out = words(q), []
+    if len("".join(asked)) < 3:
+        return []
+    begins = lambda text: all(any(w.startswith(a) if len(a) > 1 else w == a for w in words(text)) for a in asked)
+    for folder, title, line, _ in APPS:
+        named = begins(f"{title} {folder}")
+        if named or begins(f"{title} {line}"):
+            first = " ".join(words(title)).startswith(" ".join(asked))
+            out.append((not first, not named, {"title": title, "line": line, "url": address(folder, root), "first": first, "named": named}))
+    return [x for *_, x in sorted(out, key=lambda x: x[:2])]

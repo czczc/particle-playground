@@ -1,8 +1,26 @@
 {% extends "look.html" %}
 {% block title %}{{ q or "Search" }} · {% endblock %}
 {% block main %}
-{% set kinds = [("elements", "Elements"), ("materials", "Materials"), ("nuclides", "Nuclides"), ("particles", "Particles"), ("gammas", "Gamma rays"), ("betas", "β⁻ branches")] %}
-{% set some = found.elements or found.materials or found.nuclides or found.particles or found.gammas or found.betas %}
+{% set named = found.apps and found.apps[0].named %}
+{% set people = [("particles", "Particles")] %}
+{% set kinds = (people if found.called else []) + ([("apps", "Apps")] if named else []) + [("elements", "Elements"), ("materials", "Materials"), ("nuclides", "Nuclides")] + ([] if found.called else people) + [("gammas", "Gamma rays"), ("betas", "β⁻ branches")] + ([] if named else [("apps", "Apps")]) %}
+{% set some = found.elements or found.materials or found.nuclides or found.particles or found.gammas or found.betas or found.apps %}
+{% macro particles() %}
+<section aria-labelledby="s-particles">
+  <h2 id="s-particles">Particles</h2>
+  <ul class="hits">
+    {% for x in found.particles %}<li><a href="{{ root }}/particle/{{ x.pdgid }}"><b>{{ x.name|pdgname }}</b> <span>{% if x.called %}{{ x.called }}{% else %}{{ x.pdgid }}{% endif %}</span></a></li>{% endfor %}
+  </ul>
+</section>
+{% endmacro %}
+{% macro apps() %}
+<section aria-labelledby="s-apps">
+  <h2 id="s-apps">Apps</h2>
+  <ul class="hits wide">
+    {% for x in found.apps %}<li><a href="{{ x.url }}"><b>{{ x.title }}</b> <span>{{ x.line }}</span></a></li>{% endfor %}
+  </ul>
+</section>
+{% endmacro %}
 <header class="who">
   <h1 style="--letters: {{ (q or "Search")|length }}">{{ q or "Search" }}</h1>
   {% if some %}<p>Search results</p>
@@ -12,6 +30,8 @@
 </header>
 <div class="data">
 {% if not some %}{% include "examples.html" %}{% endif %}
+{% if found.called %}{{ particles() }}{% endif %}
+{% if named %}{{ apps() }}{% endif %}
 
 {% if found.elements %}
 <section aria-labelledby="s-elements">
@@ -40,14 +60,7 @@
 </section>
 {% endif %}
 
-{% if found.particles %}
-<section aria-labelledby="s-particles">
-  <h2 id="s-particles">Particles</h2>
-  <ul class="hits">
-    {% for x in found.particles %}<li><a href="{{ root }}/particle/{{ x.pdgid }}"><b>{{ x.name|pdgname }}</b> <span>{{ x.pdgid }}</span></a></li>{% endfor %}
-  </ul>
-</section>
-{% endif %}
+{% if found.particles and not found.called %}{{ particles() }}{% endif %}
 
 {% if some and found.energy is not none %}
 <section aria-labelledby="s-gammas">
@@ -88,5 +101,6 @@
   {% endif %}
 </section>
 {% endif %}
+{% if found.apps and not named %}{{ apps() }}{% endif %}
 </div>
 {% endblock %}

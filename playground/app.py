@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
 from . import appdata, capture, fmt, history, homemap, materials, mixing, nuclear, particles, scheme
-from .apps import APPS, HERE as APPS_DIR, address
+from .apps import APPS, HERE as APPS_DIR, address, search as search_apps
 from .data import APPDATA, NUCLEAR, PDG, connect
 
 HERE = Path(__file__).parent
@@ -93,8 +93,14 @@ def spin_html(text: str | None) -> Markup:
     return Markup(re.sub(r"(?<=[\d)])([+-])", lambda m: f"<sup>{m[1].replace('-', '−')}</sup>", str(escape(text or ""))))
 
 
+def errors_html(text: str) -> Markup:
+    """A PDG value with its unequal errors one above the other (0.826+0.017-0.015), and no line break after a ±."""
+    text = re.sub(r"(^|\()-(?=\d)", r"\1−", str(escape(text))).replace("± ", "±&nbsp;")
+    return Markup(re.sub(r"\+([\d.]+)-([\d.]+)", r'<span class="ss"><sup>+\1</sup><sub>−\2</sub></span>', text))
+
+
 templates.env.filters["spin"] = spin_html
-templates.env.filters["errors"] = mixing.errors
+templates.env.filters["errors"] = errors_html
 templates.env.filters["sentence"] = materials.sentence
 templates.env.filters["sign"] = homemap.sign
 
@@ -251,27 +257,32 @@ def api_material(request: Request, name: str) -> dict:
 def api_suggest(request: Request, q: str, limit: int = 8, kind: str | None = Query(None, pattern="^nuclide$"),
                 n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)) -> list[dict]:
     """What a few typed characters could become, each with the page it leads to: nuclides (cs, 137, cs13), elements and
-    materials (argon, NaI), particles (K, pi, 321), or an energy in keV. A particle name typed exactly comes first.
+    materials (argon, NaI), particles (K, muon, 321), the site's apps (garden), or an energy in keV. A particle name typed
+    exactly comes first.
     With `kind=nuclide`, nuclides only: an app's own box for a nuclide asks that way."""
     root = prefix(request)
     if kind == "nuclide":
         return [x for x in nuclear.suggest(n, q, root, limit + 2) if x["kind"] == "nuclide"][:limit]      # past the two elements
     found = particles.suggest(p, q, root)
     first = [x for x in found if x.pop("exact")]
-    return (first + nuclear.suggest(n, q, root) + materials.suggest(q, root) + [x for x in found if x not in first])[:limit]
+    apps = [(x["first"], {"kind": "app", "label": x["title"], "note": "app", "url": x["url"]}) for x in search_apps(q, root) if x["named"]]
+    return (first + [x for begins, x in apps if begins] + nuclear.suggest(n, q, root) + materials.suggest(q, root)
+            + [x for begins, x in apps if not begins] + [x for x in found if x not in first])[:limit]
 
 
-def found(q: str, n: sqlite3.Connection, p: sqlite3.Connection) -> dict:
+def found(q: str, n: sqlite3.Connection, p: sqlite3.Connection, root: str = "") -> dict:
     return nuclear.search(n, q) | {
+        "apps": search_apps(q, root),
         "elements": [{k: e[k] for k in ("z", "symbol", "name")} for e in materials.search_elements(q)],
-        "materials": [materials.listed(m) for m in materials.search_materials(q)], "particles": particles.search(p, q)}
+        "materials": [materials.listed(m) for m in materials.search_materials(q)], "particles": particles.search(p, q),
+        "called": bool(particles.named(q))}                    # the text is what people call a particle: they come first
 
 
 @app.get("/api/search")
-def api_search(q: str, n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)) -> dict:
+def api_search(request: Request, q: str, n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)) -> dict:
     """Elements and materials by name, nuclides by name or element, gamma rays and beta-minus endpoints by energy,
-    particles by name."""
-    return found(q, n, p)
+    particles by name, and the site's apps by name or by their line on the home page."""
+    return found(q, n, p, prefix(request))
 
 
 # ---- JSON for the apps: what each asks for as it goes ----
@@ -549,7 +560,7 @@ def home(request: Request):
 
 @app.get("/search", response_class=HTMLResponse, include_in_schema=False)
 def search(request: Request, q: str = "", n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)):
-    return page(request, "search.html", q=q, found=found(q, n, p))
+    return page(request, "search.html", q=q, found=found(q, n, p, prefix(request)))
 
 
 @app.get("/nuclide/{name}", response_class=HTMLResponse, include_in_schema=False)

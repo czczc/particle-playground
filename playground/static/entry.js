@@ -105,7 +105,7 @@ function ways(state, w, h) {
 
 const COLOURS = ['#0f7ea6', '#d1470c', '#5b8c2a', '#8a4fb0', '#c08a00', '#c23a6a', '#2b9c8c', '#6b7a86'];
 const final = (i) => X.html[i].split('→').slice(1).join('→') || X.html[i];
-const row = (i, x, y, w) => `<foreignObject x="${x}" y="${y - 14}" width="${Math.max(10, w - x)}" height="30"><div class="into"><b>${final(i)}</b> ${text(X.drawn.modes[i].value.replace('--', '–'))}</div></foreignObject>`;
+const row = (i, x, y, w) => `<foreignObject x="${x}" y="${y - 14}" width="${Math.max(10, w - x)}" height="30"><div class="into"><b>${final(i)}</b> ${text(X.drawn.modes[i].value.replace('--', '–')).replace(/\+([\d.]+)-([\d.]+)/g, '<span class="ss"><sup>+$1</sup><sub>−$2</sub></span>')}</div></foreignObject>`;
 const plain = (s) => { const e = document.createElement('span'); e.innerHTML = s.replace(/<sup>(.*?)<\/sup>/g, (m, t) => raise(t)); return e.textContent; };
 const rest = () => X.n_modes > X.drawn.modes.length ? ` The page lists ${count(X.n_modes, 'mode', 'modes')} below.` : '';
 

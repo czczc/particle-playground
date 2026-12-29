@@ -84,6 +84,9 @@
 /* ---- what a search found ---- */
 .hits { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.5rem; }
 .hits.short { grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); }
+.hits.wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); }
+.hits.wide a { align-content: start; }
+.hits.wide span { flex-basis: 100%; }
 .hits a { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.8rem; block-size: 100%; padding: 0.5rem 0.75rem; background: var(--band); border-inline-start: 4px solid var(--deep); text-decoration: none; }
 .hits a:hover { background: var(--deep); color: #fff; }
 .hits b { font-size: 1.06rem; }

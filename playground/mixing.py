@@ -8,8 +8,6 @@ import math
 import re
 import sqlite3
 
-from markupsafe import Markup, escape
-
 from . import apps, fmt
 from .data import EDITION
 
@@ -70,8 +68,3 @@ def of(con: sqlite3.Connection, pdgid: str) -> dict | None:
     own = [(i, k) for k in range(3)] if j is None else [(k, j) for k in range(3)]
     return {"kind": "quark", "rows": UP, "columns": DOWN, "row": i, "column": j, "cells": FIT, "shares": [[float(re.match(r"[\d.]+", v)[0]) ** 2 for v in line] for line in FIT],
             "values": ANGLES, "measured": [(UP[a][0] + DOWN[b][0], DIRECT[a][b]) for a, b in own], "link": REVIEW}
-
-
-def errors(text: str) -> Markup:
-    """A value with unequal errors one above the other, 0.826+0.017-0.015, and no line break after a ±."""
-    return Markup(re.sub(r"\+([\d.]+)-([\d.]+)", r'<span class="ss"><sup>+\1</sup><sub>−\2</sub></span>', str(escape(text)).replace("± ", "±&nbsp;")))
