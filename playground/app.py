@@ -19,7 +19,19 @@ HERE = Path(__file__).parent
 # The API is for this site's own pages and apps: no page of documentation, no list of its addresses.
 app = FastAPI(title="Particle Playground", description="Nuclear data from NNDC (NuDat 3, ENSDF) and particle data from the PDG.",
               docs_url=None, redoc_url=None, openapi_url=None)
-app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
+
+
+class Files(StaticFiles):
+    """Files a browser is to check before it uses its copy again (no-cache; unchanged, the answer is a 304). Without
+    this it reuses a copy for a while unasked, and after an update puts an old script under a new page."""
+
+    def file_response(self, *args, **kwargs) -> Response:
+        response = super().file_response(*args, **kwargs)
+        response.headers["Cache-Control"] = "no-cache"
+        return response
+
+
+app.mount("/static", Files(directory=HERE / "static"), name="static")
 templates = Jinja2Templates(directory=HERE / "templates")
 
 
@@ -542,4 +554,4 @@ def favicon():
 # Each is served from apps/<folder>/, so the apps' links to each other (../decay-chains/#137Cs) work.
 
 for folder, *_ in APPS:
-    app.mount(f"/{folder}", StaticFiles(directory=APPS_DIR / folder, html=True), name=folder)
+    app.mount(f"/{folder}", Files(directory=APPS_DIR / folder, html=True), name=folder)

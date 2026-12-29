@@ -388,8 +388,12 @@ def test_api_answers_carry_a_validator_and_an_unchanged_one_is_not_sent_again(mo
     monkeypatch.undo()
     # only answers: not a refusal, and not the pages or the files, which have their own
     assert "etag" not in client.get("/api/nuclide/Xx-1").headers and "etag" not in client.get("/api/decay-chains/lines").headers
-    assert "etag" not in client.get("/nuclide/Cs-137").headers and "cache-control" not in client.get("/static/suggest.js").headers
-    assert client.get("/static/suggest.js").headers["etag"].startswith('"')
+    assert "etag" not in client.get("/nuclide/Cs-137").headers
+    for path in ("/static/suggest.js", "/chart-of-nuclides/", "/chart-of-nuclides/app.js"):         # the files too, each by its own ETag
+        first = client.get(path)
+        again = client.get(path, headers={"If-None-Match": first.headers["etag"]})
+        assert first.headers["etag"].startswith('"') and (first.status_code, again.status_code) == (200, 304), path
+        assert first.headers["cache-control"] == again.headers["cache-control"] == "no-cache", path
 
 
 @apps_built

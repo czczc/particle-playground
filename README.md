@@ -95,6 +95,8 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 Every answer under `/api/` carries a validator (`ETag`) made of the three databases' and the backend code's sizes
 and times of writing, and `Cache-Control: no-cache`: a browser keeps the answer, asks before using it again, and is
 told `304` with no body, and no query run, unless a database was rebuilt or the code updated.
+The scripts and styles, the site's and the apps', are checked the same way, each by its own `ETag`, so an update never
+leaves a browser with a new page and an old script.
 
 The pages are rendered on the server (`playground/templates/`, one stylesheet, with `static/home.css` on top of it for the home page and `static/entry.css` for a nuclide's or a particle's). There are four scripts.
 `static/cross-sections.js` draws a nuclide page's plot of neutron cross sections: it asks for a curve when its
