@@ -1,133 +1,155 @@
-/* Chart of Nuclides: a journal figure. Serif for the text a paper would set, a condensed sans inside the figure. */
+/* Chart of Nuclides: the printed wall chart. White paper, dark ink, the printed charts' colours, one red for the
+   chosen nuclide and where it goes. */
 :root {
-  --ink: #141414;
-  --soft: #5d5d5d;
-  --rule: #1a1a1a;
-  --hair: #c9c9c4;
-  --page: #ffffff;
-  --wash: #f5f4f0;
-  --link: #1648a8;
-  --link-wash: #e9f0fc;
-  --mark: #c8102e;
-  --serif: "STIX Two Text", "Times New Roman", Times, serif;
-  --sans: "Roboto Condensed", "Arial Narrow", Arial, sans-serif;
+  color-scheme: light;
+  --ink: #14242e; --soft: #4b5c67; --line: #c9d4da; --wash: #e6f2fa; --hot: #b3122b; --mine: #6a1fa8;
+  --g: max(16px, 1.6vw);
+  --sans: Archivo, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
-* { box-sizing: border-box; }
+*, ::before, ::after { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
-body { background: var(--page); color: var(--ink); font: 16px/1.4 var(--serif); display: grid; grid-template-rows: auto minmax(0, 1fr); height: 100dvh; overflow: hidden; }
+body { background: #fff; color: var(--ink); font: 16px/1.4 var(--sans); display: flex; flex-direction: column; overflow-x: clip; -webkit-text-size-adjust: 100%; }
 button, input, textarea { font: inherit; color: inherit; }
-:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-code { font: 0.86em ui-monospace, "SF Mono", Menlo, Consolas, monospace; background: var(--wash); padding: 0 0.25em; border-radius: 2px; white-space: nowrap; }
-
-/* ---- running head ---- */
-.top { display: flex; align-items: baseline; gap: 18px; padding: 9px 18px 8px; border-bottom: 1px solid var(--rule); flex-wrap: wrap; }
-.top h1 { font-size: 22px; font-weight: 700; margin: 0; letter-spacing: 0.01em; white-space: nowrap; }
-.top h1 a { color: inherit; text-decoration: none; }
-.tag { margin: 0; font-style: italic; color: var(--soft); font-size: 15px; flex: 1 1 260px; min-width: 0; }
-.find { display: flex; align-items: baseline; gap: 7px; font: 15px var(--sans); position: relative; }
-.find input { width: 190px; border: 0; border-bottom: 1px solid var(--rule); padding: 2px 2px 1px; background: none; font: 15px var(--sans); }
-.find input::placeholder { color: #9a9a96; }
-.suggest { position: absolute; z-index: 4; top: calc(100% + 4px); left: 36px; min-width: 190px; margin: 0; padding: 3px 0; list-style: none; background: var(--page); border: 1px solid var(--rule); }
-.suggest button { display: flex; justify-content: space-between; gap: 14px; width: 100%; border: 0; background: none; padding: 4px 8px; text-align: left; font: 15px var(--sans); color: var(--ink); white-space: nowrap; cursor: pointer; }
-.suggest button:hover, .suggest button:focus-visible { background: var(--link-wash); }
-.suggest span + span { color: var(--soft); font-size: 13px; }
+button { cursor: pointer; }
+a { color: inherit; text-underline-offset: 3px; }
+sup, sub { font-size: 0.66em; line-height: 0; }
+code { font: 0.88em var(--mono); background: var(--wash); padding: 0 0.25em; white-space: nowrap; }
+:focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
 .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#find-msg { position: absolute; top: 100%; left: 36px; font-size: 13px; color: var(--mark); white-space: nowrap; background: var(--page); padding: 1px 4px; z-index: 3; }
-.tools { display: flex; gap: 6px; align-items: baseline; }
-.tools button, .zoom button, dialog .row button, .side .links a, .side button {
-  font: 500 13.5px var(--sans); background: var(--page); border: 1px solid #8d8d88; border-radius: 2px; padding: 3px 9px; cursor: pointer; color: var(--ink); text-decoration: none; min-height: 26px;
-}
-.tools button:hover, .zoom button:hover, dialog .row button:hover, .side .links a:hover, .side button:hover { background: var(--wash); border-color: var(--rule); }
-.copy { position: relative; }
-.tip { position: absolute; top: calc(100% + 4px); right: 0; font: 13px var(--sans); background: var(--ink); color: #fff; padding: 2px 7px; border-radius: 2px; white-space: nowrap; opacity: 0; transition: opacity 0.15s; pointer-events: none; z-index: 4; }
-.tip:not(:empty) { opacity: 1; }
 
-/* ---- the sheet: the figure and the table beside it ---- */
-.sheet { display: grid; grid-template-columns: minmax(0, 1fr) 330px; min-height: 0; }
-.figure { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 8px 6px 10px 12px; }
-.fig { position: relative; flex: 1 1 auto; min-height: 0; }
-#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
-#c:focus-visible { outline-offset: -2px; }
+/* ---- the header, and the row for a formula ---- */
+.top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 8px var(--g); border-bottom: 2px solid var(--ink); position: relative; z-index: 9; }
+.top h1 { margin: 0; font-size: 25px; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; white-space: nowrap; }
+.top h1 a { text-decoration: none; }
+.seg { display: flex; border: 1.5px solid var(--ink); }
+.seg button { border: 0; border-inline-end: 1px solid var(--line); background: #fff; min-height: 38px; padding: 0 11px; font-size: 15px; font-weight: 600; white-space: nowrap; }
+.seg button:last-child { border: 0; }
+.seg button:hover { background: var(--wash); }
+.seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
+.seg button:focus-visible { outline-offset: -3px; }
+.tools { display: flex; gap: 2px; }
+.tools button { border: 0; background: none; min-height: 38px; padding: 0 8px; font-size: 15px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 4px; }
+.tools button:hover { background: var(--wash); text-decoration-color: currentColor; }
+.find { position: relative; margin-inline-start: auto; flex: 0 1 220px; }
+.find input { width: 100%; height: 40px; padding: 0 12px; border: 1.5px solid var(--ink); border-radius: 0; background: #fff; }
+.find input::placeholder, .own input::placeholder { color: #5f6b73; opacity: 1; }
+.find .suggest { position: absolute; z-index: 20; top: 100%; inset-inline: 0; margin: 0; padding: 0; list-style: none; background: #fff; border: 1.5px solid var(--ink); border-top: 0; }
+.suggest button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; background: none; text-align: start; font-weight: 600; white-space: nowrap; }
+.suggest button:hover, .suggest button:focus-visible { background: var(--wash); outline-offset: -3px; }
+.suggest span + span { font-size: 14px; font-weight: 400; }
+#find-msg { position: absolute; top: 100%; inset-inline-start: 0; padding: 2px 6px; background: #fff; color: var(--hot); font-size: 14px; white-space: nowrap; }
+.top .playground-home { padding: 0; border-radius: 0; background: none; color: inherit; font: 14px var(--sans); text-decoration: underline; }
+.own { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px var(--g); border-bottom: 2px solid var(--ink); font-size: 15px; }
+.own label { font-weight: 600; }
+.own input { flex: 0 1 300px; height: 38px; padding: 0 10px; border: 1.5px solid var(--ink); border-radius: 0; background: #fff; font: 15px var(--mono); }
+.own input[aria-invalid="true"] { border-color: var(--hot); }
+.own label + input + datalist + label { margin-inline-start: 8px; }
+#m-own { font-size: 14px; color: var(--soft); }
+#m-own.bad, .msg.bad { color: var(--hot); }
+.linkish { border: 0; background: none; padding: 6px 2px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---- the chart, and beside it the chosen nuclide ---- */
+main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 336px; min-height: 0; }
+.map { position: relative; min-height: 0; }
+#c { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+#c.on { cursor: pointer; }
 #c.drag { cursor: grabbing; }
-.hover { position: absolute; pointer-events: none; font: 13.5px/1.25 var(--sans); background: rgba(255, 255, 255, 0.96); border: 1px solid var(--rule); padding: 3px 7px; white-space: nowrap; z-index: 2; }
-.hover b { font-weight: 700; }
-.zoom { position: absolute; display: flex; gap: 4px; }
-.zoom button { padding: 2px 8px; }
-#z-in, #z-out { width: 28px; padding: 2px 0; font-size: 16px; line-height: 1; }
+#c:focus-visible { outline-offset: -3px; }
+#wait { position: absolute; margin: 0; padding: 24px var(--g); }
+.zoom { position: absolute; inset-inline-end: 12px; inset-block-end: 40px; display: flex; background: #fff; border: 1.5px solid var(--ink); }
+.zoom button { width: 44px; height: 44px; border: 0; background: #fff; font-size: 22px; line-height: 1; }
+.zoom button + button { border-inline-start: 1px solid var(--line); }
+.zoom button:hover { background: var(--wash); }
+aside { display: flex; flex-direction: column; border-inline-start: 2px solid var(--ink); min-height: 0; overflow: auto; }
+aside > * { flex: none; }
+#who { padding: 12px 16px; background: var(--tint, var(--wash)); }
+#who h2 { margin: 0; font-size: 44px; font-weight: 800; letter-spacing: -0.03em; line-height: 1; }
+#who h2 sup { font-size: 0.56em; }
+#who p { margin: 3px 0 0; font-size: 15px; }
+#who a { font-weight: 700; }
+#ways { padding: 10px 16px 6px; }
+#ways h2 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
+#fam { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
+#fam button { border: 1.5px solid var(--line); background: #fff; min-height: 32px; padding: 0 9px; font-size: 14px; font-weight: 600; }
+#fam button:hover { border-color: var(--ink); }
+#fam button[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: #fff; }
+#tab table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
+#tab th { text-align: start; font-weight: 600; font-size: 13px; color: var(--soft); }
+#tab :is(td, th) { padding: 3px 0; border-bottom: 1px solid var(--line); }
+#tab :is(td, th):nth-child(n+3) { text-align: end; }
+#tab td button { border: 0; background: none; padding: 0; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+#tab tbody tr:hover td { background: var(--wash); }
+#tab p { margin: 6px 0 0; font-size: 13.5px; line-height: 1.35; color: var(--soft); }
+#loc { margin-block-start: auto; padding: 8px 16px 12px; }
+#loc canvas { display: block; width: 100%; height: 168px; cursor: move; touch-action: none; }
+#key { display: flex; flex-wrap: wrap; gap: 2px 11px; list-style: none; margin: 4px 0 0; padding: 0; font-size: 13px; }
+#key li { display: flex; align-items: center; gap: 5px; }
+#key i { width: 13px; height: 13px; border: 1px solid rgb(0 0 0 / 0.13); }
+#key .ramp { width: 84px; }
+#units { margin: 4px 0 0; font-size: 13px; line-height: 1.35; color: var(--soft); }
 
-.caption { margin: 8px 6px 0 42px; font-size: 15.5px; line-height: 1.42; text-wrap: pretty; max-width: 1180px; }
-.caption b { font-weight: 700; }
-.slot { font: inherit; color: var(--link); background: none; border: 0; border-bottom: 1px solid var(--link); padding: 0 1px; margin: 0; cursor: pointer; border-radius: 0; }
-.slot:hover, .slot[aria-expanded="true"] { background: var(--link-wash); }
-.slot.formula-text { font: 0.9em ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
-.caption .src { color: var(--soft); }
+/* ---- the export menu and the dialogs ---- */
+.pop { inset: 56px auto auto 50%; margin: 0; padding: 4px; border: 1.5px solid var(--ink); background: #fff; color: var(--ink); }
+@supports (position-area: block-end) { .pop { inset: auto; margin-block-start: 6px; position-area: block-end span-inline-end; position-try-fallbacks: flip-inline; } }
+.pop button { display: flex; gap: 10px; width: 100%; min-height: 40px; align-items: center; padding: 0 12px; border: 0; background: none; text-align: start; font-size: 15px; }
+.pop button:hover { background: var(--wash); }
+.pop button b { min-width: 4.8em; }
+#link-tip:not(:empty) { display: block; padding: 4px 12px 6px; font-size: 14px; font-weight: 600; color: var(--hot); }
+dialog { width: min(760px, 94vw); max-height: 88dvh; padding: 20px 24px 16px; border: 2px solid var(--ink); color: var(--ink); line-height: 1.45; }
+dialog::backdrop { background: rgb(20 36 46 / 0.35); }
+dialog h2 { margin: 0 0 8px; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
+dialog h3 { margin: 16px 0 4px; font-size: 17px; }
+dialog p, dialog ul { margin: 0 0 9px; }
+dialog ul { padding-inline-start: 20px; }
+dialog li { margin-block-end: 4px; }
+dialog textarea { width: 100%; padding: 8px 10px; border: 1.5px solid var(--ink); border-radius: 0; font: 16px/1.4 var(--mono); resize: vertical; }
+dialog .row { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; inset-block-end: -16px; margin-block-start: 12px; padding: 8px 0 4px; background: #fff; }
+dialog .row button { min-height: 40px; padding: 0 14px; border: 1.5px solid var(--ink); background: #fff; font-weight: 600; font-size: 15px; }
+dialog .row button:hover { background: var(--wash); }
+dialog .row .primary, dialog .row .primary:hover { background: var(--ink); color: #fff; }
+.msg { margin: 4px 0; min-height: 1.35em; font-size: 14px; color: var(--soft); }
+.names { columns: 2 280px; column-gap: 24px; margin: 4px 0 10px; font-size: 14.5px; }
+.names div { display: flex; gap: 10px; break-inside: avoid; padding: 2px 0; border-bottom: 1px solid var(--line); }
+.names dt { flex: 0 0 5.5em; }
+.names dd { margin: 0; }
+.calls { margin: 4px 0 10px; font-size: 14.5px; }
+.calls div { padding: 4px 0; border-bottom: 1px solid var(--line); }
+.calls dt { font-weight: 600; }
+.calls dt code { white-space: normal; }
+.calls dd { margin: 0; }
 
-/* ---- the table and panel (d) ---- */
-.side { border-left: 1px solid var(--hair); padding: 12px 16px 16px; overflow-y: auto; min-height: 0; }
-.side h2 { font-size: 15.5px; font-weight: 400; margin: 0 0 6px; line-height: 1.35; }
-.side h2 b { font-weight: 700; }
-.side table { width: 100%; border-collapse: collapse; font: 14px/1.3 var(--sans); border-top: 3px double var(--rule); border-bottom: 3px double var(--rule); }
-.side th, .side td { text-align: left; vertical-align: top; padding: 3px 4px 3px 0; font-weight: 400; }
-.side th { color: var(--soft); width: 39%; padding-right: 8px; }
-.side tr.sep > * { border-top: 1px solid var(--hair); }
-.side tr.lens > * { border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); font-weight: 700; color: var(--ink); }
-.side td small { color: var(--soft); font-size: 12.5px; }
-.side .links { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 16px; }
-.side .how { font-size: 15px; margin: 0 0 10px; }
-.side .how li { margin: 0 0 6px; }
-.side ol.how { padding-left: 20px; }
-#isobar svg { width: 100%; height: auto; display: block; }
-#isobar .pt { cursor: pointer; }
-.side .note { font: 13px/1.35 var(--sans); color: var(--soft); margin: 6px 0 0; }
-
-/* ---- the caption's editors ---- */
-.pop { border: 1px solid var(--rule); background: var(--page); color: var(--ink); padding: 12px 14px 10px; width: min(600px, 94vw); max-height: min(560px, 80vh); overflow: auto; box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.14); font: 14.5px/1.35 var(--sans); }
-@supports (position-area: block-start) {
-  .pop { inset: auto; margin: 6px 0; position-area: block-start span-inline-end; position-try-fallbacks: flip-block, flip-inline, flip-block flip-inline; }
+@media (max-width: 1240px) {
+  .top { column-gap: 10px; }
+  .top h1 { font-size: 21px; }
+  .seg button { padding: 0 7px; font-size: 14px; }
+  .tools button { padding: 0 5px; font-size: 14px; }
+  .find { flex-basis: 140px; }
 }
-.formula label { display: block; font: 15px var(--serif); margin-bottom: 4px; }
-.formula input { width: 100%; font: 15px ui-monospace, "SF Mono", Menlo, Consolas, monospace; padding: 6px 8px; border: 1px solid var(--rule); border-radius: 0; background: var(--page); }
-.formula input[aria-invalid="true"] { border-color: var(--mark); }
-.msg { margin: 4px 0 8px; min-height: 1.35em; font: 13.5px var(--sans); color: var(--soft); }
-.msg.bad { color: var(--mark); }
-.presets { display: grid; grid-template-columns: auto 1fr; gap: 5px 12px; align-items: baseline; }
-.presets .g { font: italic 14.5px var(--serif); color: var(--soft); white-space: nowrap; }
-.presets .items { display: flex; flex-wrap: wrap; gap: 4px 5px; }
-.presets button { font: 14px var(--sans); border: 1px solid var(--hair); background: var(--page); padding: 2px 8px; border-radius: 2px; cursor: pointer; text-align: left; }
-.presets button:hover { border-color: var(--rule); background: var(--wash); }
-.presets button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
-.presets.one { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
-.presets.one button code { background: none; padding: 0; color: var(--link); }
-.names { margin: 10px 0 0; font-size: 13.5px; color: var(--soft); }
-.linkish { font: inherit; color: var(--link); background: none; border: 0; border-bottom: 1px solid var(--link); padding: 0; cursor: pointer; }
-
-dialog { border: 1px solid var(--rule); padding: 20px 24px 16px; width: min(760px, 94vw); max-height: 88vh; box-shadow: 6px 6px 0 rgba(0, 0, 0, 0.16); font: 16px/1.45 var(--serif); color: var(--ink); }
-dialog::backdrop { background: rgba(20, 20, 20, 0.35); }
-dialog h2 { margin: 0 0 8px; font-size: 21px; }
-dialog h3 { margin: 16px 0 4px; font-size: 16.5px; }
-dialog p { margin: 0 0 9px; }
-dialog ul { margin: 0 0 9px; padding-left: 20px; }
-dialog li { margin-bottom: 4px; }
-dialog a { color: var(--link); }
-dialog .row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; position: sticky; bottom: -16px; background: var(--page); padding: 8px 0 4px; }
-dialog .row .primary { background: var(--ink); color: #fff; border-color: var(--ink); }
-dialog textarea { width: 100%; font: 14px/1.4 ui-monospace, "SF Mono", Menlo, Consolas, monospace; padding: 8px; border: 1px solid var(--rule); border-radius: 0; resize: vertical; }
-dialog table.ref { border-collapse: collapse; font: 14px/1.3 var(--sans); width: 100%; border-top: 3px double var(--rule); border-bottom: 3px double var(--rule); margin: 4px 0 10px; }
-dialog table.ref td { padding: 2px 10px 2px 0; vertical-align: top; }
-dialog table.ref td:first-child { white-space: nowrap; }
-
-/* ---- small windows: the page scrolls, the table goes under the figure ---- */
-@media (max-width: 900px) {
-  body { display: block; height: auto; overflow: auto; }
-  .top { gap: 8px 14px; padding: 8px 12px; }
-  .tag { flex-basis: 100%; order: 5; font-size: 14px; }
-  .sheet { display: block; }
-  .figure { padding: 6px 6px 10px; }
-  .fig { height: 74vh; min-height: 420px; flex: none; }
-  .caption { margin-left: 6px; font-size: 15px; }
-  .side { border-left: 0; border-top: 1px solid var(--hair); overflow: visible; }
-  .tools button, .zoom button, .find input { min-height: 36px; }
-  #z-in, #z-out { width: 40px; }
+@media (max-height: 720px) and (min-width: 821px) {
+  #loc canvas { height: 112px; }
+  #who h2 { font-size: 34px; }
 }
-@media (prefers-reduced-motion: reduce) { .tip { transition: none; } }
+
+/* ---- small windows: the page scrolls, the chosen nuclide goes under the chart ---- */
+@media (max-width: 1080px) {                                   /* two rows: the name and Find, then what to show */
+  .top h1 { font-size: 25px; }
+  .find { flex: 1 1 45%; }
+  .seg, .tools { order: 3; }
+}
+@media (max-width: 820px) {
+  html, body { height: auto; }
+  main { display: block; }
+  .map { height: 58dvh; min-height: 360px; }
+  aside { border: 0; border-block-start: 2px solid var(--ink); }
+  .seg { width: 100%; overflow-x: auto; }
+  .seg button { flex: 1 0 auto; min-height: 44px; }
+  .tools { width: 100%; }
+  .tools button { min-height: 44px; padding: 0 12px 0 0; font-size: 15px; }
+  .own input { flex: 1 1 60%; height: 44px; font-size: 16px; }
+  .own label { flex: 1 1 100%; }
+  .own label + input + datalist + label { margin: 0; }
+  #fam button { min-height: 40px; }
+  #tab td { padding: 7px 0; }
+}

@@ -1,4 +1,5 @@
 import json
+import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -219,6 +220,14 @@ def test_apps_are_served_here():
         r = client.get(f"/{folder}/")
         assert r.status_code == 200 and 'class="playground-home' in r.text, folder
     assert client.get("/no-such-app/").status_code == 404
+
+
+def test_chart_of_nuclides_page_has_what_its_script_asks_for():
+    """The chart's page is drawn by its script: every element the script looks up by its id is on the page."""
+    from playground.apps import HERE
+    page = client.get("/chart-of-nuclides/").text
+    asked = set(re.findall(r"""\$\('#([\w-]+)'\)""", (HERE / "chart-of-nuclides" / "app.js").read_text()))
+    assert len(asked) > 30 and not [i for i in sorted(asked) if f'id="{i}"' not in page]
 
 
 @built

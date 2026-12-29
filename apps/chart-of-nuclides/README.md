@@ -12,25 +12,28 @@
 > Find suggests nuclides as you type. The names come from the site (`/api/suggest?kind=nuclide`, shown by the
 > site's `static/suggest.js`); the page keeps those it can open and writes each with its own half-life.
 
-The chart of nuclides as one journal figure whose caption is the controls.
-A link remembers the figure: `index.html#c=Eth(nu,e-)&w=abund>0&p=71Ga`.
+The printed wall chart at reading size. The home page has the whole chart as a map; here the numbers are written in the
+squares, and a chosen nuclide shows where a reaction or its own decay takes it.
+A link remembers the view: `index.html#c=Eth(nu,e-)&w=abund>0&p=71Ga`.
 
 ## What is on the page
 
-- **(a) the chart.** Scroll or pinch to zoom, drag to move. The squares fill in as they grow: name, then half-life and
-  leading mode, then every decay branch with its Q value, isomers, γ lines, mass excess, separation energies.
-  Coloured by decay mode it follows the printed wall charts (black stable, blue β−, red ε/β+, yellow α, green fission);
-  a corner in a second colour is a second mode (small under 5%), a black bar a radioactive nuclide found in nature.
-- **(b), (c) the cuts.** The quantity the chart is coloured by (or the half-life, when the colour is not a number),
-  along the row and the column through the nuclide under the pointer or the pinned one. The points sit under and
-  beside their squares and follow the zoom.
-- **Table I and (d).** Click a square: its numbers, links to its decay chain (`../decay-chains/`), to its neutron
-  capture γ rays (`../capture-skyline/`, for the 260 nuclides CapGam has as a target) and to NuDat's pages, and the
-  mass excess of its isobars.
-- **The caption.** "coloured by …" opens a formula field with a menu; "Shown: …" opens a condition; the scale words
-  switch linear and logarithmic, whole chart and this view; "Add your own nuclides" takes a pasted list.
-- **Export.** SVG and PNG of the figure with its caption (the SVG is the same drawing, written through a second
-  "pen"), CSV of the nuclides shown with the value of the formula, and a link.
+- **The chart.** Drag to move, scroll or pinch for the size of the squares (9 to 230 px). They fill in as they grow:
+  name, then half-life and as many lines as fit. The buttons above choose the lines and the colour: decay, γ lines,
+  neutrons, masses, levels, or a formula. By decay mode the colours follow the printed wall charts (grey stable,
+  blue β−, red ε/β+, yellow α, green fission); a corner in a second colour is a second mode (small under 5%), a dark
+  bar at the top a nuclide found in nature.
+- **Where it goes.** Click a square: the reactions of a neutrino, neutron, proton, α particle or photon on it, or its
+  decays, with Q value and threshold, as a table and in red in the squares they lead to.
+- **The whole chart**, small, with the part in view framed: click or drag there to move.
+- **Your formula** opens a row with the formula and a condition for the nuclides shown.
+- **Your list** takes a pasted list of nuclides, with a number each if there is one; they are ringed.
+- **Export.** The view as SVG (the same drawing, written through a second "pen") or PNG, with its key and a caption;
+  CSV of the nuclides shown with the value the colours stand for; and a link.
+
+In a link `p` is the chosen nuclide, `l` what the squares say, `c` a formula, `w` the condition, `x` the kind of
+reaction, `v` the middle of the view (N, Z) and the side of a square in px. Links made before December 2026, when the
+page was one figure with its caption for controls, still open: of theirs, `s` and `r` (the colour scale) are ignored.
 
 ## Formulas
 
@@ -68,16 +71,16 @@ distribution of 7 December 2026, as read for `decay-chains/`.
   the columns NuDat lists itself (Sn, Sp, S2n, S2p, Qα, Qε, Qβ−, Qβ+): they agree within 1.4 keV over about 3,000
   nuclides each. The threshold is the exact kinematic one for a target at rest; no Coulomb barrier, no selection
   rules. Neutrino capture is to the product's ground state.
-- 807 mass excesses are from systematics. Table I marks them, and `#` marks them in a square; a colour computed
-  from one is not marked.
+- 807 mass excesses are from systematics. `#` marks them in a square, and the reactions and decays that use one; a
+  colour computed from one is not marked.
 - γ lines are per 100 decays of the nuclide: ENSDF's intensity times NuDat's share of the mode. Lines sent out by a
   shorter-lived isomer of the product are included once per decay that feeds it and marked (¹³⁷Cs: 661.66 keV,
   85.1). Kept: lines of at least 1 per 100 decays, or the three strongest; for datasets without a normalization the
   four strongest, marked relative. 1,760 nuclides have lines, 17,006 lines in all.
   Known gap, inherited from the decay-chains lines: where a level below an isomer is also fed promptly, the prompt
   part of its line can be missing (⁹⁹Mo shows 140.51 keV at 78.1 per 100 decays, all of it through ⁹⁹ᵐTc).
-- Colour scales run from the 2nd to the 98th percentile of the nuclides shown. Ramps: matplotlib's viridis and
-  ColorBrewer's red–blue.
+- Colour scales run from the 3rd to the 97th percentile of the nuclides shown; times, cross sections, fission yields
+  and first excited states on a logarithmic scale.
 
 ## Checked
 

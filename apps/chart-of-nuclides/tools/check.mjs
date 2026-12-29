@@ -56,6 +56,8 @@ const near = (a, b, tol) => Math.abs(a - b) <= tol;
   T('br(ec)', '40K', 10.72); T('br(b-)', '40K', 89.28); T('br(a)', '238U', 100); T('br(sf) > 0', '238U', 1); T('br(a)', '137Cs', 0);
   T('at(0, 1, z)', '137Cs', 55); T('at(1, -1, n)', '137Cs', 81); T('has(e2)', '208Pb', 1); T('has(e2)', '137Cs', 0); T('gamma(661.7)', '137Cs', 1); T('gamma(661.7, 0.01)', '137Cs', 0);
   T('max(z, n)', '137Cs', 82); T('abs(-3)', '1H', 3); T('log10(1000)', '1H', 3); T('j', '137Cs', 3.5); T('parity', '14N', 1); T('j', '40K', 4); T('parity', '40K', -1);
+  for (const [f, same] of [['Q(nu,e-n)', 'Q(nu,e-) - at(1,-1,sn)'], ['Q(nu,e-p)', 'Q(nu,e-) - at(1,-1,sp)'], ['Q(nubar,e+n)', 'Q(nubar,e+) - at(-1,1,sn)'], ['Q(n,np)', '-sp']])      // the app's reactions with a nucleon knocked out
+    for (const s of ['40Ar', '56Fe', '208Pb']) ok(near(val(f, s), val(same, s), 0.1), `${f} at ${s}: ${val(f, s)}, and ${same}: ${val(same, s)}`);
   T('M(0,0) + m_n - M(0,1)', '136Xe', val('Q(n,g)', '136Xe')); T('sn > 8 MeV or sp > 8 MeV', '137Cs', 1); T('Z == 55 && N != 82', '137Cs', 0); T('!stable', '137Cs', 1);
   ok(isNaN(val('at(0, 200, z)', '137Cs')), 'at() beyond the chart is not a number'); ok(isNaN(val('e2', '137Cs')), 'no 2+ energy for an odd nucleus');
   const kinds = [['t', 'time'], ['qb - sn', 'energy'], ['fy239 / fy235', ''], ['2 * t', 'time'], ['t > 1 y', 'bool'], ['abund', 'pct'], ['Eth(n,2n)', 'energy'], ['sng', 'barn'], ['z', ''], ['be / a', 'energy']];
