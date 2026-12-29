@@ -495,7 +495,7 @@
     ${[0, 1, 2, 3].map((f) => `<tr><td>${FUEL[f]}</td><td>${sig(n.yi[f], 4)}</td><td>${sig(n.yc[f], 4)}</td><td>${sig(per[f], 4)}</td></tr>`).join('')}</table>
     ${br.length ? `<h3>${n.f ? 'Fitted' : 'Strongest'} branches</h3><table><tr><th>Endpoint, MeV</th><th>Per 100 decays</th><th>Shape</th></tr>${br.map((b) => `<tr><td>${num(b[0] / 1000, 3)}</td><td>${sig(100 * b[1], 4)}</td><td>${['', 'allowed shape', 'first forbidden unique', 'second forbidden unique'][b[2] || 1]}</td></tr>`).join('')}</table>` : ''}
     ${n.l && !n.f && n.b ? `<p><a href="https://www.nndc.bnl.gov/nudat3/decaysearchdirect.jsp?nuc=${n.a}${sym}&amp;unc=NDS" target="_blank" rel="noopener">Decay radiation in NuDat</a></p>` : ''}
-    ${n.l ? `<p><a href="../nuclide/${sym}-${n.a}">Nuclide page</a></p>` : ''}
+    ${n.l ? `<p><a class="ours" href="../nuclide/${sym}-${n.a}">Nuclide page</a></p>` : ''}
     <p><button type="button" id="nuc-clear">Stop marking it</button></p>`;
     $('#nuc-d').showModal();
     const c = $('#nuc-c');

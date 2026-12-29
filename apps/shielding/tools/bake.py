@@ -23,7 +23,7 @@ scattering functions of File 27, and everything outside the energy range.
 The γ rays of neutron capture are CapGam's, from the nuclear database: for each target one dataset, its lines of
 1 keV and more that have an intensity, as CapGam gives them (per 100 captures where the dataset is normalized, else
 relative), and beside them what the page needs to make the energy add up: the neutron separation energy of the
-product (from NIST's atomic masses, as Capture Skyline works it out) and the energy the listed lines carry. Where a
+product (from NIST's atomic masses, as Neutron Captures works it out) and the energy the listed lines carry. Where a
 target has several datasets the one taken is, among those per 100 captures, the one whose lines carry the most
 energy, and if none is normalized the one with the most lines.
 """

@@ -417,7 +417,7 @@ function card() {
   el.className = 'backing';
   el.innerHTML = `<button class="x" data-x aria-label="Put the card away">×</button><canvas class="big"></canvas><h2>${p.html}</h2>${WORDS[p.id] ? `<p class="aka">${WORDS[p.id]}</p>` : ''}<table>${t}</table>` +
     (p.rough ? '<p class="note">A pewter rim marks a range or rough value in the Review. The pin is at the estimate or the middle of the range.</p>' : '') + (p.id === 'S012' || p.id === 'S013' ? '<p class="note">The mass is the K<sup>0</sup> mass.</p>' : '') + (p.cs ? `<p class="note">Numbers for the ${{ '0': 'neutral', '+': 'positive', '1+': 'positive', '2+': 'doubly charged', '-': 'negative', '1-': 'negative' }[p.cs] || 'default'} state.</p>` : '') +
-    `<p class="links"><a href="${hist(p.m.id)}">Mass history</a>${p.w ? `<a href="${hist(p.w.id)}">${p.k === 'T' ? 'lifetime' : 'width'} history</a>` : ''}<a href="../particle/${p.id}">Particle page</a><a href="https://pdglive.lbl.gov/Particle.action?node=${p.id}">pdgLive</a>${p.fl ? `<a href="../particle-flora/index.html#${p.fl}">Decays as a plant</a>` : ''}${th ? `<button data-t="${th.key}">On the ${th.name} thread</button>` : ''}</p>`;
+    `<p class="links"><a class="ours" href="${hist(p.m.id)}">Mass history</a>${p.w ? `<a class="ours" href="${hist(p.w.id)}">${p.k === 'T' ? 'lifetime' : 'width'} history</a>` : ''}<a class="ours" href="../particle/${p.id}">Particle page</a><a href="https://pdglive.lbl.gov/Particle.action?node=${p.id}">pdgLive</a>${p.fl ? `<a class="ours" href="../particle-flora/index.html#${p.fl}">Decays as a plant</a>` : ''}${th ? `<button data-t="${th.key}">On the ${th.name} thread</button>` : ''}</p>`;
   flat(el.querySelector('.big'), p, 46);
 }
 function intro(el) {

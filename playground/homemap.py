@@ -31,14 +31,6 @@ PLACES = [
 WHOLE = "chart-of-nuclides"                                                      # the app that is the map itself
 ISLANDS = ["particle-pins", "particle-flora", "pdg-history", "pdg-playbill"]     # the apps on the particles
 
-# Where the list below the map says each app is.
-WHERE = {
-    "chart-of-nuclides": "The whole map", "capture-skyline": "At gadolinium-157", "shielding": "At lead", "s-process": "Along the valley of stability",
-    "decay-chains": "Down from uranium-238", "reactor-antineutrinos": "At the fission products", "neutron-in-matter": "At argon-40",
-    "stopping-power": "At argon-40", "neutrino-cross-sections": "At argon-40", "hadron-cross-sections": "At the proton",
-    **dict.fromkeys(ISLANDS, "On the particle islands"),
-}
-
 # An app's sign: the path of a drawing 24 units square, stroked.
 SIGNS = {
     "chart-of-nuclides": "M4 20h4v-4h4v-4h4V8h4V4M4 20V4M4 20h16",
@@ -60,6 +52,11 @@ SIGNS = {
     "nuclide": "M4 4h16v16H4zM8 9h3M8 13h8M8 16h6",
     "particle": "M5 3h11l3 3v15H5zM8 9h8M8 13h8M8 17h5",
 }
+
+
+def sign(url: str) -> str:
+    """The sign of the app an address under this site leads to."""
+    return next(path for folder, path in SIGNS.items() if f"/{folder}/" in url)
 
 
 def places() -> list[dict]:
@@ -108,12 +105,23 @@ def slow_capture(nuclides: dict) -> list[tuple[int, int]]:
     return way
 
 
-def land(con: sqlite3.Connection) -> dict:
+def neutrino_masses(pdg: sqlite3.Connection) -> dict:
+    """The masses of ν₁, ν₂ and ν₃ in eV in both orderings with the lightest one massless, from the Review's Δm²₂₁ and
+    Δm²₃₂, and its upper limit from tritium β decay."""
+    value = lambda pdgid, comment="": pdg.execute("SELECT value FROM pdgdata WHERE pdgid = ? AND edition = '2026' AND coalesce(comment, '') = ?",
+                                                  (pdgid, comment)).fetchone()[0]
+    small, normal, inverted = value("S067DM3"), value("S067DM1", "Assuming normal ordering"), value("S067DM1", "Assuming inverted ordering")
+    return {"normal": [0, math.sqrt(small), math.sqrt(small + normal)],
+            "inverted": [math.sqrt(-inverted - small), math.sqrt(-inverted), 0], "limit": value("S066MAE")}
+
+
+def land(con: sqlite3.Connection, pdg: sqlite3.Connection) -> dict:
     """All the page draws. `sym`: the elements' symbols by Z. `nuc`: per nuclide of NuDat [Z, N, its height, its half-life
     as NuDat has it, short]; the height is its mass above the most bound nuclide of the same mass number, MeV, null
     without a mass. `chain`: 238U to lead by its main decays, `slow`: the s-process, `humps`: what fission of 235U makes
     5% or more of, each [Z, N]. `isles`: per pin of Particle Pins with a width or a lifetime that is not a limit
-    [identifier, name, mass in MeV, lifetime in seconds]."""
+    [identifier, name, mass in MeV, lifetime in seconds]; `still`: the same without a lifetime, for those that have only
+    a lower limit on it, the electron and the proton. `nu`: the neutrinos' masses."""
     rows = con.execute("SELECT z, n, me, lt, hs, md, cfy235 FROM chart_of_nuclides_nuclide ORDER BY idx").fetchall()
     nuclides = {(r["z"], r["n"]): r for r in rows}
     lowest: dict[int, float] = {}
@@ -130,5 +138,7 @@ def land(con: sqlite3.Connection) -> dict:
         "chain": walk(nuclides, (92, 146), STABLE - 1),
         "slow": slow_capture(nuclides),
         "humps": [(r["z"], r["n"]) for r in rows if (r["cfy235"] or 0) >= HUMP],
+        "nu": neutrino_masses(pdg),
+        "still": [list(r) for r in con.execute("SELECT pdgid, name, m_value FROM particle_pins_pin WHERE how = 'T' AND w_q = 'L' ORDER BY idx")],
         "isles": [[p["pdgid"], p["name"], p["m_value"], p["w_value"] if p["how"] == "T" else hbar / p["w_value"]] for p in pins],
     }

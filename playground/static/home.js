@@ -127,23 +127,38 @@ for (const [n, zs] of SHELLS) {
   $('.land').append(mark);
 }
 
-// ---- the islands: mass across, lifetime up, both in powers of ten ----
+// ---- the islands: mass across, lifetime up, both in powers of ten, with the stable particles in a band on top ----
+// The masses of the neutrinos are known only as differences of squares, so each ordering is drawn with its lightest one
+// massless, which leaves two on the map.
 
 const text = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
-const mass = (m) => m >= 1000 ? `${+(m / 1000).toPrecision(5)} GeV` : `${+m.toPrecision(5)} MeV`;
-const NAMED = { S004: 'μ', S009: 'π⁰', S017: 'n', S043: 'W', S126: 'H' };
+const mass = (m) => m >= 1000 ? `${+(m / 1000).toPrecision(5)} GeV` : m >= 1 ? `${+m.toPrecision(5)} MeV` : `${+(m * 1000).toPrecision(5)} keV`;
+const NAMED = { S004: ['μ', -1], S009: ['π⁰', -1], S017: ['n', 1], S126: ['H', -1], S003: ['e', 1], S016: ['p', 1] };      // and the side the name is on
 function islands() {
-  const w = isles.clientWidth, h = isles.clientHeight;
+  const w = isles.clientWidth, h = isles.clientHeight, left = 52, band = 40;
   if (!w || !h) return;
   isles.setAttribute('viewBox', `0 0 ${w} ${h}`);
-  const x = (m) => 34 + (Math.log10(m) - 2) / 3.35 * (w - 50), y = (t) => 10 + (4 - Math.log10(t)) / 30 * (h - 34);
-  const spots = D.isles.map(([id, name, m, t]) => ({ id, name, m, x: x(m).toFixed(1), y: y(t).toFixed(1) }));
+  const x = (ev) => +(left + 6 + (Math.log10(ev) + 3) / 15 * (w - left - 26)).toFixed(1), y = (t) => +(band + 8 + (4 - Math.log10(t)) / 30 * (h - band - 30)).toFixed(1);
+  const spots = [...D.isles.map(([id, name, m, t]) => ({ id, name, m, x: x(m * 1e6), y: y(t) })), ...D.still.map(([id, name, m]) => ({ id, name, m, x: x(m * 1e6), y: band / 2 }))];
   const discs = (r, fill) => spots.map((p) => `<circle cx="${p.x}" cy="${p.y}" r="${r}" fill="var(${fill})"/>`).join('');
-  isles.innerHTML = discs(9, '--sea') + discs(5, '--coast') + discs(4, '--slope')
-    + [[100, '100 MeV'], [1e3, '1 GeV'], [1e4, '10 GeV'], [1e5, '100 GeV']].map(([m, s]) => `<text x="${x(m)}" y="${h - 3}" text-anchor="${m === 100 ? 'start' : 'middle'}">${s}</text>`).join('')
-    + [[1, '1 s'], [1e-10, '10⁻¹⁰ s'], [1e-20, '10⁻²⁰ s']].map(([t, s]) => `<path d="M0 ${y(t)}H${w}" stroke="var(--ink)" stroke-width="0.5" opacity="0.35"/><text x="${w - 2}" y="${y(t) - 4}" text-anchor="end">${s}</text>`).join('')
-    + spots.map((p) => `<a href="${root}/particle/${p.id}" tabindex="-1"><circle cx="${p.x}" cy="${p.y}" r="6" fill="transparent"><title>${text(p.name)}, ${mass(p.m)}</title></circle></a>`).join('')
-    + spots.filter((p) => NAMED[p.id]).map((p) => p.id === 'S043' ? `<text class="known" x="${p.x - 10}" y="${p.y - 8}" text-anchor="end">W</text>` : `<text class="known" x="${+p.x + 9}" y="${+p.y + 4}">${NAMED[p.id]}</text>`).join('');
+  const rows = [['normal', 0, 11], ['inverted', 2, 29]].map(([order, lightest, at]) => {
+    const seen = D.nu[order].map((m, i) => ({ m, i })).filter(({ i }) => i !== lightest), last = seen.at(-1);
+    const names = order === 'normal' ? [['ν₂', x(seen[0].m) - 7, 'end'], ['ν₃', x(last.m) + 7, 'start']] : [['ν₁ν₂', x(seen[0].m) - 7, 'end']];
+    return seen.map(({ m, i }) => `<circle class="assumed" cx="${x(m)}" cy="${at}" r="3.5"><title>ν${'₁₂₃'[i]}, ${(m * 1000).toPrecision(3)} meV</title></circle>`).join('')
+      + names.map(([name, at0, anchor]) => `<text class="known" x="${at0}" y="${at + 4.5}" text-anchor="${anchor}">${name}</text>`).join('')
+      + `<text x="${x(D.nu.limit) + 9}" y="${at + 4.5}">${order}${w > 480 ? ' ordering' : ''}, m${'₁₂₃'[lightest]} = 0</text>`;
+  }).join('');
+  isles.innerHTML = `<rect class="stable" x="${left}" y="0" width="${w - left}" height="${band}"/><text x="${left - 6}" y="${band / 2 + 4.5}" text-anchor="end">stable</text>`
+    + [[1, '1 s'], [1e-10, '10⁻¹⁰ s'], [1e-20, '10⁻²⁰ s']].map(([t, s]) => `<path d="M${left} ${y(t)}H${w}" stroke="var(--ink)" stroke-width="0.5" opacity="0.35"/><text x="${left - 6}" y="${y(t) + 4.5}" text-anchor="end">${s}</text>`).join('')
+    + [[1e-3, '1 meV'], [1, '1 eV'], [1e3, '1 keV'], [1e6, '1 MeV'], [1e9, '1 GeV'], [1e12, '1 TeV']].map(([ev, s]) => `<path d="M${x(ev)} ${h - 20}v4" stroke="var(--ink)"/><text x="${x(ev)}" y="${h - 3}" text-anchor="middle">${s}</text>`).join('')
+    + `<path d="M${x(D.nu.limit)} 0V${band + 14}" stroke="var(--ink)" stroke-dasharray="3 2"/><text x="${x(D.nu.limit) + 9}" y="${band + 14}">m &lt; ${D.nu.limit} eV</text>`
+    + rows + discs(7, '--sea') + discs(4, '--coast') + discs(3, '--slope')
+    + spots.map((p) => `<a href="${root}/particle/${p.id}" tabindex="-1"><circle cx="${p.x}" cy="${p.y}" r="5" fill="transparent"><title>${text(p.name)}, ${mass(p.m)}</title></circle></a>`).join('')
+    + spots.filter((p) => NAMED[p.id]).map(({ id, x, y }) => {
+      const [name, side] = w > 480 || id !== 'S126' ? NAMED[id] : ['H', 1];
+      return `<text class="known" x="${x + 8 * side}" y="${y + 4.5}" text-anchor="${side < 0 ? 'end' : 'start'}">${name}</text>`;
+    }).join('')
+    + (w > 480 ? `<text class="known" x="${x(172.6e9) + 8}" y="${y(4e-25) + 4.5}">W Z t</text>` : '');
 }
 
 // ---- what is under the pointer ----

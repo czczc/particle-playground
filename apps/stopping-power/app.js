@@ -424,7 +424,7 @@
         + (M.minimum ? ` (PDG table ${fig(M.minimum)} MeV cm²/g at ${energy(M.minimum_t)})` : '')],
     ];
     if (M.critical) rows.push(['Muon critical energy (PDG table)', energy(M.critical)]);
-    if (M.name !== 'own') rows.push(['More', el('a', { href: `../material/${encodeURIComponent(M.name)}` }, 'Material page')]);
+    if (M.name !== 'own') rows.push(['More', el('a', { class: 'ours', href: `../material/${encodeURIComponent(M.name)}` }, 'Material page')]);
     $('#mat').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
   }
 

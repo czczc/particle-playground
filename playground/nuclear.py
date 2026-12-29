@@ -202,10 +202,10 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
     out["links"] = {
         "Chart of Nuclides": f"{apps.address('chart-of-nuclides', root)}#p={a}{sym}",
         "Decay Chains": f"{apps.address('decay-chains', root)}#{a}{sym}" if any(s["decay_modes"] for s in out["states"]) else None,
-        "Capture Skyline": f"{apps.address('capture-skyline', root)}#n={sym}{a}"
+        "Neutron Captures": f"{apps.address('capture-skyline', root)}#n={sym}{a}"
         if con.execute("SELECT 1 FROM capgam_dataset WHERE target_id = ?", (nid,)).fetchone() else None,
-        "NuDat: levels and gammas": f"{NUDAT}/getdataset.jsp?nucleus={plain}&unc=NDS" if "canGetLH" in links else None,
-        "NuDat: decay radiation": f"{NUDAT}/decaysearchdirect.jsp?nuc={plain}&unc=NDS" if "canGetDI" in links else None,
+        "NuDat levels and gammas": f"{NUDAT}/getdataset.jsp?nucleus={plain}&unc=NDS" if "canGetLH" in links else None,
+        "NuDat decay radiation": f"{NUDAT}/decaysearchdirect.jsp?nuc={plain}&unc=NDS" if "canGetDI" in links else None,
     }
     return out
 

@@ -463,7 +463,7 @@
   /* ---------- one thread, told ---------- */
   const matAt = tr => k => (world.kind === 'wall' ? world.layers[tr.layer[k]].mat : world.mat);
   function capLink(iso) {
-    return C.IDX.cap.includes(iso.sym + iso.a) ? ' <a href="../capture-skyline/index.html#n=' + iso.sym + iso.a + '">Its γ rays</a>' : '';
+    return C.IDX.cap.includes(iso.sym + iso.a) ? ' <a class="ours" href="../capture-skyline/index.html#n=' + iso.sym + iso.a + '">Its γ rays</a>' : '';
   }
   function pageLink(iso) {
     return '<a href="../nuclide/' + iso.sym + '-' + iso.a + '">' + iso.name + '</a>';

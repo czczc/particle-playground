@@ -1,4 +1,4 @@
-"""What Capture Skyline asks the API for as it starts: CapGam's datasets and NIST's isotope table, packed for the page.
+"""What Neutron Captures asks the API for as it starts: CapGam's datasets and NIST's isotope table, packed for the page.
 
 Nothing is changed on the way: energies are kept as the evaluator wrote them ("4745.0 8"), intensities as CapGam
 gives them. One thing is worked out: the neutron separation energy of each product, from NIST's atomic masses.

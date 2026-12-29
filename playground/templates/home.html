@@ -53,7 +53,7 @@
     </nav>
     <aside class="islands" aria-labelledby="islands">
       <h2 id="islands">The particle islands</h2>
-      <svg role="img" aria-label="The particles by mass and lifetime"></svg>
+      <svg role="img" aria-label="The particles by mass and lifetime, and the neutrino masses in both orderings"></svg>
       <nav aria-label="The apps on the particles">
         {%- for folder in map.ISLANDS %}
         {{ go(folder) }}
@@ -78,7 +78,7 @@
     {%- for folder, a in apps.items() %}
     <li>{{ sign(folder) }}<div><a href="{{ a.url }}">{{ a.title }}</a>
       <p>{{ a.line }}</p>
-      <p class="from">{{ map.WHERE[folder] }}. {{ a.data }}</p></div></li>
+      <p class="from">{{ a.data }}</p></div></li>
     {%- endfor %}
     <li>{{ sign("nuclide") }}<div><a href="{{ root }}/nuclide/Cs-137">Nuclide pages</a>
       <p>Half-life, isomers, levels, decay radiation, neutron cross sections and fission yields.</p>
@@ -95,7 +95,3 @@
   </ul>
 </section>
 {% endblock %}
-{% block counts %}
-
-  <p>{{ "{:,}".format(about.gammas) }} gamma rays from the National Nuclear Data Center and {{ "{:,}".format(about.measurements) }} measurements from the Particle Data Group.</p>
-{%- endblock %}

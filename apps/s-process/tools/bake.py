@@ -240,7 +240,7 @@ CREATE TABLE s_process_nuclide (
     kadonis TEXT,                      -- JSON: KADoNiS at 30 keV [mb, its uncertainty, T theoretical | C calculated], the column
                                        -- printed beside the ENDF values in Pritychenko and Mughabghab, Nucl. Data Sheets 113
                                        -- (2012) 3120, Table XI (KADoNiS as downloaded on 7 April 2010)
-    tower INTEGER NOT NULL             -- 1 if Capture Skyline has a tower for it
+    tower INTEGER NOT NULL             -- 1 if Neutron Captures has a tower for it
 )""")
     db.executemany('INSERT INTO s_process_info VALUES (?, ?)', [(k, text(v)) for k, v in info.items()])
     db.executemany('INSERT INTO s_process_element VALUES (?, ?, ?, ?, ?)',

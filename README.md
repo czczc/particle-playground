@@ -16,10 +16,10 @@ What changed on moving here:
 
 - none has a data file of its own. Each asks the API for its whole set as it starts
   (`static/app-data.js` is the few lines every such page begins with), and four ask for more as they go: Decay
-  Chains its γ and α lines, Capture Skyline its level schemes, PDG History its particles, A Neutron in Matter
+  Chains its γ and α lines, Neutron Captures its level schemes, PDG History its particles, A Neutron in Matter
   its elements. So they need the site running, and do not work opened as files from disk;
 - what an app's own script (`apps/<folder>/tools/`) works out from the databases is stored as tables in
-  `data/apps.sqlite`; what is the source data repacked (Capture Skyline's datasets, PDG History's entries) the API
+  `data/apps.sqlite`; what is the source data repacked (Neutron Captures' datasets, PDG History's entries) the API
   reads from the source database when asked;
 - the two apps on neutron cross sections are built from Los Alamos's tables themselves, which hold more than
   the database keeps of them (below);
@@ -85,7 +85,7 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/api/hadron-cross-sections/data` | for Hadron Cross Sections: every measured point (beam momentum and its bin, cross section, errors, reference) of nine beams on 29 targets, set by set, with the PDG's fit of 2016, each target's material and density, and each nucleus's rms charge radius |
 | `/api/neutrino-cross-sections/data` | for Neutrino Cross Sections: the constants its calculations take, the deep-inelastic cross sections on a nucleon from 50 GeV to 5 × 10¹¹ GeV as Cooper-Sarkar, Mertsch and Sarkar calculated them, five materials with their atoms, GENIE's cross sections on their six nuclei by kind of interaction from 100 MeV to 912 GeV, MARLEY's strengths of ⁴⁰Ar → ⁴⁰K, and every measured point (neutrino energy and its bin, the value as the source gives it, errors, reference), set by set |
 | `/api/decay-chains/nuclides`, `/api/decay-chains/lines?states=`, `/api/decay-chains/lines/near?energy=&window=&kind=&least=` | for Decay Chains: every nuclide with its half-life, modes, isomers and isomer feeding; the γ and α lines of the decays of the states asked for; the lines near an energy |
-| `/api/capture-skyline/datasets`, `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Capture Skyline: every CapGam dataset with its lines, cross section and the product's neutron separation energy, packed from the CapGam and NIST tables; the level schemes there are, in brief; one of them whole |
+| `/api/capture-skyline/datasets`, `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Neutron Captures: every CapGam dataset with its lines, cross section and the product's neutron separation energy, packed from the CapGam and NIST tables; the level schemes there are, in brief; one of them whole |
 | `/api/pdg-history/index`, `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: the tree of identifiers; every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
 | `/api/pdg-playbill/bill` | for Who Measured the Book: the Listings' measurements counted by technique code, year and field, and who holds the Summary Table's values |
 | `/api/particle-flora/table` | for A Flora of the Particle Table: the Particles app's table with the PDG's masses, widths and branching fractions where it has them |
@@ -176,7 +176,7 @@ Not loaded: the other reaction datasets, comments, and particle and Q-value reco
 `ensdf_dataset.history` holds each dataset's history records (evaluators, publication, literature cutoff).
 
 **CapGam** (https://www.nndc.bnl.gov/capgam/), thermal-neutron capture gamma rays, from its REST API; and
-**NIST**'s isotope table (relative atomic masses and isotopic compositions), which Capture Skyline needs.
+**NIST**'s isotope table (relative atomic masses and isotopic compositions), which Neutron Captures needs.
 
 | Table | Rows | What |
 |---|---|---|

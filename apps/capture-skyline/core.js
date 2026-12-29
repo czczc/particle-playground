@@ -1,4 +1,4 @@
-/* Capture Skyline: everything that is not drawing. Reads window.CAPGAM (the site's /api/capture-skyline/datasets), exposes window.CORE.
+/* Neutron Captures: everything that is not drawing. Reads window.CAPGAM (the site's /api/capture-skyline/datasets), exposes window.CORE.
    Also runs under node for tools/check.mjs. */
 (function (root) {
   'use strict';

@@ -40,8 +40,6 @@
 .intro .status { font-size: 0.94rem; }
 .intro .status:empty { display: none; }
 
-.sign { flex: none; display: inline-grid; place-items: center; inline-size: 26px; block-size: 26px; border-radius: 6px; background: var(--deep); color: #fff; }
-.sign svg { inline-size: 73%; block-size: 73%; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
 .go { display: flex; align-items: center; gap: 0.5rem; min-block-size: clamp(27px, 4.6cqh, 32px); font-weight: 600; font-size: clamp(0.84rem, min(2.3cqh, 1.35cqw), 1rem); line-height: 1.1; white-space: nowrap; color: var(--ink); text-decoration: none; }
 .go:hover { text-decoration: underline; text-decoration-thickness: 2px; }
 .go:hover .sign { background: var(--mark); }
@@ -59,7 +57,9 @@
 .home .islands h2 { font: 800 clamp(0.9rem, 2.5cqh, 1.12rem)/1.2 var(--text); margin: 0; }
 .islands > svg { flex: 1; min-block-size: 0; inline-size: 100%; margin-block: 2px 4px; }
 .islands text { font: 13px var(--text); fill: var(--ink); }
-.islands .known { font-weight: 800; }
+.islands .known { font-weight: 800; paint-order: stroke; stroke: var(--sea); stroke-width: 3px; stroke-linejoin: round; }
+.islands .stable { fill: var(--sea); }
+.islands .assumed { fill: #fff; stroke: var(--coast); stroke-width: 2; }
 .islands nav { display: grid; grid-template-columns: auto auto; column-gap: 0.9rem; }
 
 .tip { position: absolute; z-index: 5; max-inline-size: 17rem; padding: 0.45rem 0.7rem; background: var(--deep); color: #fff; font-size: 0.875rem; line-height: 1.35; pointer-events: none; }
@@ -89,7 +89,6 @@
 .things p { margin: 0.25rem 0 0; font-size: 0.94rem; line-height: 1.42; }
 .things .from { color: var(--muted); font-size: 0.85rem; margin-block-start: 0.2rem; }
 .home .site-footer { background: var(--deep); color: #eaf6f8; border: 0; }
-.home .site-footer p { max-inline-size: 110ch; }
 
 /* ---- where the names do not fit on the land: the land, then every app in a grid, then the islands ---- */
 @media not (min-width: 67.5rem) {

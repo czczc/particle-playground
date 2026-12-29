@@ -95,6 +95,7 @@ def spin_html(text: str | None) -> Markup:
 
 templates.env.filters["spin"] = spin_html
 templates.env.filters["sentence"] = materials.sentence
+templates.env.filters["sign"] = homemap.sign
 
 
 def nuclear_db():
@@ -133,9 +134,7 @@ def about() -> dict:
         "pdg_citation": re.sub(r"<[^>]+>", "", info["citation"]), "pdg_license": info["license"],
         "nuclides": count(n, "SELECT count(*) FROM nuclide"),
         "levels": count(n, "SELECT count(*) FROM ensdf_level l JOIN ensdf_dataset d ON d.id = l.dataset_id WHERE d.kind = 'adopted'"),
-        "gammas": count(n, "SELECT count(*) FROM ensdf_gamma"),
         "particles": count(p, "SELECT count(*) FROM pdgid WHERE data_type = 'PART'"),
-        "measurements": count(p, "SELECT count(*) FROM pdgmeasurement"),
     }
     n.close(), p.close()
     return out
@@ -306,7 +305,7 @@ def api_chain_lines_near(energy: float, window: float, kind: str = Query("g", pa
 
 @app.get("/api/capture-skyline/datasets")
 def api_skyline(con: sqlite3.Connection = Depends(nuclear_db)) -> Response:
-    """Capture Skyline: every CapGam dataset as the app has it, read from the CapGam and NIST tables. `ds`, per
+    """Neutron Captures: every CapGam dataset as the app has it, read from the CapGam and NIST tables. `ds`, per
     dataset: the target (`z`, `a`, `sym`), CapGam's names and link, `xs` the thermal capture cross section in barns,
     `nr` ENSDF's normalization, `sn` the neutron separation energy of the product in keV (worked out from NIST's
     masses), `ab` the target's abundance, and its lines in order of energy: `e` the energies as written joined by
@@ -317,14 +316,14 @@ def api_skyline(con: sqlite3.Connection = Depends(nuclear_db)) -> Response:
 
 @app.get("/api/capture-skyline/levels")
 def api_capture_schemes(con: sqlite3.Connection = Depends(app_db)) -> dict[str, list[int]]:
-    """Capture Skyline: the level schemes there are, by CapGam's name for the dataset: [levels, capture state,
+    """Neutron Captures: the level schemes there are, by CapGam's name for the dataset: [levels, capture state,
     ground state], the two states by their place among the levels, −1 where the dataset has none."""
     return appdata.capture_schemes(con)
 
 
 @app.get("/api/capture-skyline/levels/{file}")
 def api_capture_scheme(file: str, con: sqlite3.Connection = Depends(app_db)) -> dict:
-    """Capture Skyline: the level scheme of one dataset (`2H_1H-N-G-E-THERMAL`), from the ENSDF dataset CapGam is
+    """Neutron Captures: the level scheme of one dataset (`2H_1H-N-G-E-THERMAL`), from the ENSDF dataset CapGam is
     made from. `lv`: levels [keV, energy as written, spin and parity, 1 if doubtful]. `g`: the γ rays under a level
     [from, to, energy as written, RI, conversion coefficient, share], levels by their place in `lv`. `cap`, `gs`: the
     capture state and the ground state. `nr`: photons per 100 captures = RI × nr. `un`: γ records under no level."""
@@ -415,7 +414,7 @@ def api_reactor(con: sqlite3.Connection = Depends(app_db)) -> Response:
 def api_neutron_index(con: sqlite3.Connection = Depends(app_db)) -> dict:
     """A Neutron in Matter: the elements it has cross sections for (ENDF/B-VIII.1 at 293.6 K, from Los Alamos's Lib81).
     `el`, per element symbol: `z`, `name`, `sum` of the natural abundances in percent, `iso` [A, abundance in percent,
-    atomic mass in u] and `w` the atomic weight that follows. `cap`: the nuclides Capture Skyline has γ rays for.
+    atomic mass in u] and `w` the atomic weight that follows. `cap`: the nuclides Neutron Captures has γ rays for.
     `angE`: the energies in eV of the elastic angle tables. `tol`: how closely the thinned curves follow the library."""
     return appdata.neutron_index(con)
 
@@ -476,7 +475,7 @@ def api_sprocess(con: sqlite3.Connection = Depends(app_db)) -> Response:
     2020). Each of `nuc`: [Z, A, half-life in seconds (null: stable, or longer than 10¹² y), the half-life as NuDat
     prints it, the decays followed [dZ, dA, share], the Maxwellian-averaged (n,γ) cross section in mb at each `kT`
     (ENDF/B-VIII.1 at 293.6 K; null: no evaluation), its solar abundance, 1 if the path can reach it, its isomers
-    living over an hour, KADoNiS at 30 keV [mb, uncertainty, T theoretical or C calculated], 1 if Capture Skyline
+    living over an hour, KADoNiS at 30 keV [mb, uncertainty, T theoretical or C calculated], 1 if Neutron Captures
     has a tower for it]."""
     return Response(json.dumps(appdata.sprocess(con), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
 
@@ -531,11 +530,11 @@ def api_stopping_muons(name: str, con: sqlite3.Connection = Depends(app_db)) -> 
 
 
 @app.get("/api/home/map")
-def api_home_map(con: sqlite3.Connection = Depends(app_db)) -> dict:
+def api_home_map(con: sqlite3.Connection = Depends(app_db), pdg: sqlite3.Connection = Depends(pdg_db)) -> dict:
     """The home page's map: every nuclide with its height above the most bound one of its mass number (MeV) and its
     half-life, the ways of the s-process and of 238U's decay, what fission of 235U makes most of, and the particles by
-    mass and lifetime."""
-    return homemap.land(con)
+    mass and lifetime, with the neutrinos' masses in both orderings."""
+    return homemap.land(con, pdg)
 
 
 # ---- pages ----

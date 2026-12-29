@@ -12,7 +12,7 @@ APPS = [
     # (folder, title, one line, data)
     ("chart-of-nuclides", "Chart of Nuclides", "A wall chart with half-lives, γ lines, cross sections or masses in the squares, and the products of reactions.", "NuDat 3, ENSDF"),
     ("decay-chains", "Decay Chains", "Decay network of any nuclide or isomer with branchings, energies and γ lines.", "NuDat 3, ENSDF"),
-    ("capture-skyline", "Capture Skyline", "Thermal-neutron capture γ rays drawn as a city at night.", "CapGam, ENSDF"),
+    ("capture-skyline", "Neutron Captures", "Thermal-neutron capture γ rays drawn as a city at night.", "CapGam, ENSDF"),
     ("reactor-antineutrinos", "Reactor Antineutrinos", "The reactor antineutrino spectrum by fission product.", "ENDF/B-VIII.1"),
     ("neutron-in-matter", "A Neutron in Matter", "Release neutrons in any material and follow their paths.", "ENDF/B-VIII.1"),
     ("s-process", "The s-process", "Slow neutron capture from iron to lead compared with solar abundances.", "ENDF/B-VIII.1"),

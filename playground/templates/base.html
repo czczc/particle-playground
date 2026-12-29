@@ -25,9 +25,16 @@
 {% block main %}{% endblock %}
 </main>
 <footer class="site-footer">
-{%- block counts %}{% endblock %}
-  <p>Nuclear data from the National Nuclear Data Center at Brookhaven. NuDat 3 ({{ about.nudat }}), ENSDF ({{ about.ensdf }}) and {{ about.endf }} fission yields and decay data. Neutron cross sections from {{ about.endf }} processed by Los Alamos at 293.6 K (Lib81, {{ about.lib81 }}).</p>
-  <p>Particle data from {{ about.pdg_citation }}, {{ about.pdg_license }}.</p>
+  <p>© 2026 Chao Zhang. A personal project.</p>
+  <details>
+    <summary>Data sources</summary>
+    <ul>
+      <li><a href="https://www.nndc.bnl.gov/nudat3/">NuDat 3</a> ({{ about.nudat }}) and <a href="https://www.nndc.bnl.gov/ensdf/">ENSDF</a> ({{ about.ensdf }}), National Nuclear Data Center</li>
+      <li><a href="https://www.nndc.bnl.gov/endf-releases/?version=B-VIII.1">{{ about.endf }}</a>, with neutron cross sections processed by Los Alamos at 293.6 K (<a href="https://nucleardata.lanl.gov/ace/lib81">Lib81</a>, {{ about.lib81 }})</li>
+      <li><a href="https://pdg.lbl.gov/">Review of Particle Physics</a>, {{ about.pdg_citation }}, {{ about.pdg_license }}</li>
+    </ul>
+    <p>The copyright notice covers this site and not the data.</p>
+  </details>
 </footer>
 </body>
 </html>

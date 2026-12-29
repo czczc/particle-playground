@@ -9,7 +9,7 @@ API for (/api/neutron-in-matter/...), from LANL's Lib81 (ENDF/B-VIII.1 neutron s
 Sources: https://nucleardata.lanl.gov/ace/lib81 and https://nucleardata.lanl.gov/ace/endf81sab
 (both released 2025-09-11; tables ending .10c and .70t are at 293.6 K). The tables of the platinum isotopes
 and of 180mTa are those of the erratum Pt-Ta-Lib81 (2026-06-15).
-Which nuclides: every one in NIST's table of isotopic compositions (as Capture Skyline has it from the
+Which nuclides: every one in NIST's table of isotopic compositions (as Neutron Captures has it from the
 nuclear database, with its abundances; element names as the Chart of Nuclides has them in the apps'
 database, so that app is built first), plus tritium. NuDat's own abundances were not used: its chart file has 8.84% for 126Te (NIST 18.84%)
 and none for 148Sm. 180Ta in nature is the isomer, Lib81's 1073180. For each, on a thinned copy of the library's own energy grid (1e-5 eV to 20 MeV):

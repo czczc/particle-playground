@@ -71,7 +71,7 @@ def particle(con: sqlite3.Connection, pdgid: str, root: str = "") -> dict:
         "properties": properties, "decays": decays, "drawn": scheme.modes(decays), "n_measurements": measurements,
         "links": {
             "Particle Pins": f"{apps.address('particle-pins', root)}#p={pdgid}" if mass else None,
-            "PDG History: the mass": f"{apps.address('pdg-history', root)}#q={mass}" if mass else None,
+            "PDG History": f"{apps.address('pdg-history', root)}#q={mass}" if mass else None,
             "A Flora of the Particle Table": f"{apps.address('particle-flora', root)}#{mcid}" if mcid else None,
             "pdgLive": f"https://pdglive.lbl.gov/view/{pdgid}",
         },

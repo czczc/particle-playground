@@ -14,8 +14,13 @@
   <h1 style="--letters: {{ x.name|length }}">{% block entry_name %}{% endblock %}</h1>
   {% block facts %}{% endblock %}
   <nav aria-label="On this page"><ul class="contents">{% block contents %}{% endblock %}</ul></nav>
-  <ul class="elsewhere">
-    {%- for label, url in x.links.items() if url %}
+  <ul class="opens" aria-label="Apps">
+    {%- for label, url in x.links.items() if url and not url.startswith("http") %}
+    <li><a href="{{ url }}"><span class="sign"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ url|sign }}"/></svg></span>{{ label }}</a></li>
+    {%- endfor %}
+  </ul>
+  <ul class="elsewhere" aria-label="Other sites">
+    {%- for label, url in x.links.items() if url and url.startswith("http") %}
     <li><a href="{{ url }}">{{ label }}</a></li>
     {%- endfor %}
   </ul>

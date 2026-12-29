@@ -258,7 +258,7 @@ db.execute('CREATE TABLE chart_of_nuclides_nuclide (   -- one row per nuclide of
     sys INTEGER NOT NULL,              -- 1 if the mass is from systematics
     iso TEXT NOT NULL,                 -- JSON: isomers [[keV, half-life, spin and parity, log10 s, modes, half-life short], ...]
     lab TEXT NOT NULL,                 -- where it was discovered
-    lnk INTEGER NOT NULL,              -- pages there are: 1 NuDat levels, 2 NuDat decay radiation, 4 a tower in Capture Skyline
+    lnk INTEGER NOT NULL,              -- pages there are: 1 NuDat levels, 2 NuDat decay radiation, 4 a tower in Neutron Captures
     g TEXT NOT NULL                    -- JSON: gamma lines [[keV, photons per 100 decays, 0 prompt | 1 from a shorter-lived isomer
                                        -- of the product | 2 relative only], ...], from Decay Chains' lines
 )""")

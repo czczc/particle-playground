@@ -1,4 +1,4 @@
-/* Capture Skyline: the drawing and the controls. The numbers come from core.js. */
+/* Neutron Captures: the drawing and the controls. The numbers come from core.js. */
 (function () {
   'use strict';
   const { C, DS, fmtTok, fmtNum, fmtXs, ratio, books, findNucleus, findLines, nearestLine, parseMaterial, mix } = window.CORE;

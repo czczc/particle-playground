@@ -119,7 +119,7 @@
       '<< /Length ' + stream.length + ' >>\nstream\n' + stream + '\nendstream',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Courier /Encoding /WinAnsiEncoding >>',
       '<< /Type /Font /Subtype /Type1 /BaseFont /Courier-Bold /Encoding /WinAnsiEncoding >>',
-      '<< /Title ' + str('Level scheme of ' + L.name) + ' /Creator (Capture Skyline) >>',
+      '<< /Title ' + str('Level scheme of ' + L.name) + ' /Creator (Neutron Captures) >>',
     ];
     let out = '%PDF-1.4\n'; const at = [];
     objs.forEach((o, i) => { at.push(out.length); out += (i + 1) + ' 0 obj\n' + o + '\nendobj\n'; });

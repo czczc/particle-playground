@@ -245,7 +245,7 @@
     u.iso.forEach((s, i) => { if (i + 1 !== st.s) rows.push([`Isomer, ${s[0]} keV`, `${s[1]}${s[2] ? ', ' + s[2] : ''}${s[4] ? '' : ' (not followed)'}`]); });
     if (u.me != null) rows.push(['Mass excess', `${u.meSyst ? '≈ ' : ''}${E.keV(u.me + st.e)} keV`]);
     if (sa) rows.push(['Specific activity', `${E.count(sa)} Bq/g`]);
-    const links = [u.z ? `<a href="../nuclide/${u.sym}-${u.a}">Nuclide page</a>` : '',
+    const links = [u.z ? `<a class="ours" href="../nuclide/${u.sym}-${u.a}">Nuclide page</a>` : '',
       u.z && u.hasLevels ? `<a href="https://www.nndc.bnl.gov/nudat3/getdataset.jsp?nucleus=${u.a}${u.sym}&amp;unc=NDS" target="_blank" rel="noopener">NuDat levels and gammas</a>` : '',
       u.z && u.hasDecay ? `<a href="https://www.nndc.bnl.gov/nudat3/decaysearchdirect.jsp?nuc=${u.a}${u.sym}&amp;unc=NDS" target="_blank" rel="noopener">NuDat decay radiation</a>` : ''].join('');
     box.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><h2>${nameHTML(st)}</h2><p class="zn">Z = ${u.z}, N = ${u.n}</p>

@@ -30,7 +30,7 @@ def chain_lines_near(con: sqlite3.Connection, kind: str, energy: float, window: 
 
 
 def capture_schemes(con: sqlite3.Connection) -> dict[str, list[int]]:
-    """Every level scheme Capture Skyline has, in brief: {CapGam's file name: [levels, capture state, ground state]},
+    """Every level scheme Neutron Captures has, in brief: {CapGam's file name: [levels, capture state, ground state]},
     the two states by their place among the levels, -1 where the dataset has none."""
     return {r[0]: list(r[1:]) for r in con.execute(
         "SELECT s.file, (SELECT count(*) FROM capture_skyline_level l WHERE l.file = s.file), s.cap, s.gs FROM capture_skyline_scheme s")}
@@ -229,7 +229,7 @@ def sprocess(con: sqlite3.Connection) -> dict:
     el, nuc}. el: symbol -> [Z, solar abundance (Si = 1e6), its 1 sigma]. A nuc row: [Z, A, half-life in s or null,
     half-life as NuDat prints it, decays followed [[dZ, dA, share]], Maxwellian-averaged (n,gamma) cross section in mb
     at each kT or null, solar abundance, 1 if the path from 56Fe can reach it, isomers living over an hour, KADoNiS at
-    30 keV [mb, uncertainty, flag] or null, 1 if Capture Skyline has a tower for it]."""
+    30 keV [mb, uncertainty, flag] or null, 1 if Neutron Captures has a tower for it]."""
     out = {k: json.loads(v) for k, v in con.execute("SELECT name, value FROM s_process_info")}
     elements = con.execute("SELECT * FROM s_process_element ORDER BY z").fetchall()
     load = lambda v: None if v is None else json.loads(v)

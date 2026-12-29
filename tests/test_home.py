@@ -17,7 +17,7 @@ apps_built = pytest.mark.skipif(not (NUCLEAR.exists() and APPDATA.exists()), rea
 def test_every_app_has_one_place_and_a_sign():
     placed = [folder for p in homemap.PLACES for folder in p[-1]] + homemap.ISLANDS + [homemap.WHOLE]
     folders = [folder for folder, *_ in APPS]
-    assert sorted(placed) == sorted(folders) == sorted(homemap.WHERE)
+    assert sorted(placed) == sorted(folders)
     assert set(folders) <= set(homemap.SIGNS)
 
 
@@ -70,5 +70,26 @@ def test_the_islands_are_the_particles_with_a_mass_and_a_lifetime():
     assert isles["S017"][0] == "n" and isles["S017"][2] == pytest.approx(878.3, abs=0.2)
     assert isles["S044"][1] == pytest.approx(91187.9, abs=0.2) and isles["S044"][2] == pytest.approx(6.582119569e-22 / 2495.5)
     assert "S003" not in isles and "S016" not in isles                            # only limits on the electron and the proton
+    assert client.get("/api/home/map").json()["still"] == [["S003", "e", pytest.approx(0.51099895)], ["S016", "p", pytest.approx(938.2720894)]]
     limits = connect(APPDATA).execute("SELECT count(*) FROM particle_pins_pin WHERE w_value IS NULL OR w_q IN ('U', 'L')").fetchone()[0]
     assert len(isles) == connect(APPDATA).execute("SELECT count(*) FROM particle_pins_pin").fetchone()[0] - limits
+
+
+@apps_built
+def test_the_neutrino_masses_give_back_the_splittings():
+    nu = client.get("/api/home/map").json()["nu"]
+    for order, larger in (("normal", 2.445e-3), ("inverted", -2.52e-3)):             # Δm²₃₂ of the 2026 Review, eV²
+        m1, m2, m3 = nu[order]
+        assert min(m1, m2, m3) == 0
+        assert m2 ** 2 - m1 ** 2 == pytest.approx(7.60e-5, rel=0.002) and m3 ** 2 - m2 ** 2 == pytest.approx(larger, rel=0.003)
+    assert nu["limit"] == 0.45
+
+
+@built
+def test_the_footer_and_the_links_out():
+    text = client.get("/nuclide/Cs-137").text
+    footer = text[text.index("<footer"):]
+    assert "© 2026 Chao Zhang" in footer and footer.index("<details>") < footer.index("NuDat 3") < footer.index("</details>")
+    apps, others = text[text.index('class="opens"'):text.index('class="elsewhere"')], text[text.index('class="elsewhere"'):text.index('class="data"')]
+    assert "Decay Chains" in apps and "http" not in apps
+    assert "NuDat levels and gammas" in others and others.count("<a ") == others.count('href="http') == 2

@@ -357,8 +357,8 @@
     $('#sheet-ch-note').textContent = zero ? `${zero} more ${zero === 1 ? 'is' : 'are'} listed with branching ratio 0 and ${zero === 1 ? 'is' : 'are'} not drawn.` : '';
     if (p.live.some(c => c.src)) $('#sheet-ch-note').textContent += ' PDG values are used where available. The other channels are scaled so that all add to 1.';
     const pin = p.src && !/^Q00[1-5]$|^S011$/.test(p.src.id);
-    $('#sheet-links').innerHTML = (p.src ? `<a href="../particle/${p.src.id}">Particle page</a>` : '') +
-      (pin ? `<a href="../particle-pins/index.html#p=${p.src.id}">Particle Pins</a>` : '') +
+    $('#sheet-links').innerHTML = (p.src ? `<a class="ours" href="../particle/${p.src.id}">Particle page</a>` : '') +
+      (pin ? `<a class="ours" href="../particle-pins/index.html#p=${p.src.id}">Particle Pins</a>` : '') +
       `<a href="${APP}${p.pdg}/" target="_blank" rel="noopener">Row in the Particles app</a>` +
       (p.dec.length ? `<a href="${APP}${p.pdg}/decays/" target="_blank" rel="noopener">Decay list there</a>` : '');
     $('#mount-note').innerHTML = isPlant
