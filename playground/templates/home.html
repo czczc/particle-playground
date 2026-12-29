@@ -16,10 +16,11 @@
 <section class="first" aria-label="Map of the nuclides, with the apps on it">
   <div class="map" data-map="{{ root }}/api/home/map" data-frame='{{ map.FRAME|tojson }}' data-root="{{ root }}">
     <div class="intro">
-      <p>{{ "{:,}".format(about.nuclides) }} nuclides and {{ about.particles }} particles to look up, and {{ apps|length }} apps to explore them.</p>
+      <p>{{ "{:,}".format(about.nuclides) }} nuclides, {{ materials }} materials and {{ about.particles }} particles to look up, and {{ apps|length }} apps to explore them.</p>
       <p class="try">Point at the map to find a nuclide, or try
         <a href="{{ root }}/nuclide/Cs-137">{{ "137Cs"|nuclide }}</a>,
         <a href="{{ root }}/nuclide/K-40">{{ "40K"|nuclide }}</a>,
+        <a href="{{ root }}/material/argon_liquid">liquid argon</a>,
         <a href="{{ root }}/particle/S010">K<sup>±</sup></a>,
         <a href="{{ root }}/particle/S126">the Higgs boson</a>
         or <a href="{{ root }}/search?q=1460.8+keV">a 1460.8 keV γ ray</a>.</p>
@@ -82,6 +83,12 @@
     <li>{{ sign("nuclide") }}<div><a href="{{ root }}/nuclide/Cs-137">Nuclide pages</a>
       <p>Half-life, isomers, levels, decay radiation, neutron cross sections and fission yields.</p>
       <p class="from">Example {{ "137Cs"|nuclide }}</p></div></li>
+    <li>{{ sign("element") }}<div><a href="{{ root }}/element/Ar">Element pages</a>
+      <p>Isotopes by half-life and abundance, thermal neutron cross sections, and materials that contain the element.</p>
+      <p class="from">Example argon</p></div></li>
+    <li>{{ sign("material") }}<div><a href="{{ root }}/material/argon_liquid">Material pages</a>
+      <p>Density, radiation length, and how far photons, neutrons, electrons, muons and protons go.</p>
+      <p class="from">Example liquid argon</p></div></li>
     <li>{{ sign("particle") }}<div><a href="{{ root }}/particle/S010">Particle pages</a>
       <p>Summary Table values and decay modes from the Review of Particle Physics.</p>
       <p class="from">Example K<sup>±</sup></p></div></li>

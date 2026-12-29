@@ -1,0 +1,102 @@
+{% extends "entry.html" %}
+{% block title %}{{ x.title|sentence }} · {% endblock %}
+{% block description %}{{ x.title|sentence }}. Density, composition, radiation length, stopping power, and how far photons, neutrons, electrons, muons and protons go in it.{% endblock %}
+{% block entry_name %}{{ x.title|sentence }}{% endblock %}
+{% block facts %}
+  <p>{% if x.formula %}{{ x.formula }}, {% endif %}{{ x.state }}</p>
+  <dl>
+    <div><dt>Density</dt><dd>{{ x.density_text }} g/cm³</dd></div>
+    <div><dt>Radiation length</dt><dd>{{ "%.4g"|format(x.x0) }} g/cm² <span class="aside">{{ x.x0_text }}</span></dd></div>
+    {% if x.minimum %}<div><dt>Minimum ionization</dt><dd>{{ x.minimum }} MeV cm²/g <span class="aside">{{ "%.3g"|format(x.minimum * x.density) }} MeV/cm</span></dd></div>{% endif %}
+    <div><dt>Critical energy of an electron</dt><dd>{{ "%.4g"|format(x.critical) }} MeV</dd></div>
+    <div><dt>Molière radius</dt><dd>{{ "%.4g"|format(x.moliere) }} g/cm² <span class="aside">{{ x.moliere_text }}</span></dd></div>
+  </dl>
+{% endblock %}
+{% block contents %}
+    <li><a href="#made">Composition</a> <span>{{ x.parts|length }}</span></li>
+    <li><a href="#charged">Charged particles</a></li>
+    {%- if x.photons %}<li><a href="#photons">Photons</a></li>{% endif %}
+    {%- if x.neutrons %}<li><a href="#neutrons">Neutrons</a></li>{% endif %}
+{% endblock %}
+{% block data %}
+<figure class="figure" hidden>
+  <ul class="xs-legend" aria-live="polite"></ul>
+  <div class="drawing" tabindex="0" role="group" aria-label="Distances against energy. Left and right arrows move the reading line."></div>
+  <figcaption>Mean free path of photons and neutrons, and range of electrons, muons and protons. {% if not x.neutrons %}ENDF/B-VIII.1 as used here has no neutron data for {{ "it" if x.parts|length == 1 else "one of its elements" }}. {% endif %}{% if x.bound %}Hydrogen is bound for slow neutrons. {% elif x.neutrons %}For slow neutrons the atoms are treated as free. {% endif %}Electron ranges end at the critical energy, where showers begin.</figcaption>
+</figure>
+<script type="application/json" id="drawn">{"figure": "distances", "x0": {{ (x.x0 / x.density)|tojson }}, "curves": {{ x.curves|tojson }}}</script>
+<script type="module" src="{{ root }}/static/matter.js"></script>
+
+<section aria-labelledby="made">
+  <h2 id="made">Composition</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-made">
+  <table>
+    <caption id="c-made">From the PDG</caption>
+    <thead><tr><th>Element</th><th>Mass, %</th><th>Atoms, %</th></tr></thead>
+    <tbody>
+    {% for p in x.parts %}
+    <tr><th><a href="{{ root }}/element/{{ p.symbol }}">{{ p.name|sentence }}</a></th><td class="num">{{ p.mass }}</td><td class="num">{{ p.atoms }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section aria-labelledby="charged">
+  <h2 id="charged">Charged particles</h2>
+  <dl class="pairs wide">
+    <div><dt>Mean excitation energy</dt><dd>{{ "%g"|format(x.i_ev) }} eV</dd></div>
+    <div><dt>Z/A</dt><dd>{{ "%.5g"|format(x.z_over_a) }} mol/g</dd></div>
+    {% if x.muon_critical %}<div><dt>Critical energy of a muon</dt><dd>{{ "%.4g"|format(x.muon_critical) }} GeV</dd></div>{% endif %}
+  </dl>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-ranges">
+  <table>
+    <caption id="c-ranges">Range by kinetic energy</caption>
+    <thead><tr><th>MeV</th><th>Electron</th><th>Muon</th><th>Proton</th></tr></thead>
+    <tbody>
+    {% for r in x.ranges %}
+    <tr><th class="num">{{ r[0] }}</th>{% for v in r[1:] %}<td class="num">{{ v }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="source">Density, excitation energy, minimum ionization{% if x.muon_critical %}, muon ranges and the muon's critical energy{% endif %} are from the PDG. The radiation length (Tsai's formula), the electron's critical energy (Rossi's definition), the Molière radius and the other ranges are calculated here.</p>
+</section>
+
+{% if x.photons %}
+<section aria-labelledby="photons">
+  <h2 id="photons">Photons</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-photons">
+  <table>
+    <caption id="c-photons">Attenuation and the share of each interaction</caption>
+    <thead><tr><th>Energy, keV</th><th></th><th>Attenuation, cm²/g</th><th>Mean free path</th><th>Half-value layer</th><th>Photoelectric, %</th><th>Compton, %</th><th>Pair, %</th><th>Coherent, %</th></tr></thead>
+    <tbody>
+    {% for p in x.photons %}
+    <tr><th class="num">{{ p.energy }}</th><td>{{ p.known }}</td><td class="num">{{ p.mu }}</td><td class="num">{{ p.free }}</td><td class="num">{{ p.half }}</td>{% for s in p.shares %}<td class="num">{{ s }}</td>{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="source">From ENDF/B-VIII.1 photo-atomic data.</p>
+</section>
+{% endif %}
+
+{% if x.neutrons %}
+<section aria-labelledby="neutrons">
+  <h2 id="neutrons">Neutrons</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-neutrons">
+  <table>
+    <caption id="c-neutrons">Mean free path to any collision and to absorption</caption>
+    <thead><tr><th>Energy</th><th>Mean free path</th><th>To absorption</th><th>Absorbed per collision, %</th></tr></thead>
+    <tbody>
+    {% for n in x.neutrons %}
+    <tr><th>{{ n.energy }}</th><td class="num">{{ n.free }}</td><td class="num">{{ n.absorbed }}</td><td class="num">{{ n.share }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p>Thermal neutrons are absorbed by {% for a in x.absorbers %}<a href="{{ root }}/nuclide/{{ a.slug }}">{{ a.name|nuclide }}</a> ({{ a.share }}%){% if not loop.last %}, {% endif %}{% endfor %}.</p>
+  <p class="source">From ENDF/B-VIII.1 at 293.6 K (Lib81), with natural isotopes.</p>
+</section>
+{% endif %}
+{% endblock %}

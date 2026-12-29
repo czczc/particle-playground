@@ -6,7 +6,7 @@
 {% block entry_name %}{{ x.name|nuclide }}{% endblock %}
 {% block facts %}
   {%- set ground = x.states[0] if x.states else none %}
-  <p>Z = {{ x.z }}, N = {{ x.n }}</p>
+  <p>Z = {{ x.z }}, N = {{ x.n }}{% if x.z %}, <a href="{{ root }}/element/{{ x.symbol }}">element {{ x.symbol }}</a>{% endif %}</p>
   <dl>
     {% if ground %}
     {% if ground.half_life %}<div><dt>Half-life</dt><dd>{{ ground.half_life }}</dd></div>{% endif %}

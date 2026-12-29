@@ -4,6 +4,7 @@ import re
 import sqlite3
 from functools import lru_cache
 from pathlib import Path
+from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
@@ -11,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
-from . import appdata, capture, fmt, history, homemap, nuclear, particles, scheme
+from . import appdata, capture, fmt, history, homemap, materials, nuclear, particles, scheme
 from .apps import APPS, HERE as APPS_DIR, address
 from .data import APPDATA, NUCLEAR, PDG, connect
 
@@ -93,6 +94,7 @@ def spin_html(text: str | None) -> Markup:
 
 
 templates.env.filters["spin"] = spin_html
+templates.env.filters["sentence"] = materials.sentence
 
 
 def nuclear_db():
@@ -224,24 +226,52 @@ def api_particle(request: Request, name: str, con: sqlite3.Connection = Depends(
     return particles.particle(con, the_particle(name, con), prefix(request))
 
 
+@app.get("/api/element/{name}")
+def api_element(request: Request, name: str) -> dict:
+    """An element by symbol, name or Z: its weight and radiation length (g/cm2), NuDat's isotopes, the natural ones with
+    their cross sections for thermal neutrons in barns, its radioisotopes that live a day or longer, and the PDG's
+    materials made of it."""
+    if e := materials.find_element(name):
+        return materials.element(e["z"]) | {"links": materials.element_links(materials.element(e["z"]), prefix(request))}
+    raise HTTPException(404, f"No element {name!r}")
+
+
+@app.get("/api/material/{name}")
+def api_material(request: Request, name: str) -> dict:
+    """A material of the PDG's Atomic and Nuclear Properties of Materials (`argon_liquid`): composition, radiation length
+    `x0` and Moliere radius (g/cm2), an electron's critical energy (MeV), and `curves`, per particle [energies in MeV,
+    lengths in cm]: the mean free path of a photon and a neutron, the range of an electron, a muon and a proton."""
+    if m := materials.find_material(name):
+        x = materials.material(m["name"])
+        return x | {"links": materials.links(x, prefix(request))}
+    raise HTTPException(404, f"No material {name!r}")
+
+
 @app.get("/api/suggest")
 def api_suggest(request: Request, q: str, limit: int = 8, kind: str | None = Query(None, pattern="^nuclide$"),
                 n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)) -> list[dict]:
-    """What a few typed characters could become, each with the page it leads to: nuclides (cs, 137, cs13),
-    particles (K, pi, 321), or an energy in keV. A particle name typed exactly comes first.
+    """What a few typed characters could become, each with the page it leads to: nuclides (cs, 137, cs13), elements and
+    materials (argon, NaI), particles (K, pi, 321), or an energy in keV. A particle name typed exactly comes first.
     With `kind=nuclide`, nuclides only: an app's own box for a nuclide asks that way."""
     root = prefix(request)
     if kind == "nuclide":
         return [x for x in nuclear.suggest(n, q, root, limit + 2) if x["kind"] == "nuclide"][:limit]      # past the two elements
     found = particles.suggest(p, q, root)
     first = [x for x in found if x.pop("exact")]
-    return (first + nuclear.suggest(n, q, root) + [x for x in found if x not in first])[:limit]
+    return (first + nuclear.suggest(n, q, root) + materials.suggest(q, root) + [x for x in found if x not in first])[:limit]
+
+
+def found(q: str, n: sqlite3.Connection, p: sqlite3.Connection) -> dict:
+    return nuclear.search(n, q) | {
+        "elements": [{k: e[k] for k in ("z", "symbol", "name")} for e in materials.search_elements(q)],
+        "materials": [materials.listed(m) for m in materials.search_materials(q)], "particles": particles.search(p, q)}
 
 
 @app.get("/api/search")
 def api_search(q: str, n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)) -> dict:
-    """Nuclides by name or element, gamma rays and beta-minus endpoints by energy, particles by name."""
-    return nuclear.search(n, q) | {"particles": particles.search(p, q)}
+    """Elements and materials by name, nuclides by name or element, gamma rays and beta-minus endpoints by energy,
+    particles by name."""
+    return found(q, n, p)
 
 
 # ---- JSON for the apps: what each asks for as it goes ----
@@ -513,13 +543,12 @@ def api_home_map(con: sqlite3.Connection = Depends(app_db)) -> dict:
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def home(request: Request):
     listed = {folder: {"url": address(folder, prefix(request)), "title": title, "line": line, "data": data} for folder, title, line, data in APPS}
-    return page(request, "home.html", apps=listed, places=homemap.places(), map=homemap)
+    return page(request, "home.html", apps=listed, places=homemap.places(), map=homemap, materials=len(materials.materials()))
 
 
 @app.get("/search", response_class=HTMLResponse, include_in_schema=False)
 def search(request: Request, q: str = "", n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)):
-    found = nuclear.search(n, q) | {"particles": particles.search(p, q)}
-    return page(request, "search.html", q=q, found=found)
+    return page(request, "search.html", q=q, found=found(q, n, p))
 
 
 @app.get("/nuclide/{name}", response_class=HTMLResponse, include_in_schema=False)
@@ -543,6 +572,28 @@ def particle(request: Request, name: str, con: sqlite3.Connection = Depends(pdg_
         return RedirectResponse(f"{prefix(request)}/particle/{pdgid}")
     x = particles.particle(con, pdgid, prefix(request))
     return page(request, "particle.html", x=x, facts=particles.facts(x["properties"]), listed=scheme.listed(x["decays"]))
+
+
+@app.get("/element/{name}", response_class=HTMLResponse, include_in_schema=False)
+def element(request: Request, name: str):
+    e = materials.find_element(name)
+    if e is None:
+        return page(request, "missing.html", 404, what=f"an element called “{name}”", q=name)
+    if name != e["symbol"]:
+        return RedirectResponse(f"{prefix(request)}/element/{e['symbol']}")
+    x = materials.element(e["z"])
+    return page(request, "element.html", x=x | {"links": materials.element_links(x, prefix(request))})
+
+
+@app.get("/material/{name}", response_class=HTMLResponse, include_in_schema=False)
+def material(request: Request, name: str):
+    m = materials.find_material(name)
+    if m is None:
+        return page(request, "missing.html", 404, what=f"a material called “{name}”", q=name)
+    if name != m["name"]:
+        return RedirectResponse(f"{prefix(request)}/material/{quote(m['name'])}")
+    x = materials.material(name)
+    return page(request, "material.html", x=x | {"name": x["title"], "links": materials.links(x, prefix(request))})
 
 
 @app.get("/favicon.ico", include_in_schema=False)

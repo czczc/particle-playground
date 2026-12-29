@@ -55,6 +55,8 @@ SIGNS = {
     "particle-flora": "M12 21V9M12 14l-6-5M12 12l6-5M12 9V4M6 9V6M18 7V4",
     "pdg-history": "M3 4v17h18M6 8h4v6h4v3h6",
     "pdg-playbill": "M5 3h14v18H5zM8 8h8M8 12h8M10 16h4",
+    "element": "M4 20h16M6 20v-4M10 20V9M14 20V5M18 20v-8",
+    "material": "M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8",
     "nuclide": "M4 4h16v16H4zM8 9h3M8 13h8M8 16h6",
     "particle": "M5 3h11l3 3v15H5zM8 9h8M8 13h8M8 17h5",
 }

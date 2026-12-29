@@ -1,0 +1,378 @@
+"""The pages of the elements and of the materials: finding them, and what each page shows. The materials are those of the
+PDG's Atomic and Nuclear Properties of Materials, as the Stopping Power app has them; the photon cross sections are
+Shielding's, the neutron ones A Neutron in Matter's."""
+import json
+import math
+import re
+import sqlite3
+from functools import lru_cache
+from urllib.parse import quote
+
+from . import apps, fmt, passage
+from .data import APPDATA, connect
+
+SUBSCRIPTS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+AMERICAN = {"aluminium": "aluminum", "caesium": "cesium", "sulfur": "sulphur"}      # another spelling to be found by
+# What people call a material that its title does not say.
+ALIASES = {
+    "argon_liquid": "LAr", "xenon_liquid_Xe": "LXe", "krypton_liquid_Kr": "LKr", "neon_liquid": "LNe", "helium_liquid": "LHe", "hydrogen_liquid": "LH2",
+    "nitrogen_liquid": "LN2", "oxygen_liquid": "LO2", "polyimide_film": "kapton", "polymethylmethacrylate_acrylic": "PMMA plexiglas lucite perspex",
+    "polyvinyltoluene": "plastic scintillator PVT", "polytetrafluoroethylene_Teflon": "PTFE", "lead_tungstate": "PWO", "lutetium_silicon_oxide": "LSO",
+    "gadolinium_silicate": "GSO", "yttrium_aluminum_oxide_1": "YAP", "yttrium_aluminum_oxide_2": "YAG", "lutetium_aluminum_oxide_1": "LuAP",
+    "lutetium_aluminum_oxide_2": "LuAG", "deuterium_dioxide_liquid": "deuterium oxide", "carbon_tetrafluoride": "CF4", "borosilicate_glass_Pyrex_Corning_7740": "pyrex",
+    "heavymet_in_ATLAS_calorimeter": "tungsten alloy", "polyethylene": "poly HDPE", "shielding_concrete": "concrete",
+}
+# Titles the file has otherwise than a page should: abbreviated, misprinted, or not in the shape titled() reads.
+RENAMED = {
+    "a-150_tissue-equivalent_plastic": ("A-150 tissue-equivalent plastic", ""), "b-100_Bone-equivalent_plastic": ("B-100 bone-equivalent plastic", ""),
+    "ag_halides_in_phot_emulsion": ("silver halides in photographic emulsion", ""), "naphtalene": ("naphthalene", "C₁₀H₈"),
+    "12-dichloroethane": ("1,2-dichloroethane", "C₂H₄Cl₂"), "ethyl_cellulose": ("ethyl cellulose", "(C₁₂H₂₂O₅)n"), "lithium_carbonate": ("lithium carbonate", "Li₂CO₃"),
+    "glucose_dextrose_monohydrate": ("glucose (dextrose monohydrate)", "C₆H₁₂O₆·H₂O"), "valine": ("valine", "C₅H₁₁NO₂"),
+    "Nylon_type_11_Rilsan": ("Nylon type 11 (Rilsan)", "(C₁₁H₂₁ON)n"), "paraffin": ("paraffin", "CH₃(CH₂)₂₃CH₃"),
+    "polyvinyltoluene": ("polyvinyltoluene", "(CH₃C₆H₄CHCH₂)n"), "polycarbonate_Lexan": ("polycarbonate (Lexan)", "(OC₆H₄C(CH₃)₂C₆H₄OCO)n"),
+    "cellulose_nitrate": ("cellulose nitrate", ""), "gypsum_plaster_of_Paris": ("gypsum", "CaSO₄·2H₂O"), "polyvinylidene_fluoride": ("polyvinylidene fluoride", "(CH₂CF₂)n"),
+    "parylene": ("parylene", "(CH₂C₆H₄CH₂)n"), "polyvinyl_alcohol": ("polyvinyl alcohol", "(C₂H₃OH)n"), "polyvinyl_butyral": ("polyvinyl butyral", "(C₈H₁₃O₂)n"),
+    "polyvinylchloride_PVC": ("polyvinylchloride (PVC)", "(CH₂CHCl)n"), "bismuth_silicate_BSO": ("bismuth silicate (BSO)", "(Bi₂O₃)₂(SiO₂)₃"),
+    "rubber_butyl": ("butyl rubber", "(C₄H₈)n"), "rubber_natural": ("natural rubber", "(C₅H₈)n"), "rubber_neoprene": ("neoprene rubber", "(C₄H₅Cl)n"),
+    "viton_fluoroelastomer": ("viton fluoroelastomer", "(C₅H₂F₈)n"), "silica_aerogel": ("silica aerogel (0.2 g/cm³)", ""),
+    "heavymet_in_Rochester_gamma_stop": ("heavymet in Rochester gamma stop", ""), "deuterium_dioxide_liquid": ("heavy water", "D₂O"),
+    "water_vapor": ("water vapor", "H₂O"), "water_ice": ("ice", "H₂O"), "lead_glass_SF5": ("lead glass SF5", ""),
+    "UD_rock": ("UD rock", ""), "LMP_rock": ("LMP rock", ""), "UM_rock": ("UM rock", ""),
+}
+UNLISTED = {"bubble_chamber_H_liquid", "water_as_calc_from_steam_to_check_code", "nonsense"}     # the file's checks of its own code
+DEUTERIUM = {"deuterium_gas", "deuterium_liquid", "deuterium_dioxide_liquid"}      # their hydrogen is 2H
+HEAVY = 2.014101778                                                                  # its atomic mass, u
+BOUND = {"water_liquid": "h2o", "polyethylene": "poly"}                              # hydrogen's thermal scattering is known as bound in these
+MUON, PROTON = 105.6583755, 938.27208943                                             # MeV
+
+
+# ---- the lists, read once ----
+
+@lru_cache
+def elements() -> dict[int, dict]:
+    """Z -> {z, symbol, name, a}: `a` the atomic weight, None where there is none."""
+    con = connect(APPDATA)
+    weights = dict(con.execute("SELECT z, weight FROM stopping_power_atom"))
+    out = {r["z"]: {"z": r["z"], "symbol": r["symbol"], "name": r["name"], "a": weights.get(r["z"])}
+           for r in con.execute("SELECT z, symbol, name FROM chart_of_nuclides_element WHERE z > 0 ORDER BY z")}
+    con.close()
+    return out
+
+
+def titled(title: str, symbols: set[str]) -> tuple[str, str]:
+    """A PDG title as a name and a formula: "argon liquid (Ar)" is liquid argon, Ar."""
+    title = title.replace("$\\cdot$", "·").replace("std rock", "standard rock")
+    made = re.compile(r"(?:%s|[()\[\]₀-₉0-9.·\- ]|n)+" % "|".join(sorted(symbols | {"D"}, key=len, reverse=True)))
+    name, formula = title, ""
+    for m in re.finditer(r"(?<=[\s(\[])[(\[]*[A-Z]", title):
+        rest = title[m.start():]
+        if made.fullmatch(rest):
+            name, formula = title[:m.start()], rest.strip()
+            break
+    formula = formula.strip(". ")
+    while formula and formula.count(")") > formula.count("("):          # a bracket around the formula, or one too many in the file
+        formula = formula[:-1] if formula.endswith(")") else formula.replace(")", "", 1)
+    while formula and formula.count("]") > formula.count("["):
+        formula = formula[:-1]
+    for a, b in ("()", "[]"):
+        while formula.startswith(a) and formula.endswith(b) and closes(formula, a, b):
+            formula = formula[1:-1]
+    name = re.sub(r"\s+", " ", re.sub(r"[\s(\[,]+$", "", name))
+    name += ")" * (name.count("(") - name.count(")"))
+    if m := re.fullmatch(r"(?:Liquid (.+)|(.+) liquid|(.+) \(liquid\))", name):
+        name = "liquid " + next(filter(None, m.groups()))
+    return name, formula
+
+
+def closes(text: str, a: str, b: str) -> bool:
+    """Whether the bracket a text begins with is closed only by its last character."""
+    depth = 0
+    for k, c in enumerate(text):
+        depth += (c == a) - (c == b)
+        if not depth:
+            return k == len(text) - 1
+    return False
+
+
+@lru_cache
+def materials() -> dict[str, dict]:
+    """The PDG's name for a material -> its row, with `title` and `formula` for the page, `parts` (its elements by mass:
+    `z`, `atoms` in the formula, `w`, atomic weight `a`), the density effect `fit`, and `words` to be found by."""
+    con = connect(APPDATA)
+    symbols, parts, out = {e["symbol"] for e in elements().values()}, {}, {}
+    for r in con.execute("SELECT material_id, z, atoms, weight FROM stopping_power_element ORDER BY material_id, sort"):
+        parts.setdefault(r["material_id"], []).append({"z": r["z"], "atoms": r["atoms"], "w": r["weight"], "a": elements()[r["z"]]["a"]})
+    for r in con.execute("SELECT * FROM stopping_power_material ORDER BY id"):
+        if r["name"] in UNLISTED:
+            continue
+        name, formula = RENAMED.get(r["name"]) or titled(r["title"], symbols)
+        m = dict(r) | {"title": name, "formula": formula, "parts": parts[r["id"]], "z": parts[r["id"]][0]["z"] if len(parts[r["id"]]) == 1 else None}
+        if m["name"] in DEUTERIUM:
+            m["parts"] = [p | ({"a": HEAVY, "isotope": 2} if p["z"] == 1 else {}) for p in m["parts"]]
+        m["fit"] = passage.fitted(m)
+        known = elements()[m["z"]]["name"] if m["z"] else ""
+        text = f"{name} {formula} {r['name'].replace('_', ' ')} {ALIASES.get(r['name'], '')} {known} {AMERICAN.get(known, '')}"
+        m["words"] = words(text) + [words(formula.replace("(", "").replace(")", ""))[0]] if formula else words(text)
+        out[r["name"]] = m
+    con.close()
+    return out
+
+
+def words(text: str) -> list[str]:
+    return re.findall(r"[a-z0-9]+", text.translate(SUBSCRIPTS).lower()) or [""]
+
+
+# ---- finding ----
+
+def find_element(text: str) -> dict | None:
+    """By symbol, name or Z."""
+    t = text.strip().lower()
+    for e in elements().values():
+        if t in (e["symbol"].lower(), e["name"], AMERICAN.get(e["name"]), str(e["z"])):
+            return e
+    return None
+
+
+def find_material(text: str) -> dict | None:
+    """By the PDG's name for it (argon_liquid), or by a title or another name that is one material's alone."""
+    if m := materials().get(text):
+        return m
+    t = words(text.replace("_", " "))
+    exact = [m for m in materials().values() if t in (words(m["title"]), words(ALIASES.get(m["name"], "")))]
+    return exact[0] if len(exact) == 1 else None
+
+
+def search_elements(q: str) -> list[dict]:
+    """The element of that symbol or name, or those whose name begins with the text."""
+    t = q.strip().lower()
+    if not re.fullmatch(r"[a-z]+", t):
+        return []
+    if e := find_element(t):
+        return [e]
+    return [e for e in elements().values() if len(t) > 2 and (e["name"].startswith(t) or AMERICAN.get(e["name"], "").startswith(t))]
+
+
+def search_materials(q: str, limit: int = 40) -> list[dict]:
+    """Materials with a word that begins with each word asked for; first those whose own name does, the shorter first."""
+    t = words(q)
+    if not any(re.search("[a-z]", w) for w in t) or len(q.strip()) < 2 or re.search(r"[+±*]|-\s*$", q):         # K+ is a particle
+        return []
+    out = []
+    for m in materials().values():
+        if all(any(w.startswith(a) for w in m["words"]) for a in t):
+            own = words(m["title"])
+            whole = all(a in m["words"] for a in t)
+            out.append((not whole, not any(w.startswith(t[0]) for w in own), len(m["parts"]), len(m["title"]), m["id"], m))
+    if len("".join(t)) < 3:                          # two letters begin too many words: only a whole one counts (Pb, LN2)
+        out = [x for x in out if not x[0]]
+    return [x[-1] for x in sorted(out, key=lambda x: x[:-1])[:limit]]
+
+
+def listed(m: dict) -> dict:
+    """A material as a list shows it."""
+    return {"name": m["name"], "title": m["title"], "formula": m["formula"], "density": fmt.number(m["density"]), "state": m["state"]}
+
+
+def suggest(q: str, root: str = "", limit: int = 4) -> list[dict]:
+    out = [{"kind": "element", "label": e["name"].capitalize(), "note": f"element {e['symbol']}", "url": f"{root}/element/{e['symbol']}"}
+           for e in search_elements(q)[:2] if len(q.strip()) > 2]
+    return out + [{"kind": "material", "label": sentence(m["title"]), "note": f"{fmt.number(m['density'])} g/cm³", "url": f"{root}/material/{quote(m['name'])}"}
+                  for m in search_materials(q, limit)]
+
+
+def sentence(name: str) -> str:
+    return name[:1].upper() + name[1:]
+
+
+# ---- a material's page ----
+
+LEAST, MOST = 1e-9, 1e5          # MeV: the energies the figure runs between
+PHOTONS = [(0.0595, "²⁴¹Am"), (0.1405, "⁹⁹ᵐTc"), (0.511, "annihilation"), (0.6617, "¹³⁷Cs"), (1.3325, "⁶⁰Co"), (2.6145, "²⁰⁸Tl"), (6.0, ""), (10.0, "")]      # and what is known by that energy
+NEUTRONS = [(0.0253, "0.0253 eV (thermal)"), (1e3, "1 keV"), (1e6, "1 MeV"), (2.45e6, "2.45 MeV (D-D fusion)"), (1.41e7, "14.1 MeV (D-T fusion)")]
+KINETIC = [1, 3, 10, 30, 100, 300, 1000]
+
+
+def length(cm: float | None) -> str:
+    """A length in the unit that suits it, to three figures."""
+    if cm is None:
+        return ""
+    for size, unit in ((1e5, "km"), (100, "m"), (1, "cm"), (0.1, "mm"), (1e-4, "µm")):
+        if cm >= size * 0.9995:
+            return f"{fmt.number(float(f'{cm / size:.3g}'))} {unit}"
+    return f"{fmt.number(float(f'{cm * 1e7:.3g}'))} nm"
+
+
+def three(v: float) -> str:
+    return fmt.number(float(f"{v:.3g}"))
+
+
+def photon_curve(m: dict, tables: dict) -> list[tuple[float, float]]:
+    """[(MeV, mean free path in g/cm2)], 1 keV to 20 MeV, with both sides of every absorption edge."""
+    grid = {10 ** (-3 + k * math.log10(2e4) / 160) for k in range(161)}
+    for t in tables.values():
+        grid |= {math.exp(a) * f for a, b in zip(t["e"], t["e"][1:]) if a == b for f in (1 - 1e-9, 1 + 1e-9)}
+    return [(e, 1 / sum(passage.attenuation(tables, m["parts"], e).values())) for e in sorted(grid) if 1e-3 <= e <= 20]
+
+
+class Neutrons:
+    """The natural isotopes of a material's elements, and hydrogen as it is bound in water or polyethylene."""
+
+    def __init__(self, con: sqlite3.Connection, m: dict):
+        self.parts, self.bound = [], None
+        for p in m["parts"]:
+            for t in passage.neutron_tables(con, p["z"]):
+                if "isotope" in p and t["a"] != p["isotope"]:
+                    continue
+                share = 1 if "isotope" in p else t["ab"]
+                self.parts.append((passage.AVOGADRO * p["w"] / p["a"] * share, p["z"], t))
+        self.complete = {p["z"] for p in m["parts"]} == {z for _, z, _ in self.parts}
+        if r := m["name"] in BOUND and con.execute("SELECT * FROM neutron_in_matter_bound WHERE id = ?", (BOUND[m["name"]],)).fetchone():
+            tables = [(r["E"], r["s"]), (r["Ee"], r["se"])]
+            self.bound = r["emax"], [{"E": passage.array("f", e), "s": passage.codes(s)} for e, s in tables if e]
+
+    def reactions(self, e: float) -> list[tuple[float, int, int, dict]]:
+        """Per nuclide [atoms x 1e-24 per g, Z, A, barns by reaction] at an energy in eV."""
+        out = []
+        for n, z, t in self.parts:
+            b = {k: passage.barns(t, k, e) for k in passage.REACTIONS}
+            if self.bound and (z, t["a"]) == (1, 1) and e < self.bound[0]:
+                b["el"] = sum(passage.barns(x, "s", e) for x in self.bound[1])
+            out.append((n, z, t["a"], b))
+        return out
+
+    def curve(self) -> list[tuple[float, float]]:
+        """[(MeV, mean free path in g/cm2)] from 1 meV to 20 MeV: of the library's own energies, the least and the most
+        in each of 500 equal steps of the logarithm, so that no resonance is lost."""
+        grid = sorted({e for _, _, t in self.parts for e in t["E"] if 1e-3 <= e <= 2e7} | {1e-3, 2e7})
+        total = [0.0] * len(grid)
+        for n, z, t in self.parts:
+            every = [passage.codes_total(t, k) for k in range(len(t["E"]))]
+            for i, v in enumerate(passage.along(list(t["E"]), every, grid)):
+                total[i] += n * v
+            if self.bound and (z, t["a"]) == (1, 1):
+                for i, e in enumerate(grid):
+                    if e >= self.bound[0]:
+                        break
+                    total[i] += n * (sum(passage.barns(x, "s", e) for x in self.bound[1]) - passage.barns(t, "el", e))
+        bins: dict[int, list] = {}
+        for e, s in zip(grid, total):
+            bins.setdefault(int(500 * math.log10(e / 1e-3) / math.log10(2e10)), []).append((e, 1 / s))
+        out = []
+        for b in bins.values():
+            out += sorted({min(b, key=lambda x: x[1]), max(b, key=lambda x: x[1]), b[0]})
+        return [(e * 1e-6, d) for e, d in out]
+
+
+@lru_cache(maxsize=64)
+def material(name: str) -> dict:
+    """What a material's page shows. `curves`: per particle [energies in MeV, lengths in cm]: the mean free path of a
+    photon and of a neutron, the range of an electron, a muon and a proton."""
+    m, con = materials()[name], connect(APPDATA)
+    rho, zs = m["density"], [p["z"] for p in m["parts"]]
+    out = {"name": name, "title": m["title"], "formula": m["formula"], "state": m["state"], "kind": m["kind"], "density": rho, "density_text": fmt.number(rho),
+           "z_over_a": m["z_over_a"], "i_ev": m["i_ev"], "curves": {}}
+    out["parts"] = [{"symbol": elements()[p["z"]]["symbol"], "name": "deuterium" if "isotope" in p else elements()[p["z"]]["name"], "z": p["z"], "mass": three(100 * p["w"]),
+                     "atoms": three(100 * p["w"] / p["a"] / sum(q["w"] / q["a"] for q in m["parts"]))} for p in m["parts"]]
+    plot = lambda points: [[float(f"{e:.5g}") for e, _ in points], [float(f"{d / rho:.4g}") for _, d in points]]
+
+    # charged particles
+    x0 = 1 / sum(p["w"] / passage.radiation_length(p["z"], p["a"]) for p in m["parts"])
+    critical = passage.critical_energy(m, x0)
+    out["x0"], out["critical"], out["moliere"] = x0, critical, x0 * passage.SCATTER / critical
+    out["x0_text"], out["moliere_text"] = length(x0 / rho), length(out["moliere"] / rho)
+    logs, lost = passage.radiated(str(APPDATA))
+    slow = {}
+    if all(z in lost for z in zs):
+        rad = lambda t: sum(p["w"] * passage.between(logs, lost[p["z"]], math.log(t)) for p in m["parts"]) * (t + passage.ME)
+        slow["electron"] = passage.ranges(lambda t: passage.electronic(m, t) + rad(t), 0.01, critical)
+    t0 = PROTON * (math.sqrt(1 + passage.SLOWEST ** 2) - 1)
+    slow["proton"] = passage.ranges(lambda t: passage.electronic(m, t, PROTON), t0, 1000)
+    if rows := con.execute("SELECT t, csda FROM stopping_power_muon WHERE material_id = ? AND t BETWEEN 10 AND ? ORDER BY t", (m["id"], MOST)).fetchall():
+        slow["muon"] = [(r["t"], r["csda"]) for r in rows]
+    out["curves"] |= {k: plot(v) for k, v in slow.items()}
+    at = lambda points, t: None if not points or not points[0][0] <= t * 1.0001 or t > points[-1][0] * 1.0001 else math.exp(
+        passage.between([math.log(e) for e, _ in points], [math.log(d) for _, d in points], math.log(t))) / rho
+    out["ranges"] = [[fmt.number(t)] + [length(at(slow.get(k), t)) for k in ("electron", "muon", "proton")] for t in KINETIC]
+    out["minimum"], out["muon_critical"] = m["minimum"], m["critical"] and m["critical"] / 1000
+
+    # photons
+    tables = passage.photon_tables(con, zs)
+    out["photons"] = []
+    if len(tables) == len(set(zs)):
+        out["curves"]["photon"] = plot(photon_curve(m, tables))
+        for e, known in PHOTONS:
+            mu = passage.attenuation(tables, m["parts"], e)
+            whole = sum(mu.values())
+            out["photons"].append({"energy": fmt.number(e * 1000), "known": known, "mu": three(whole), "free": length(1 / whole / rho), "half": length(math.log(2) / whole / rho),
+                                   "shares": [f"{100 * mu[k] / whole:.1f}" for k in ("pe", "inc", "pair", "coh")]})
+
+    # neutrons
+    neutrons = Neutrons(con, m)
+    out["neutrons"], out["bound"] = [], bool(neutrons.bound)
+    if neutrons.complete:
+        out["curves"]["neutron"] = plot(neutrons.curve())
+        for e, known in NEUTRONS:
+            by = neutrons.reactions(e)
+            whole, gone = sum(n * sum(b.values()) for n, _, _, b in by), sum(n * (b["g"] + b["x"] + b["f"]) for n, _, _, b in by)
+            out["neutrons"].append({"energy": known, "free": length(1 / whole / rho), "absorbed": length(1 / gone / rho) if gone else "", "share": three(100 * gone / whole)})
+        by = neutrons.reactions(passage.THERMAL)
+        took = sorted(((n * (b["g"] + b["x"] + b["f"]), z, a) for n, z, a, b in by), reverse=True)
+        whole = sum(t[0] for t in took)
+        out["absorbers"] = [{"name": f"{a}{elements()[z]['symbol']}", "slug": f"{elements()[z]['symbol']}-{a}", "share": three(100 * t / whole)} for t, z, a in took[:5] if t > 0.005 * whole]
+    con.close()
+    return out
+
+
+def links(m: dict, root: str = "") -> dict:
+    """The apps a material can be opened in."""
+    row = materials()[m["name"]]
+    out = {"Stopping Power": f"{apps.address('stopping-power', root)}#m={quote(m['name'])}"}
+    if "neutron" in m["curves"]:
+        made = "D2O" if m["name"] == "deuterium_dioxide_liquid" else "D" if m["name"] in DEUTERIUM else \
+            m["parts"][0]["symbol"] if row["z"] else " + ".join(f"{p['symbol']} {float(p['mass'].replace(',', '')):g}" for p in m["parts"])
+        out["A Neutron in Matter"] = f"{apps.address('neutron-in-matter', root)}#m={quote('|'.join([made, f'{row['density']:g}', '293.6', BOUND.get(m['name'], '')]))}"
+    return out
+
+
+# ---- an element's page ----
+
+COMMON = 86400.0            # s: a radioisotope is listed if it lives at least this long
+
+
+@lru_cache(maxsize=128)
+def element(z: int) -> dict:
+    """What an element's page shows. `isotopes`: per nuclide of NuDat [A, log10 of the half-life in seconds (99 stable, null
+    not known), the half-life as written, main decay mode, abundance in %]."""
+    e, con = elements()[z], connect(APPDATA)
+    out = dict(e) | {"isotopes": [], "natural": [], "radioactive": [], "average": None}
+    rows = con.execute("SELECT z, n, lt, ab, hs, jp, md, g FROM chart_of_nuclides_nuclide WHERE z = ? ORDER BY n", (z,)).fetchall()
+    tables = {t["a"]: t for t in passage.neutron_tables(con, z)}
+    masses = {r["a"]: r["m"] for r in con.execute("SELECT a, m FROM neutron_in_matter_nuclide WHERE z = ?", (z,))}
+    for r in rows:
+        a, modes = z + r["n"], sorted(json.loads(r["md"]), key=lambda d: -(d[1] or 0))
+        out["isotopes"].append([a, r["lt"], r["hs"], modes[0][0] if modes else "", r["ab"]])
+        slug = f"{e['symbol']}-{a}"
+        if r["ab"]:
+            b = tables.get(a) and {k: passage.barns(tables[a], k, passage.THERMAL) for k in passage.REACTIONS}
+            out["natural"].append({"a": a, "slug": slug, "abundance": fmt.number(r["ab"]), "share": r["ab"], "mass": masses.get(a), "half_life": r["hs"], "spin": r["jp"], "barns": b,
+                                   "elastic": b and three(b["el"]), "capture": b and three(b["g"]), "other": three(b["x"] + b["f"]) if b and b["x"] + b["f"] else ""})
+        elif r["lt"] is not None and 10 ** r["lt"] >= COMMON:
+            gammas = [g for g in json.loads(r["g"]) if g[2] != 2]
+            strongest = max(gammas, key=lambda g: g[1], default=None)
+            out["radioactive"].append({"a": a, "slug": slug, "half_life": r["hs"], "seconds": 10 ** r["lt"], "modes": ", ".join(fmt.mode(d[0]) for d in modes[:3]),
+                                       "gamma": strongest and f"{strongest[0]:g} keV, {strongest[1]:g}"})
+    out["radioactive"].sort(key=lambda r: -r["seconds"])
+    if out["natural"] and all(i["barns"] for i in out["natural"]):
+        mean = {k: sum(i["share"] * i["barns"][k] for i in out["natural"]) / sum(i["share"] for i in out["natural"]) for k in passage.REACTIONS}
+        out["average"] = {"elastic": three(mean["el"]), "capture": three(mean["g"]), "other": three(mean["x"] + mean["f"]) if mean["x"] + mean["f"] else ""}
+    con.close()
+    every = [m for m in materials().values() if any(p["z"] == z for p in m["parts"])]
+    out["x0"] = e["a"] and passage.radiation_length(z, e["a"])
+    out["forms"] = [listed(m) | {"x0": length(passage.radiation_length(z, m["parts"][0]["a"]) / m["density"]), "i_ev": fmt.number(m["i_ev"])} for m in every if m["z"] == z]
+    out["compounds"] = [listed(m) for m in sorted((m for m in every if not m["z"]), key=lambda m: -next(p["w"] for p in m["parts"] if p["z"] == z))]
+    return out
+
+
+def element_links(e: dict, root: str = "") -> dict:
+    best = max(e["isotopes"], key=lambda i: (i[4] or 0, i[1] if i[1] is not None else -99))[0]
+    return {"Chart of Nuclides": f"{apps.address('chart-of-nuclides', root)}#p={best}{e['symbol']}"}

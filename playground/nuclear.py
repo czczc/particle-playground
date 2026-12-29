@@ -459,7 +459,7 @@ def suggest(con: sqlite3.Connection, q: str, root: str = "", limit: int = 5) -> 
         if not a:                             # letters only: the elements they begin, the one they spell first
             for r in con.execute("""SELECT symbol, count(*) AS n FROM nuclide WHERE upper(symbol) LIKE ? GROUP BY symbol
                                     ORDER BY upper(symbol) != ?, min(z) LIMIT 2""", (sym + "%", sym)):
-                out.append({"kind": "element", "label": r["symbol"], "note": f"all {r['n']} nuclides", "url": f"{root}/search?q={r['symbol']}"})
+                out.append({"kind": "element", "label": r["symbol"], "note": f"element, {r['n']} nuclides", "url": f"{root}/element/{r['symbol']}"})
         like = sym if m.group(2) else sym + "%"       # followed by a mass number, the symbol is taken as complete
         for r in con.execute(
             """SELECT k.symbol, k.a, k.z, l.stable, l.abundance, l.half_life, l.half_life_unit

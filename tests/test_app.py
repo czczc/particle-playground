@@ -129,7 +129,7 @@ def test_gamma_search():
 @built
 def test_suggestions_as_you_type():
     ask = lambda q: [(x["kind"], x["label"], x["note"], x["url"]) for x in client.get("/api/suggest", params={"q": q}).json()]
-    assert ask("cs")[:3] == [("element", "Cs", "all 42 nuclides", "/search?q=Cs"), ("nuclide", "¹³³Cs", "100 %", "/nuclide/Cs-133"),
+    assert ask("cs")[:3] == [("element", "Cs", "element, 42 nuclides", "/element/Cs"), ("nuclide", "¹³³Cs", "100 %", "/nuclide/Cs-133"),
                              ("nuclide", "¹³⁵Cs", "1.33 × 10⁶ y", "/nuclide/Cs-135")]
     assert ask("cs-137") == ask("Cs137") == [("nuclide", "¹³⁷Cs", "30.007 y", "/nuclide/Cs-137")]
     assert [x[1] for x in ask("137c")] == ["¹³⁷Cs", "¹³⁷Ce"]                      # a mass number, then the start of a symbol

@@ -71,8 +71,10 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/` | home: search, and a map with the apps on it. The land is the chart of nuclides, each nuclide as high as its mass is above the most bound one of its mass number; the islands are the particles by mass and lifetime; below it, the list of apps |
 | `/nuclide/Cs-137` | a nuclide, with its decay scheme drawn from ENSDF (or its own lowest levels, or the decays NuDat names): ground state and isomers, energies and cross sections, a plot of its neutron cross sections against energy, decay radiation, ENDF decay data, what its fission makes, how much of it fission makes, adopted levels. `137Cs` and `cs137` lead to the same page. |
 | `/particle/S010` | a particle entry of the Review of Particle Physics, by PDG identifier: Summary Table values and decay modes, the modes drawn as wide as they are frequent. `K+` and `321` lead to the same page. |
-| `/search?q=` | a nuclide, an element, a particle name, or the energy in keV of a gamma ray or a β⁻ endpoint |
-| `/api/nuclide/{name}`, `/api/particle/{name}`, `/api/gammas?energy=&tolerance=`, `/api/betas?endpoint=&tolerance=`, `/api/search?q=` | the same as JSON; `/docs` describes them |
+| `/element/Ar` | an element: its isotopes drawn by half-life, the natural ones with their thermal neutron cross sections, the radioisotopes that live a day or longer, and the materials that contain it. `argon` and `18` lead to the same page. |
+| `/material/argon_liquid` | a material of the PDG's Atomic and Nuclear Properties of Materials (356 of the file's 359, without three that check its own code): how far photons, neutrons, electrons, muons and protons go in it against their energy, its composition, radiation length, critical energy, Molière radius, and tables of photon attenuation and neutron free paths |
+| `/search?q=` | a nuclide, an element, a material, a particle name, or the energy in keV of a gamma ray or a β⁻ endpoint |
+| `/api/nuclide/{name}`, `/api/element/{name}`, `/api/material/{name}`, `/api/particle/{name}`, `/api/gammas?energy=&tolerance=`, `/api/betas?endpoint=&tolerance=`, `/api/search?q=` | the same as JSON; `/docs` describes them |
 | `/api/suggest?q=` | what a few typed characters could become (`cs`, `137`, `cs13`, `K`, `1460.8`), each with a note and the page it leads to; the search box shows them as you type. With `kind=nuclide`, nuclides only, for an app's own box |
 | `/api/endf/decay/{name}`, `/api/endf/fission/{name}` | the full lists, in the files' own numbers: every spectrum and line of a nuclide's ENDF decay files; every yield of its fission |
 | `/api/lib81/{name}`, `/api/lib81/{name}/{mt}?state=` | a nuclide's neutron cross sections in ENDF/B-VIII.1 at 293.6 K (Los Alamos's Lib81), in the tables' own numbers, MeV and barns: its tables and the reactions each has, by ENDF reaction number; one reaction's curve, thinned to 1% |
@@ -98,7 +100,7 @@ told `304` with no body, and no query run, unless a database was rebuilt or the 
 The scripts and styles, the site's and the apps', are checked the same way, each by its own `ETag`, so an update never
 leaves a browser with a new page and an old script.
 
-The pages are rendered on the server (`playground/templates/`, one stylesheet, with `static/home.css` on top of it for the home page and `static/entry.css` for a nuclide's or a particle's). There are four scripts.
+The pages are rendered on the server (`playground/templates/`, one stylesheet, with `static/home.css` on top of it for the home page and `static/entry.css` for a nuclide's, an element's, a material's or a particle's). There are five scripts.
 `static/cross-sections.js` draws a nuclide page's plot of neutron cross sections: it asks for a curve when its
 reaction is ticked in the table under the plot, and without it the table is still there.
 `static/home.js` draws the home page's land and islands from `/api/home/map`; the places, the apps' names and their
@@ -106,6 +108,10 @@ links are in the page (`playground/homemap.py` has where each stands), and work 
 `static/entry.js` draws the figure at the head of a nuclide's or a particle's page from what the page carries, chosen by
 `playground/scheme.py`: of a large decay the 9 busiest levels and 14 strongest γ rays among them, of a particle at most
 its 12 largest modes. The tables below hold what they held, and work without it.
+`static/matter.js` draws the figure of an element's and of a material's page. `playground/materials.py` finds them and
+puts the pages together from what Stopping Power, Shielding and A Neutron in Matter keep in `apps.sqlite`;
+`playground/passage.py` has the physics. Radiation lengths are Tsai's formula, as the PDG calculates them; ranges are those of the
+Stopping Power app, written again in Python. A page is worked out when it is first asked for and kept in memory.
 `static/suggest.js` adds the suggestions to any search form marked `data-suggest`; without it the form still searches.
 Three apps load it too, for the box that takes a nuclide (Decay Chains' Start from, the Chart of Nuclides' Find,
 Reactor Antineutrinos' Find a nuclide): the app keeps the suggestions it can open, writes each with its own

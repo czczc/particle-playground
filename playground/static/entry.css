@@ -64,6 +64,21 @@
 .drawing .into { font-size: 1.06rem; line-height: 28px; white-space: nowrap; }
 .drawing .into b { font-weight: 700; margin-inline-end: 0.6rem; }
 
+/* an element's isotopes: the colours of the chart of nuclides */
+.isotopes { --stable: #9aa7af; --minus: #6bb4e6; --plus: #f08a78; --alpha: #f2cc2e; --fission: #7cc56f; --proton: #f5a54a; --neutron: #6fcabf; --other: #dfe4e7; }
+.isotopes .stable { fill: var(--stable); } .isotopes .minus { fill: var(--minus); } .isotopes .plus { fill: var(--plus); } .isotopes .alpha { fill: var(--alpha); }
+.isotopes .fission { fill: var(--fission); } .isotopes .proton { fill: var(--proton); } .isotopes .neutron { fill: var(--neutron); } .isotopes .other { fill: var(--other); }
+.isotopes .share { fill: var(--deep); }
+.isotopes .hit { fill: transparent; }
+.isotopes a:is(:hover, :focus-visible) .hit { fill: var(--band); }
+.isotopes a:focus-visible { outline: none; }
+.isotopes a:focus-visible .hit { stroke: var(--mark); stroke-width: 2; }
+/* distances in a material */
+.figure > .xs-legend { margin: 0.6rem 0 0.4rem; font-size: 0.95rem; }
+.figure > .xs-legend li:first-child { min-inline-size: 5rem; }
+.distances { touch-action: pan-y; cursor: crosshair; }
+.distances .xs-curve { stroke-width: 2; }
+
 /* ---- the data ---- */
 .entry .data h2 { font: 700 1.7rem/1.1 var(--text); letter-spacing: -0.02em; margin: 2.1rem 0 0.75rem; scroll-margin-block-start: 0.75rem; }
 .entry .data h3 { font: 700 1.06rem/1.3 var(--text); margin: 1rem 0 0.4rem; }

@@ -12,6 +12,8 @@
     material: S.find('argon_liquid'), table: null, shown: new Set(['mu', 'pi', 'K', 'p', 'e-']), beam: 100, field: 0, depth: null,
     view: 'loss', per: 'length', radiative: true, xlog: true, ylog: true, zoom: null, cross: null,
   };
+  const asked = S.find(new URLSearchParams(location.hash.slice(1)).get('m'));        // a material's page links here with #m=argon_liquid
+  if (asked) state.material = asked;
   let drawn = null;         // what the chart shows now: {list, x, y, full, sx, sy, px}
   let shot = null;          // what the picture shows now: {lanes, tracks, left, scale, longest}
 
@@ -422,6 +424,7 @@
         + (M.minimum ? ` (PDG table ${fig(M.minimum)} MeV cm²/g at ${energy(M.minimum_t)})` : '')],
     ];
     if (M.critical) rows.push(['Muon critical energy (PDG table)', energy(M.critical)]);
+    if (M.name !== 'own') rows.push(['More', el('a', { href: `../material/${encodeURIComponent(M.name)}` }, 'Material page')]);
     $('#mat').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
   }
 

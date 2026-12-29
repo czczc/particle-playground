@@ -1,0 +1,92 @@
+{% extends "entry.html" %}
+{% block title %}{{ x.name|sentence }} · {% endblock %}
+{% block description %}{{ x.name|sentence }} ({{ x.symbol }}, Z = {{ x.z }}). Isotopes with half-lives and abundances, thermal neutron cross sections, and materials that contain it.{% endblock %}
+{% block entry_name %}{{ x.name|sentence }}{% endblock %}
+{% block facts %}
+  <p>{{ x.symbol }}, Z = {{ x.z }}</p>
+  <dl>
+    {% if x.a %}<div><dt>Atomic weight</dt><dd>{{ x.a }}</dd></div>{% endif %}
+    {% if x.x0 %}<div><dt>Radiation length</dt><dd>{{ "%.4g"|format(x.x0) }} g/cm²</dd></div>{% endif %}
+    {% if x.average %}<div><dt>Thermal neutron capture</dt><dd>{{ x.average.capture }} b</dd></div>{% endif %}
+    <div><dt>Known isotopes</dt><dd>{{ x.isotopes|length }}</dd></div>
+  </dl>
+{% endblock %}
+{% block contents %}
+    {%- if x.natural %}<li><a href="#natural">Natural isotopes</a> <span>{{ x.natural|length }}</span></li>{% endif %}
+    {%- if x.radioactive %}<li><a href="#radioactive">Radioisotopes</a> <span>{{ x.radioactive|length }}</span></li>{% endif %}
+    {%- if x.forms %}<li><a href="#forms">As a material</a> <span>{{ x.forms|length }}</span></li>{% endif %}
+    {%- if x.compounds %}<li><a href="#compounds">Compounds and mixtures</a> <span>{{ x.compounds|length }}</span></li>{% endif %}
+{% endblock %}
+{% block data %}
+<figure class="figure" hidden>
+  <div class="drawing" tabindex="0" role="group" aria-label="The isotopes by half-life"></div>
+  <figcaption>Half-lives of the isotopes from NuDat 3, coloured by main decay mode. {% if x.natural %}Bars show natural abundance. {% endif %}Choose an isotope to open its page.</figcaption>
+</figure>
+<script type="application/json" id="drawn">{"figure": "isotopes", "symbol": {{ x.symbol|tojson }}, "root": {{ root|tojson }}, "isotopes": {{ x.isotopes|tojson }}}</script>
+<script type="module" src="{{ root }}/static/matter.js"></script>
+
+{% if x.natural %}
+<section aria-labelledby="natural">
+  <h2 id="natural">Natural isotopes</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-natural">
+  <table>
+    <caption id="c-natural">Cross sections are for thermal neutrons (0.0253 eV)</caption>
+    <thead><tr><th>Isotope</th><th>Abundance, %</th><th>Atomic mass, u</th><th>J<sup>π</sup></th><th>Half-life</th><th>Capture, b</th><th>Elastic, b</th><th>Other absorption, b</th></tr></thead>
+    <tbody>
+    {% for i in x.natural %}
+    <tr><th><a href="{{ root }}/nuclide/{{ i.slug }}">{{ (i.a|string ~ x.symbol)|nuclide }}</a></th><td class="num">{{ i.abundance }}</td><td class="num">{{ i.mass or "" }}</td><td>{{ i.spin|spin }}</td><td class="num">{{ i.half_life }}</td><td class="num">{{ i.capture or "" }}</td><td class="num">{{ i.elastic or "" }}</td><td class="num">{{ i.other }}</td></tr>
+    {% endfor %}
+    {% if x.average and x.natural|length > 1 %}
+    <tr><th>Natural {{ x.symbol }}</th><td class="num">100</td><td class="num">{{ x.a }}</td><td></td><td></td><td class="num">{{ x.average.capture }}</td><td class="num">{{ x.average.elastic }}</td><td class="num">{{ x.average.other }}</td></tr>
+    {% endif %}
+    </tbody>
+  </table>
+  </div>
+  <p class="source">Abundances and half-lives are from NuDat 3, masses from NIST and cross sections from ENDF/B-VIII.1 at 293.6 K (Lib81).</p>
+</section>
+{% endif %}
+
+{% if x.radioactive %}
+<section aria-labelledby="radioactive">
+  <h2 id="radioactive">Radioisotopes</h2>
+  <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-radioactive">
+  <table>
+    <caption id="c-radioactive">Half-life of a day or longer</caption>
+    <thead><tr><th>Isotope</th><th>Half-life</th><th>Decays</th><th>Main γ line, per 100 decays</th></tr></thead>
+    <tbody>
+    {% for i in x.radioactive %}
+    <tr><th><a href="{{ root }}/nuclide/{{ i.slug }}">{{ (i.a|string ~ x.symbol)|nuclide }}</a></th><td class="num">{{ i.half_life }}</td><td>{{ i.modes }}</td><td class="num">{{ i.gamma or "" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p class="source">Half-lives are from NuDat 3 and γ lines from ENSDF.</p>
+</section>
+{% endif %}
+
+{% if x.forms %}
+<section aria-labelledby="forms">
+  <h2 id="forms">As a material</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-forms">
+  <table>
+    <caption id="c-forms">From the PDG, with calculated radiation lengths</caption>
+    <thead><tr><th>Material</th><th>Density, g/cm³</th><th>Radiation length</th><th>Mean excitation energy, eV</th></tr></thead>
+    <tbody>
+    {% for m in x.forms %}
+    <tr><th><a href="{{ root }}/material/{{ m.name|urlencode }}">{{ m.title|sentence }}</a></th><td class="num">{{ m.density }}</td><td class="num">{{ m.x0 }}</td><td class="num">{{ m.i_ev }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+
+{% if x.compounds %}
+<section aria-labelledby="compounds">
+  <h2 id="compounds">Compounds and mixtures</h2>
+  <ul class="chips">
+    {% for m in x.compounds %}<li><a href="{{ root }}/material/{{ m.name|urlencode }}">{{ m.title|sentence }}</a></li>{% endfor %}
+  </ul>
+</section>
+{% endif %}
+{% endblock %}
