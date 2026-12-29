@@ -2,7 +2,6 @@
 (function () {
   'use strict';
   const F = window.FLORA;
-  const APP = 'https://www.phy.bnl.gov/twister/bee/particles/';
   const $ = s => document.querySelector(s);
   const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html !== undefined) e.innerHTML = html; return e; };
   const still = matchMedia('(prefers-reduced-motion: reduce)');
@@ -359,9 +358,7 @@
       : ' The PDG gives no value for these channels. They come from an older table.';
     const pin = p.src.m && !/^Q00[1-5]$|^S011$/.test(p.src.id);
     $('#sheet-links').innerHTML = `<a class="ours" href="../particle/${p.src.id}">Particle page</a>` +
-      (pin ? `<a class="ours" href="../particle-pins/index.html#p=${p.src.id}">Particle Pins</a>` : '') +
-      `<a href="${APP}${p.pdg}/" target="_blank" rel="noopener">Row in the Particles app</a>` +
-      (p.dec.length ? `<a href="${APP}${p.pdg}/decays/" target="_blank" rel="noopener">Decay list there</a>` : '');
+      (pin ? `<a class="ours" href="../particle-pins/index.html#p=${p.src.id}">Particle Pins</a>` : '');
     $('#mount-note').innerHTML = isPlant
       ? `Point at any part to read it. Paths rarer than 1 in ${Math.round(1 / PMIN_SHEET)} are bare hairs.`
       : 'The table has no decay channel with a branching ratio above zero for this particle.';
