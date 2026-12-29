@@ -1,5 +1,5 @@
 /* The page of a nuclide or a particle: a column with its facts and the contents, its scheme on the first screen, the
-   data below. Loaded after site.css, whose names for colours it sets anew. One set of colours, by day and by night. */
+   data below. The search page and a page not found have the same column. Loaded after site.css, whose names for colours it sets anew. One set of colours, by day and by night. */
 :root {
   color-scheme: light;
   --sea: #a3d8ea; --deep: #0f5a75; --feed: #0f7ea6; --gamma: #d1470c;
@@ -81,6 +81,15 @@
 .distances { touch-action: pan-y; cursor: crosshair; }
 .distances .xs-curve { stroke-width: 2; }
 
+/* ---- what a search found ---- */
+.hits { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr)); gap: 0.5rem; }
+.hits.short { grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr)); }
+.hits a { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 0 0.8rem; block-size: 100%; padding: 0.5rem 0.75rem; background: var(--band); border-inline-start: 4px solid var(--deep); text-decoration: none; }
+.hits a:hover { background: var(--deep); color: #fff; }
+.hits b { font-size: 1.06rem; }
+.hits span { font-size: 0.9rem; color: var(--muted); }
+.hits a:hover span { color: inherit; }
+
 /* ---- the data ---- */
 .entry .data h2 { font: 700 1.7rem/1.1 var(--text); letter-spacing: -0.02em; margin: 2.1rem 0 0.75rem; scroll-margin-block-start: 0.75rem; }
 .entry .data h3 { font: 700 1.06rem/1.3 var(--text); margin: 1rem 0 0.4rem; }
@@ -115,7 +124,7 @@ sub { font-size: 0.72em; line-height: 0; }
 
 @media not (min-width: 56.25rem) {
   .entry .site-header { block-size: auto; padding-block: 0.6rem; }
-  .entry main { grid-template-columns: minmax(0, 1fr); }
+  .entry main { grid-template-columns: minmax(0, 1fr); align-content: start; }
   .who { position: static; block-size: auto; padding: 0.6rem var(--gutter) 0.9rem; }
   .who h1 { font-size: clamp(1.7rem, 30rem / var(--letters), 3.6rem); }
   .who dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.1rem 1rem; }

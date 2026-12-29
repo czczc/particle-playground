@@ -27,12 +27,14 @@ code { font: 0.88em var(--mono); background: var(--wash); padding: 0 0.25em; whi
 .seg button[aria-pressed="true"] { font-weight: 700; border-color: var(--hot); }
 .tools { display: flex; margin-inline-start: auto; }
 .tools button { border: 0; background: none; min-height: 38px; padding: 0 9px; text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.top .playground-home { padding: 0; border-radius: 0; background: none; color: inherit; font: 15px var(--serif); text-decoration: underline; }
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 22px; padding: 0 var(--g) 8px; border-block-end: 1.5px solid var(--ink); }
 .bar .seg { margin-inline-start: -9px; }
 .own { display: flex; align-items: center; gap: 8px; flex: 1 1 300px; font-size: 15px; }
 .own label { white-space: nowrap; }
-.own input { flex: 0 1 230px; height: 36px; padding: 0 10px; border: 1.5px solid var(--ink); border-radius: 0; background: #fff; font: 15px var(--mono); }
+.own input { flex: 0 1 230px; height: 36px; padding: 0 12px; font: 15px var(--mono); }
+:is(.own, #add) input { border: 1.5px solid #8fabc8; border-radius: 7px; background: #f5f9fd; }
+:is(.own, #add) input:hover { border-color: var(--blue); }
+:is(.own, #add) input:focus { background: #fff; border-color: var(--blue); outline: 3px solid #0b4f8a40; outline-offset: 0; }
 .own input[aria-invalid="true"] { border-color: var(--hot); }
 input::placeholder { color: #5f6675; opacity: 1; }
 #m-f, #msg { color: var(--hot); font-size: 14px; }
@@ -63,17 +65,18 @@ aside h3 { margin: 0 0 3px; font-size: 15px; font-weight: 600; }
 #picked strong { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 #picked button { width: 32px; height: 38px; border: 0; background: none; font-size: 19px; }
 #picked button:hover { background: var(--wash); }
-#add { position: relative; display: flex; gap: 6px; margin: 8px 0 4px; }
-#add input { flex: 1; height: 40px; padding: 0 10px; border: 1.5px solid var(--ink); border-radius: 0; background: #fff; }
-#add > button { height: 40px; padding: 0 14px; border: 0; background: var(--blue); color: #fff; font-weight: 600; }
+#add { position: relative; display: flex; margin: 10px 0 4px; }
+#add input { flex: 1; height: 42px; padding: 0 12px; border-inline-end: 0; border-start-end-radius: 0; border-end-end-radius: 0; }
+#add > button { height: 42px; padding: 0 16px; border: 0; border-radius: 0 7px 7px 0; background: var(--blue); color: #fff; font-weight: 600; }
 #add > button:hover { background: var(--ink); }
-#add .suggest { position: absolute; z-index: 20; top: 100%; inset-inline: 0; margin: 0; padding: 0; list-style: none; background: #fff; border: 1.5px solid var(--ink); border-block-start: 0; }
+#add .suggest { position: absolute; z-index: 20; top: 100%; inset-inline: 0; margin: 4px 0 0; padding: 4px; list-style: none; background: #fff; border: 1.5px solid #8fabc8; border-radius: 7px; box-shadow: 0 8px 22px rgb(11 47 90 / 0.16); }
 .suggest button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 38px; padding: 0 10px; border: 0; background: none; text-align: start; }
 .suggest button:hover, .suggest button:focus-visible { background: var(--wash); outline-offset: -3px; }
 .suggest span + span { font-size: 14px; color: var(--soft); }
 #msg { margin: 0; }
 #links { display: flex; flex-wrap: wrap; align-items: center; gap: 7px 8px; margin: 10px 0; font-size: 15px; }
 #links:empty { display: none; }
+#links a { color: var(--blue); }
 #links b { flex-basis: 100%; font-size: 17px; }
 .how { margin: auto 0 0; padding-block-start: 10px; font-size: 14px; color: var(--soft); }
 #open-key { white-space: nowrap; }

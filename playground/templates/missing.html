@@ -1,6 +1,12 @@
-{% extends "base.html" %}
+{% extends "look.html" %}
 {% block title %}Not found · {% endblock %}
 {% block main %}
-<h1>Not found</h1>
-<p class="lead">There is no page for {{ what }}. <a href="{{ root }}/search?q={{ q|urlencode }}">Search for it</a>. Write a nuclide as Cs-137 and a particle as K+ or by its PDG identifier S010.</p>
+<header class="who">
+  <h1 style="--letters: 9">Not found</h1>
+  <p>There is no page for {{ what }}.</p>
+  <ul class="opens"><li><a href="{{ root }}/search?q={{ q|urlencode }}">Search for it</a></li></ul>
+</header>
+<div class="data">
+{% include "examples.html" %}
+</div>
 {% endblock %}

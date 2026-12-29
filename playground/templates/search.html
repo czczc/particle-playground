@@ -1,18 +1,23 @@
-{% extends "base.html" %}
-{% block title %}{{ q }} · {% endblock %}
+{% extends "look.html" %}
+{% block title %}{{ q or "Search" }} · {% endblock %}
 {% block main %}
-<h1>Search</h1>
-{% if not q %}
-<p class="lead">A nuclide (Cs-137, 137Cs), an element (Cs, argon), a material (liquid argon, NaI), a particle (K+, 321, S010), or the energy in keV of a gamma ray or a β⁻ endpoint (1460.8).</p>
-{% elif not (found.elements or found.materials or found.nuclides or found.particles or found.gammas or found.betas) %}
-<p class="lead">Nothing found for “{{ q }}”. Write a nuclide as Cs-137, an element or material by name, a particle as K+, pi0, Lambda or J/psi, or an energy in keV.</p>
-{% endif %}
+{% set kinds = [("elements", "Elements"), ("materials", "Materials"), ("nuclides", "Nuclides"), ("particles", "Particles"), ("gammas", "Gamma rays"), ("betas", "β⁻ branches")] %}
+{% set some = found.elements or found.materials or found.nuclides or found.particles or found.gammas or found.betas %}
+<header class="who">
+  <h1 style="--letters: {{ (q or "Search")|length }}">{{ q or "Search" }}</h1>
+  {% if some %}<p>Search results</p>
+  <nav aria-label="On this page"><ul class="contents">
+    {%- for key, title in kinds if found[key] %}<li><a href="#s-{{ key }}">{{ title }}</a> <span>{{ found[key]|length }}</span></li>{% endfor -%}
+  </ul></nav>{% elif q %}<p>Nothing found</p>{% endif %}
+</header>
+<div class="data">
+{% if not some %}{% include "examples.html" %}{% endif %}
 
 {% if found.elements %}
 <section aria-labelledby="s-elements">
   <h2 id="s-elements">Elements</h2>
-  <ul class="chips">
-    {% for x in found.elements %}<li><a href="{{ root }}/element/{{ x.symbol }}">{{ x.name|sentence }}</a> {{ x.symbol }}</li>{% endfor %}
+  <ul class="hits">
+    {% for x in found.elements %}<li><a href="{{ root }}/element/{{ x.symbol }}"><b>{{ x.name|sentence }}</b> <span>{{ x.symbol }}</span></a></li>{% endfor %}
   </ul>
 </section>
 {% endif %}
@@ -20,8 +25,8 @@
 {% if found.materials %}
 <section aria-labelledby="s-materials">
   <h2 id="s-materials">Materials</h2>
-  <ul class="chips">
-    {% for x in found.materials %}<li><a href="{{ root }}/material/{{ x.name|urlencode }}">{{ x.title|sentence }}</a> {{ x.density }} g/cm³</li>{% endfor %}
+  <ul class="hits">
+    {% for x in found.materials %}<li><a href="{{ root }}/material/{{ x.name|urlencode }}"><b>{{ x.title|sentence }}</b> <span>{{ x.density }} g/cm³</span></a></li>{% endfor %}
   </ul>
 </section>
 {% endif %}
@@ -29,8 +34,8 @@
 {% if found.nuclides %}
 <section aria-labelledby="s-nuclides">
   <h2 id="s-nuclides">Nuclides</h2>
-  <ul class="chips">
-    {% for x in found.nuclides %}<li><a href="{{ root }}/nuclide/{{ x.slug }}">{{ x.name|nuclide }}</a></li>{% endfor %}
+  <ul class="hits short">
+    {% for x in found.nuclides %}<li><a href="{{ root }}/nuclide/{{ x.slug }}"><b>{{ x.name|nuclide }}</b></a></li>{% endfor %}
   </ul>
 </section>
 {% endif %}
@@ -38,13 +43,13 @@
 {% if found.particles %}
 <section aria-labelledby="s-particles">
   <h2 id="s-particles">Particles</h2>
-  <ul class="chips">
-    {% for x in found.particles %}<li><a href="{{ root }}/particle/{{ x.pdgid }}">{{ x.name }}</a></li>{% endfor %}
+  <ul class="hits">
+    {% for x in found.particles %}<li><a href="{{ root }}/particle/{{ x.pdgid }}"><b>{{ x.name|pdgname }}</b> <span>{{ x.pdgid }}</span></a></li>{% endfor %}
   </ul>
 </section>
 {% endif %}
 
-{% if found.energy is not none %}
+{% if some and found.energy is not none %}
 <section aria-labelledby="s-gammas">
   <h2 id="s-gammas">Gamma rays within 1 keV of {{ q }}</h2>
   {% if found.gammas %}
@@ -83,4 +88,5 @@
   {% endif %}
 </section>
 {% endif %}
+</div>
 {% endblock %}

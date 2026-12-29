@@ -1,0 +1,11 @@
+{# The look of the pages under the map: a blue column at the side, white beside it (static/entry.css). #}
+{% extends "base.html" %}
+{% block scheme %}light{% endblock %}
+{% block head %}
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400..800&display=swap">
+<link rel="stylesheet" href="{{ root }}/static/entry.css">
+{%- endblock %}
+{% block body %} class="entry"{% endblock %}
