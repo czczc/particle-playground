@@ -2,12 +2,13 @@
 
 One quantity of the nuclides, drawn as a curve per element (isotopes), per neutron number (isotones) or per mass number
 (isobars): separation energies and shell gaps, Q values, half-lives, the first 2+ and 4+ states, thermal neutron capture,
-or a formula. Up to six curves are picked out in colour and read side by side at the nuclide under the pointer. Under the
-curves lies the chart of nuclides on the same axis, each column shifted so that the longest-lived nuclides are level.
+or a formula. One curve is in colour, with its points listed beside the plot; a click on another takes its place. More
+are added on asking for it, up to six, and read side by side at the nuclide under the pointer. Under the curves lies the
+chart of nuclides on the same axis, each column shifted so that the longest-lived nuclides are level.
 
 A link remembers the view, `index.html#by=n&q=pgap&k=50,82&p=132Sn&x=30,70`: what a curve runs along (`z` if left out,
-`n`, `a`), the quantity (`q`) or a formula (`c`), the curves picked out, the nuclide chosen and the range of the axis.
-`l=all` lists all nuclides at the chosen one's N (or Z, where the axis is Z).
+`n`, `a`), the quantity (`q`) or a formula (`c`), the curves in colour, the nuclide chosen (its curve is
+the one listed) and the range of the axis if set by hand.
 `#p=132Sn` or `#k=Sn` alone is enough.
 
 ## Data

@@ -36,7 +36,7 @@
 <main>
   <div class="fig">
     <div class="plot">
-      <canvas id="c" tabindex="0" aria-label="The quantity as curves. Left and right arrows move along a curve, up and down change curve, Enter picks it out."></canvas>
+      <canvas id="c" tabindex="0" aria-label="The quantity as curves. Left and right arrows move along a curve, up and down change curve, Enter chooses."></canvas>
       <button type="button" id="b-whole" hidden>Whole range</button>
       <p id="wait"></p>
     </div>
@@ -46,15 +46,15 @@
     <div id="who"></div>
     <h2 id="name"></h2>
     <p id="line"></p>
-    <div class="level"><h3 id="at"></h3><button type="button" id="b-all" aria-pressed="false"></button></div>
-    <ul id="picked"></ul>
-    <form id="add" autocomplete="off" data-suggest="../api/suggest?kind=nuclide&amp;limit=7">
-      <label for="q" class="visually-hidden">Pick out a curve</label>
+    <form id="find" autocomplete="off" data-suggest="../api/suggest?kind=nuclide&amp;limit=7">
+      <label for="q" class="visually-hidden">Curve to show</label>
       <input id="q" type="text" spellcheck="false" autocapitalize="off">
-      <button type="submit">Pick out</button>
+      <button type="submit" id="b-show">Show</button>
     </form>
     <p id="msg" role="status"></p>
-    <p class="how">Click a curve to pick it out. Drag across the strip under the curves to zoom.</p>
+    <ul id="curves" hidden></ul>
+    <div class="title"><h3 id="curve"></h3><button type="button" id="b-add" aria-pressed="false">Add a curve</button></div>
+    <ul id="points"></ul>
     <p id="open-key"><i></i> uses an extrapolated mass.</p>
     <p class="visually-hidden" id="said" aria-live="polite"></p>
   </aside>

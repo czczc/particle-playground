@@ -22,12 +22,12 @@ const Q = {
   sng: ['sng', 'σ(n,γ)', 'Thermal neutron capture cross section', 'Low at closed neutron shells. The highest is <sup>135</sup>Xe.', true],
   nu: ['Q(nu,e-)', 'Q(ν<sub>e</sub>,e<sup>−</sup>)', 'Q value of νₑ capture', 'Between ground states. Below zero there is a threshold.'],
 };
-// What a curve can run along: its name, the axis, and the quantities offered. `twin` is what a quantity becomes in the
+// What a curve can run along: its name, the axis, the quantities offered, and the nuclide whose curve is the example. `twin` is what a quantity becomes in the
 // other direction, where neutrons and protons change places.
 const ALONG = {
-  z: { name: 'Isotopes', axis: 'N', words: 'Neutron number N', offer: ['s2n', 'ngap', 'sn', 'qb', 'qa', 't', 'e2', 'r42', 'sng', 'nu'], keep: [20, 50, 82] },
-  n: { name: 'Isotones', axis: 'Z', words: 'Proton number Z', offer: ['s2p', 'pgap', 'sp', 'qb', 'qa', 't', 'e2', 'r42', 'sng', 'nu'], keep: [28, 50, 82] },
-  a: { name: 'Isobars', axis: 'Z', words: 'Proton number Z', offer: ['mass', 'qb', 'qec', 'qa', 't', 'nu'], keep: [136, 137] },
+  z: { name: 'Isotopes', axis: 'N', words: 'Neutron number N', offer: ['s2n', 'ngap', 'sn', 'qb', 'qa', 't', 'e2', 'r42', 'sng', 'nu'], start: '132Sn' },
+  n: { name: 'Isotones', axis: 'Z', words: 'Proton number Z', offer: ['s2p', 'pgap', 'sp', 'qb', 'qa', 't', 'e2', 'r42', 'sng', 'nu'], start: '132Sn' },
+  a: { name: 'Isobars', axis: 'Z', words: 'Proton number Z', offer: ['mass', 'qb', 'qec', 'qa', 't', 'nu'], start: '136Xe' },
 };
 const TWIN = { s2n: 's2p', s2p: 's2n', ngap: 'pgap', pgap: 'ngap', sn: 'sp', sp: 'sn' };
 
@@ -93,13 +93,7 @@ function trends(E, make = E.make) {
   const title = (k, along) => (along === 'z' ? E.DATA.names[k] ?? `Z = ${k}` : along === 'n' ? `N = ${k}` : `A = ${k}`);
   /** a value as the page writes it */
   const text = (v, set) => (set.kind !== 'energy' ? E.fmt(v, set.kind) : set.log && Math.abs(v) < 1000 ? `${E.sig(v, 4)} keV` : `${(v / 1000).toFixed(3).replace('-', '−')} MeV`);
-  /** all nuclides level with one: those with its N, or its Z where the axis is Z, in the order of their curves */
-  function column(i, along) {
-    const x = across[along](i), out = [];
-    for (let j = 0; j < E.count; j++) if (across[along](j) === x) out.push(j);
-    return out.sort((a, b) => group[along](a) - group[along](b));
-  }
-  return { E, M, Q, ALONG, TWIN, A, group, across, column, sure, curves, lines, named, title, text };
+  return { E, M, Q, ALONG, TWIN, A, group, across, sure, curves, lines, named, title, text };
 }
 
 if (typeof module !== 'undefined' && module.exports) module.exports = trends; else root.TRENDS = trends(root.CN);

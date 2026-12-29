@@ -9,8 +9,9 @@ const PICK = ['#c1121f', '#0b4f8a', '#a85f00', '#1a7446', '#7b2d8b', '#007a8f'];
 const MODE = { stable: '#c3cbd1', bm: '#a5d4f5', ec: '#f8b1a4', a: '#ffe474', sf: '#a9dca0', p: '#fcc98a', n: '#aee3dc', cl: '#dcbdea', it: WHITE, none: '#eef0f0' };
 const LEFT = 78, RIGHT = 14, TOP = 22, FOOT = 46, NARROWEST = 8;
 
-const S = { along: 'z', key: 's2n', formula: '', keep: {}, x: null, pin: -1, over: -1, all: false };
-for (const k in T.ALONG) S.keep[k] = [...T.ALONG[k].keep];
+// `curves` are those in colour. A click changes the one at `cur`, whose points are listed; another is added only on
+// asking for it (`adding`). `x` is the range of the axis, `own` whether it was set by hand.
+const S = { along: 'z', key: 's2n', formula: '', curves: [], cur: 0, adding: false, x: null, own: false, pin: -1, over: -1 };
 let set, whole, L = null, sel = null;                          // the curves of now, the widest range, the plot's scales, and the part of the strip being dragged
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -18,7 +19,6 @@ const nameHTML = (i) => `<sup>${T.A(i)}</sup>${E.sym(E.Z[i])}`;
 const nameText = (i) => E.plain(i).replace(/^\d+/, E.sup);
 const now = () => (S.over >= 0 ? S.over : S.pin);              // the nuclide read: under the pointer, or the chosen one, which the card shows
 const point = (i) => (i < 0 ? undefined : set.points.find((p) => p.i === i));
-const keep = () => S.keep[S.along];
 const heading = () => (S.key ? T.Q[S.key][2] : E.presetLabel(S.formula)?.replace(/^[a-z](?=[a-z])/, (a) => a.toUpperCase()) || S.formula);
 const unit = () => (set.kind === 'energy' && !set.log ? ', MeV' : '');
 
@@ -26,13 +26,13 @@ const unit = () => (set.kind === 'energy' && !set.log ? ', MeV' : '');
 function build() {
   set = T.curves(S.along, S.key, S.formula);
   whole = [-2, (S.along === 'z' ? E.NMAX : E.ZMAX) + 3];
-  S.x ??= home();
+  if (!S.own) S.x = home();
   for (const p of set.points) p.h = set.kind === 'energy' && !set.log ? p.v / 1000 : p.y;       // the height on the axis: MeV, or what the logarithm is of
 }
 
-/** the range to start from: all of it, and for isobars that of the curves picked out, which are narrow */
+/** the range where none was set by hand: all of it, and for isobars that of the curves in colour, which are narrow */
 function home() {
-  const at = S.along === 'a' ? keep().flatMap((k) => (set.curves.get(k) || []).map((p) => p.x)) : [];
+  const at = S.along === 'a' ? S.curves.flatMap((k) => (set.curves.get(k) || []).map((p) => p.x)) : [];
   return at.length ? [Math.min(...at) - 2, Math.max(...at) + 3] : [...whole];
 }
 
@@ -67,10 +67,10 @@ function svgPen() {
 }
 /** the plot, w by h; `at` is the nuclide read */
 function plot(p, w, h, at) {
-  const [x0, x1] = S.x, seen = set.points.filter((q) => q.x >= x0 && q.x <= x1), kept = keep();
+  const [x0, x1] = S.x, seen = set.points.filter((q) => q.x >= x0 && q.x <= x1), kept = S.curves;
   L = null;
   if (!seen.length) { p.text(set.points.length ? 'No nuclide in view has a value.' : 'No nuclide has a value.', LEFT, 60, { size: 17 }); return; }
-  // the axis takes in all but the few wildest values, and all of the curves picked out; for isobars it follows those alone
+  // the axis takes in all but the few wildest values, and all of the curves in colour; for isobars it follows those alone
   const hs = seen.map((q) => q.h).sort((a, b) => a - b), cut = (f) => hs[Math.min(hs.length - 1, Math.floor(f * hs.length))], mine = seen.filter((q) => kept.includes(q.k)).map((q) => q.h);
   const all = S.along === 'a' && mine.length > 1 ? [] : [cut(0.002), cut(0.998)];
   let lo = Math.min(...all, ...mine), hi = Math.max(...all, ...mine);
@@ -90,8 +90,6 @@ function plot(p, w, h, at) {
   }
 
   p.clip(LEFT, 0, w - LEFT - RIGHT, h - FOOT + 4);
-  const level = S.all ? T.across[S.along](S.pin) : -1;           // where all nuclides at one N or Z are listed
-  if (level >= 0) p.line([[X(level), TOP], [X(level), h - FOOT]], '#d9e6f3', Math.max(9, u));
   const near = (q) => q.x >= x0 - 3 && q.x <= x1 + 3, size = Math.max(1, Math.min(3, u * 0.17)), chosen = point(at);
   const lines = (c) => T.lines(c.filter(near), S.along, set.step).map((run) => run.map((q) => [X(q.x), Y(q.h)]));
   const faint = S.along === 'a' ? ['#cfdbe8', '#c2d1e1'] : ['#a9c0d7', '#c7d6e4'];
@@ -104,11 +102,10 @@ function plot(p, w, h, at) {
     for (const q of c) if (near(q)) p.dot(X(q.x), Y(q.h), Math.max(2.6, size + 1), colour, q.open);
   };
   kept.forEach((k, j) => strong(k, PICK[j]));
-  const passing = at === S.over && chosen && !kept.includes(chosen.k);      // a curve under the pointer that is not picked out
+  const passing = at === S.over && chosen && !kept.includes(chosen.k);      // a curve under the pointer that is not in colour
   if (passing) strong(chosen.k, INK);
-  for (const q of seen) if (q.x === level) p.dot(X(q.x), Y(q.h), Math.max(3.2, size + 1), kept.includes(q.k) ? PICK[kept.indexOf(q.k)] : INK, q.open);
 
-  // the names: of the curves picked out always, of the others where there is room and the curve is long enough to tell
+  // the names: of the curves in colour always, of the others where there is room and the curve is long enough to tell
   const put = [];
   const name = (k, o, must) => {
     const c = (set.curves.get(k) || []).filter((q) => q.x >= x0 && q.x < x1);
@@ -160,7 +157,7 @@ let B = null;
 function strip(g, w, h) {
   const by = S.along === 'z' ? 'n' : 'z', [x0, x1] = S.x, u = (w - LEFT - RIGHT) / (x1 - x0), tall = h - 2, v = tall / (by === 'n' ? 34 : 56), mid = tall / 2 + (by === 'n' ? 0 : 4);
   B = { by, u, v, mid };
-  const values = new Map(set.points.map((p) => [p.i, p.y])), s = [...values.values()].sort((a, b) => a - b), lo = s[Math.floor(s.length * 0.03)], hi = s[Math.floor(s.length * 0.97)], gap = u > 5 ? 1 : 0, at = now(), kept = keep();
+  const values = new Map(set.points.map((p) => [p.i, p.y])), s = [...values.values()].sort((a, b) => a - b), lo = s[Math.floor(s.length * 0.03)], hi = s[Math.floor(s.length * 0.97)], gap = u > 5 ? 1 : 0, at = now(), kept = S.curves;
   g.save(); g.beginPath(); g.rect(LEFT, 0, w - LEFT - RIGHT, tall); g.clip();
   const y = (i) => mid - (other[by][i] - level[by][of[by][i]]) * v;
   for (let i = 0; i < E.count; i++) {
@@ -196,36 +193,38 @@ function surface(canvas, draw) {
 }
 
 // ---------- the words beside ----------
-function side() {
-  const a = T.ALONG[S.along], at = S.all ? S.pin : now(), p = point(at), x = T.across[S.along](at);
+const capital = (s) => s[0].toUpperCase() + s.slice(1);
+function side() {                                              // what follows the pointer
+  const a = T.ALONG[S.along], at = now(), x = T.across[S.along](at);
+  $('#curves').hidden = S.curves.length < 2;
+  $('#curves').innerHTML = S.curves.length < 2 ? '' : S.curves.map((k, j) => {
+    const q = set.curves.get(k)?.find((r) => r.x === x), t = esc(capital(T.title(k, S.along)));
+    return `<li style="--c: ${PICK[j]}"><button type="button" class="one" data-j="${j}" aria-current="${j === S.cur}"><span><b>${t}</b> <small>${q ? nameHTML(q.i) : `${a.axis} = ${x}`}</small></span>${q ? `<strong>${esc(T.text(q.v, set))}</strong>` : '<em>no value</em>'}</button><button type="button" class="drop" data-drop="${j}" aria-label="Remove ${t}">×</button></li>`;
+  }).join('');
+  for (const b of $('#points').querySelectorAll('.over')) b.classList.remove('over');
+  $(`#points [data-i="${S.over}"]`)?.classList.add('over');
+}
+/** the points of the curve chosen, and the words that change with it. Written anew only when something is chosen, not
+    as the pointer moves, so that a row stays the same under the pointer. */
+function points() {
+  const k = S.curves[S.cur], list = $('#points'), was = list.scrollTop;
+  const rows = new Map((set.curves.get(k) || []).map((q) => [q.i, q]));
+  if (S.key === 't') for (let i = 0; i < E.count; i++) if (T.group[S.along](i) === k && E.T[i] === Infinity) rows.set(i, null);       // stable: no point, but worth a row
   $('#name').textContent = heading();
   $('#line').innerHTML = S.key ? T.Q[S.key][3] : '';
-  $('#at').textContent = `At ${a.axis} = ${x}`;
+  $('#curve').textContent = `${capital(T.title(k, S.along))} ${T.ALONG[S.along].name.toLowerCase()}`;
   $('#open-key').hidden = !set.points.some((q) => q.open);
-  if (S.all) return;
-  const row = (k, colour, own) => {
-    const q = set.curves.get(k)?.find((r) => r.x === x), t = T.title(k, S.along);
-    return `<li style="--c: ${colour}"><div><b>${esc(t)}</b><small>${q ? nameHTML(q.i) : 'no value'}</small></div><strong>${q ? esc(T.text(q.v, set)) : ''}</strong>${own ? `<button type="button" data-k="${k}" aria-label="Drop ${esc(t)}">×</button>` : '<span></span>'}</li>`;
-  };
-  $('#picked').innerHTML = keep().map((k, j) => row(k, PICK[j], true)).join('') + (p && S.over >= 0 && !keep().includes(p.k) ? row(p.k, INK) : '');
-}
-/** the list of all nuclides at the chosen one's N or Z. It is written anew only when something is chosen, not as the
-    pointer moves, so that a row stays the same under the pointer. */
-function listAll() {
-  const all = T.column(S.pin, S.along), list = $('#picked'), was = list.scrollTop;
-  $('#b-all').textContent = S.all ? 'Show picked out' : `Show all ${all.length}`;
-  $('#b-all').setAttribute('aria-pressed', S.all);
-  list.classList.toggle('all', S.all); list.parentElement.classList.toggle('all', S.all);
-  if (!S.all) return;
-  list.innerHTML = all.map((i) => {
-    const q = point(i), k = T.group[S.along](i), j = keep().indexOf(k), t = esc(T.title(k, S.along));
-    const value = q ? `<strong>${esc(T.text(q.v, set))}</strong>` : `<em>${S.key === 't' && E.T[i] === Infinity ? 'stable' : 'no value'}</em>`;
-    return `<li${j >= 0 ? ` style="--c: ${PICK[j]}"` : ''}><button type="button" class="choose" data-i="${i}" aria-current="${i === S.pin}"><span>${nameHTML(i)}${q?.open ? '<i title="uses an extrapolated mass"></i>' : ''}</span>${value}</button>
-      ${q || j >= 0 ? `<button type="button" data-k="${k}" aria-label="${j >= 0 ? `Drop ${t}` : `Pick out ${t}`}" title="${j >= 0 ? 'Drop the curve' : 'Pick out the curve'}">${j >= 0 ? '×' : '+'}</button>` : ''}</li>`;
-  }).join('');
+  $('#b-add').textContent = S.adding ? 'Cancel' : 'Add a curve';
+  $('#b-add').setAttribute('aria-pressed', S.adding);
+  $('#b-add').disabled = S.curves.length === PICK.length;
+  $('#b-show').textContent = S.adding ? 'Add' : 'Show';
+  document.body.classList.toggle('adding', S.adding);
+  list.style.setProperty('--c', PICK[S.cur]);
+  list.innerHTML = rows.size ? [...rows].sort((a, b) => T.across[S.along](a[0]) - T.across[S.along](b[0])).map(([i, q]) => `<li><button type="button" data-i="${i}" aria-current="${i === S.pin}"><span>${nameHTML(i)}${q?.open ? '<i title="uses an extrapolated mass"></i>' : ''}</span>${q ? `<strong>${esc(T.text(q.v, set))}</strong>` : '<em>stable</em>'}</button></li>`).join('')
+    : '<li><em>No nuclide on it has a value.</em></li>';
   list.scrollTop = was;
-  const row = list.querySelector('[aria-current="true"]').parentElement, top = row.offsetTop - list.offsetTop;
-  if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top - list.clientHeight / 2;
+  const row = list.querySelector('[aria-current="true"]')?.parentElement;
+  if (row) { const top = row.offsetTop - list.offsetTop; if (top < list.scrollTop || top + row.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top - list.clientHeight / 2; }
 }
 function card() {                                              // the chosen nuclide, as on the chart, and where else it can be opened
   const i = S.pin, r = E.row(i), z = E.Z[i], ab = E.col.ab[i];
@@ -235,27 +234,29 @@ function card() {                                              // the chosen nuc
 }
 const drawPlot = surface($('#c'), (g, w, h) => plot(canvasPen(g), w, h, now())), drawStrip = surface($('#s'), strip);
 const paint = () => { side(); drawPlot(); drawStrip(); };
-const settle = () => { card(); listAll(); paint(); saveHash(); };        // after another nuclide, or other curves picked out
+const settle = () => { build(); mark(); card(); points(); paint(); saveHash(); };      // after a choice
 
 // ---------- choosing ----------
 const buttons = (el, items) => { el.innerHTML = items.map(([k, html]) => `<button type="button" data-k="${k}">${html}</button>`).join(''); };
-function show(reset) {                                         // after another quantity, formula or direction
-  if (reset) S.x = null;
-  build();
+function show() {                                              // after another quantity, formula or direction
   buttons($('#what'), T.ALONG[S.along].offer.map((k) => [k, T.Q[k][1]]));
   for (const b of $('#what').children) b.setAttribute('aria-pressed', b.dataset.k === S.key);
   for (const b of $('#along').children) b.setAttribute('aria-pressed', b.dataset.k === S.along);
   $('#q').placeholder = { z: 'Sn or 132Sn', n: '82 or 132Sn', a: '132 or 132Sn' }[S.along];
-  $('#b-whole').hidden = S.x[1] - S.x[0] >= whole[1] - whole[0] - 0.5;
   S.over = -1;
   settle();
 }
 function say(words) { $('#msg').textContent = words; }
-function pick(k) {
-  if (keep().includes(k)) return true;
-  if (!set.curves.has(k)) { say('Nothing to draw there.'); return false; }
-  if (keep().length === PICK.length) { say('Six at a time. Drop one first.'); return false; }
-  keep().push(k); return true;
+const mark = () => { $('#b-whole').hidden = S.x[1] - S.x[0] >= whole[1] - whole[0] - 0.5; };
+/** a curve is chosen: it takes the place of the one before, or is added if that was asked for. False if there is none. */
+function turnTo(k) {
+  const there = S.curves.indexOf(k);
+  if (there < 0 && !set.curves.has(k)) { say('No nuclide on it has a value.'); return false; }
+  if (there >= 0) S.cur = there; else if (S.adding) { S.curves.push(k); S.cur = S.curves.length - 1; } else S.curves[S.cur] = k;
+  S.adding = false; say('');
+  const c = set.curves.get(k) || [];
+  if (S.own && c.length && (c.at(-1).x < S.x[0] || c[0].x > S.x[1])) S.own = false;       // out of the range set by hand
+  return true;
 }
 function chief(k) {                                            // the nuclide a curve is known by: the most abundant, else the longest-lived
   let best = -1, most = -Infinity;
@@ -268,7 +269,7 @@ function chief(k) {                                            // the nuclide a 
 function take(hit) {                                           // from the box: a curve, or a nuclide and its curve
   say('');
   if (!hit) { say($('#q').value.trim() ? 'No curve by that name.' : ''); return; }
-  if (!pick(hit.k)) return;
+  if (!turnTo(hit.k)) return;
   $('#q').value = '';
   S.pin = hit.i >= 0 ? hit.i : chief(hit.k);
   settle();
@@ -277,10 +278,10 @@ buttons($('#along'), Object.entries(T.ALONG).map(([k, a]) => [k, a.name]));
 $('#along').addEventListener('click', (e) => {
   const to = e.target.closest('button')?.dataset.k;
   if (!to || to === S.along) return;
-  S.along = to; say('');
+  S.along = to; S.own = false; S.adding = false; say('');
   if (S.key) { const offer = T.ALONG[to].offer; S.key = offer.includes(S.key) ? S.key : offer.includes(T.TWIN[S.key]) ? T.TWIN[S.key] : offer[0]; }
-  { const k = T.group[to](S.pin); if (!keep().includes(k)) S.keep[to] = [...keep().slice(0, PICK.length - 1), k]; }
-  show(true);
+  S.curves = [T.group[to](S.pin)]; S.cur = 0;                  // the curve through the same nuclide
+  show();
 });
 $('#what').addEventListener('click', (e) => {
   const b = e.target.closest('button');
@@ -326,28 +327,37 @@ box.addEventListener('keydown', (e) => {
 list.addEventListener('pointerdown', (e) => e.preventDefault());       // a press must not take the focus out first
 list.addEventListener('mousedown', (e) => e.preventDefault());
 list.addEventListener('click', (e) => { const o = e.target.closest('[role="option"]'); if (o) choose(o); });
-$('#b-all').addEventListener('click', () => { S.all = !S.all; S.over = -1; say(''); settle(); });
-$('#picked').addEventListener('click', (e) => {
+$('#b-add').addEventListener('click', () => {
+  S.adding = !S.adding; settle();
+  say(S.adding ? 'Click a curve on the plot, or type its name.' : '');
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape' && S.adding) $('#b-add').click(); });
+$('#curves').addEventListener('click', (e) => {
   const b = e.target.closest('button');
   if (!b) return;
-  say(''); S.over = -1;
-  if (b.dataset.i) S.pin = +b.dataset.i; else if (keep().includes(+b.dataset.k)) S.keep[S.along] = keep().filter((k) => k !== +b.dataset.k); else pick(+b.dataset.k);
-  const again = b.dataset.i ? `[data-i="${b.dataset.i}"]` : `[data-k="${b.dataset.k}"]`;
-  settle();
-  $(`#picked ${again}`)?.focus({ preventScroll: true });
+  const was = S.curves[S.cur];
+  if (b.dataset.drop) { S.curves.splice(+b.dataset.drop, 1); S.cur = Math.max(0, S.curves.indexOf(was)); } else S.cur = +b.dataset.j;
+  if (T.group[S.along](S.pin) !== S.curves[S.cur]) S.pin = chief(S.curves[S.cur]);
+  S.over = -1; S.adding = false; say(''); settle();
 });
-$('#picked').addEventListener('pointerover', (e) => { if (S.all && e.pointerType !== 'touch') { const i = e.target.closest('li')?.querySelector('.choose').dataset.i; over(i !== undefined && point(+i) ? +i : -1); } });
-$('#picked').addEventListener('pointerleave', () => { if (S.all) over(-1); });
-$('#add').addEventListener('submit', (e) => { e.preventDefault(); take(T.named($('#q').value, S.along)); });
-$('#add').suggestions = (items) => items.map((x) => ({ x, hit: x.slug && T.named(x.slug, S.along) })).filter((o) => o.hit?.i >= 0)
+$('#points').addEventListener('click', (e) => {
+  const b = e.target.closest('button');
+  if (!b) return;
+  S.pin = +b.dataset.i; S.over = -1; settle();
+  $(`#points [data-i="${S.pin}"]`)?.focus({ preventScroll: true });
+});
+$('#points').addEventListener('pointerover', (e) => { if (e.pointerType !== 'touch') { const i = +(e.target.closest('button')?.dataset.i ?? -1); over(point(i) ? i : -1); } });
+$('#points').addEventListener('pointerleave', () => over(-1));
+$('#find').addEventListener('submit', (e) => { e.preventDefault(); take(T.named($('#q').value, S.along)); });
+$('#find').suggestions = (items) => items.map((x) => ({ x, hit: x.slug && T.named(x.slug, S.along) })).filter((o) => o.hit?.i >= 0)
   .map(({ x, hit }) => ({ label: x.label, note: E.row(hit.i).hs || '', pick: () => take(hit) }));
 
 // ---------- the range ----------
 function range(a, b) {
   const w = Math.max(NARROWEST, Math.min(whole[1] - whole[0], b - a));
   a = Math.max(whole[0], Math.min(whole[1] - w, a));
-  S.x = [a, a + w];
-  $('#b-whole').hidden = w >= whole[1] - whole[0] - 0.5;
+  S.x = [a, a + w]; S.own = true;
+  mark();
   drawPlot(); drawStrip(); saveHash();
 }
 $('#b-whole').addEventListener('click', () => { range(...whole); $('#c').focus(); });
@@ -355,18 +365,18 @@ $('#b-whole').addEventListener('click', () => { range(...whole); $('#c').focus()
 // ---------- hands ----------
 const c = $('#c'), s = $('#s');
 const over = (i) => { if (i !== S.over) { S.over = i; paint(); } };
-function near(e) {                                             // the nearest point within 30 px, those of curves picked out a little sooner
+function near(e) {                                             // the nearest point within 30 px, those of curves in colour a little sooner
   if (!L) return -1;
   const r = c.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
   let best = -1, least = 900;
   for (const p of set.points) {
     if (p.x < S.x[0] || p.x > S.x[1]) continue;
-    const d = (L.X(p.x) - x) ** 2 + (L.Y(p.h) - y) ** 2 - (keep().includes(p.k) ? 30 : 0);
+    const d = (L.X(p.x) - x) ** 2 + (L.Y(p.h) - y) ** 2 - (S.curves.includes(p.k) ? 30 : 0);
     if (d < least) { least = d; best = p.i; }
   }
   return best;
 }
-function press(i) { if (i < 0) return; S.pin = i; say(''); pick(point(i).k); settle(); }
+function press(i) { if (i >= 0 && turnTo(point(i).k)) { S.pin = i; settle(); } }
 c.addEventListener('pointermove', (e) => over(near(e)));
 c.addEventListener('pointerleave', () => over(-1));
 c.addEventListener('click', (e) => press(near(e)));
@@ -377,7 +387,7 @@ c.addEventListener('wheel', (e) => {
 }, { passive: false });
 c.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') return over(-1);
-  const p = point(now()) || set.curves.get(keep()[0])?.[0] || set.points[0];
+  const p = point(now()) || set.curves.get(S.curves[0])?.[0] || set.points[0];
   if (!p) return;
   let to = p;
   if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const curve = set.curves.get(p.k); to = curve[curve.indexOf(p) + (e.key === 'ArrowRight' ? 1 : -1)] || p; }
@@ -424,8 +434,8 @@ $('#b-png').onclick = () => {
 $('#b-csv').onclick = () => {
   const q = (t) => (/[",\n]/.test(t) ? `"${t.replace(/"/g, '""')}"` : t), units = { energy: ' [keV]', time: ' [s]', barn: ' [b]', pct: ' [%]' }[set.kind] || '';
   const rows = set.points.filter((p) => p.x >= S.x[0] && p.x <= S.x[1]).sort((a, b) => a.k - b.k || a.x - b.x)
-    .map((p) => [E.plain(p.i), E.Z[p.i], E.N[p.i], T.A(p.i), +p.v.toPrecision(10), p.open ? 'yes' : 'no', keep().includes(p.k) ? 'yes' : 'no'].join(','));
-  download(`${fileName()}.csv`, new Blob([`# ${caption()}\n${['nuclide', 'Z', 'N', 'A', heading() + units, 'uses an extrapolated mass', 'picked out'].map(q).join(',')}\n${rows.join('\n')}\n`], { type: 'text/csv' }));
+    .map((p) => [E.plain(p.i), E.Z[p.i], E.N[p.i], T.A(p.i), +p.v.toPrecision(10), p.open ? 'yes' : 'no', S.curves.includes(p.k) ? 'yes' : 'no'].join(','));
+  download(`${fileName()}.csv`, new Blob([`# ${caption()}\n${['nuclide', 'Z', 'N', 'A', heading() + units, 'uses an extrapolated mass', 'in colour'].map(q).join(',')}\n${rows.join('\n')}\n`], { type: 'text/csv' }));
 };
 let tipTimer = 0;
 $('#b-link').onclick = async () => {
@@ -442,7 +452,8 @@ $('#about').innerHTML = `
   <h3>Extrapolated masses</h3>
   <p>NuDat extrapolates the masses of many nuclides far from stability. An open point uses at least one of these. The marks on separation energies and Q values are worked out here, since NuDat marks only the masses and binding energies.</p>
   <h3>Curves</h3>
-  <p>A curve breaks where a nuclide has no value. Isobars with an even mass number have one curve for even Z and one for odd Z. The vertical lines are the magic numbers 2, 8, 20, 28, 50, 82 and 126. The axis leaves out the 0.2% most extreme values at each end unless their curve is picked out. For isobars it follows the curves picked out.</p>
+  <p>A curve breaks where a nuclide has no value. Isobars with an even mass number have one curve for even Z and one for odd Z. The vertical lines are the magic numbers 2, 8, 20, 28, 50, 82 and 126. The axis leaves out the 0.2% most extreme values at each end unless their curve is in colour. For isobars it follows the curve in colour.</p>
+  <p>Click a curve to list its points. It takes the place of the one before. To compare curves, press Add a curve and then choose another, up to six. Scroll or drag across the strip to zoom.</p>
   <h3>The strip</h3>
   <p>The strip is the chart of nuclides on the same axis. Each column is shifted to put the longest-lived nuclides on a level line. Darker blue is a larger value.</p>
   <h3>Your formula</h3>
@@ -451,8 +462,8 @@ $('#b-about').onclick = () => $('#about-d').showModal();
 $('#about-x').onclick = () => $('#about-d').close();
 
 // ---------- the address remembers the view ----------
-// by: what a curve runs along, q: the quantity or c: the formula, k: the curves picked out, p: the nuclide pressed,
-// l: all nuclides at one N or Z are listed, x: the range. A link with only a nuclide or a curve (#p=132Sn, #k=Sn) picks that out alone.
+// by: what a curve runs along, q: the quantity or c: the formula, k: the curves in colour, p: the nuclide chosen,
+// whose curve is the one listed, x: the range if set by hand. A link with only a nuclide or a curve (#p=132Sn, #k=Sn) will do.
 let hashTimer = 0;
 const curveName = (k) => (S.along === 'z' ? E.sym(k) : String(k));
 function saveHash(atOnce) {
@@ -461,10 +472,9 @@ function saveHash(atOnce) {
     const q = new URLSearchParams();
     if (S.along !== 'z') q.set('by', S.along);
     if (S.key) q.set('q', S.key); else q.set('c', S.formula);
-    q.set('k', keep().map(curveName).join(','));
+    q.set('k', S.curves.map(curveName).join(','));
     q.set('p', E.plain(S.pin));
-    if (S.all) q.set('l', 'all');
-    if (!$('#b-whole').hidden) q.set('x', S.x.map((v) => +v.toFixed(1)).join(','));
+    if (S.own && !$('#b-whole').hidden) q.set('x', S.x.map((v) => +v.toFixed(1)).join(','));
     history.replaceState(null, '', `${location.pathname}${location.search}#${q}`);
   };
   if (atOnce) write(); else hashTimer = setTimeout(write, 300);
@@ -477,14 +487,14 @@ function loadHash() {
   $('#i-f').value = S.formula; wrong('');
   const neutrons = /^(\d)n$/.exec(q.get('p') ?? '');          // the neutron, which Find takes for nitrogen
   S.pin = neutrons ? E.index(0, +neutrons[1]) : q.get('p') ? E.find(q.get('p'))?.i ?? -1 : -1;
-  if (q.has('k')) S.keep[S.along] = [...new Set(q.get('k').split(',').filter(Boolean).map((t) => T.named(t, S.along)?.k).filter((k) => k !== undefined))].slice(0, PICK.length);
-  else if (S.pin >= 0) S.keep[S.along] = [];
-  if (S.pin < 0) S.pin = q.has('k') && keep().length ? chief(keep()[0]) : { z: E.find('132Sn').i, n: E.find('132Sn').i, a: E.find('136Xe').i }[S.along];
-  if (!q.has('k') && !keep().includes(T.group[S.along](S.pin))) keep().push(T.group[S.along](S.pin));
-  S.all = q.get('l') === 'all';
+  S.curves = [...new Set((q.get('k') || '').split(',').filter(Boolean).map((t) => T.named(t, S.along)?.k).filter((k) => k !== undefined))].slice(0, PICK.length);
+  if (S.pin < 0) S.pin = S.curves.length ? chief(S.curves[0]) : E.find(T.ALONG[S.along].start).i;
+  const k = T.group[S.along](S.pin);
+  if (!S.curves.includes(k)) S.curves = S.curves.length ? [...S.curves.slice(0, -1), k] : [k];
+  S.cur = S.curves.indexOf(k); S.adding = false; S.own = false;
+  build();
   const x = (q.get('x') || '').split(',').map(Number);
-  S.x = null; build();
-  if (x.length === 2 && x.every(isFinite) && x[1] - x[0] >= NARROWEST - 0.1) S.x = [Math.max(whole[0], x[0]), Math.min(whole[1], x[1])];
+  if (x.length === 2 && x.every(isFinite) && x[1] - x[0] >= NARROWEST - 0.1) { S.x = [Math.max(whole[0], x[0]), Math.min(whole[1], x[1])]; S.own = true; }
 }
 
 // ---------- start ----------
