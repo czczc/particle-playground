@@ -59,7 +59,11 @@
 .islands text { font: 13px var(--text); fill: var(--ink); }
 .islands .known { font-weight: 800; paint-order: stroke; stroke: var(--sea); stroke-width: 3px; stroke-linejoin: round; }
 .islands .stable { fill: var(--sea); }
-.islands nav { display: grid; grid-template-columns: auto auto; column-gap: 0.9rem; }
+.islands nav { display: grid; grid-template-columns: auto auto; column-gap: 0.9rem; margin-block-start: 0.6rem; }
+@media (min-width: 80rem) {
+  .islands nav { display: flex; justify-content: space-between; column-gap: 0.4rem; }
+  .islands .go { gap: 0.3rem; font-size: clamp(0.8rem, 1cqw, 1rem); }
+}
 
 .tip { position: absolute; z-index: 5; max-inline-size: 17rem; padding: 0.45rem 0.7rem; background: var(--deep); color: #fff; font-size: 0.875rem; line-height: 1.35; pointer-events: none; }
 .tip.kept { pointer-events: auto; }
