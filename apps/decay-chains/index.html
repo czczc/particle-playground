@@ -48,10 +48,18 @@
   <button type="button" id="fit">Fit</button>
 </main>
 
-<aside id="right" tabindex="0" role="region" aria-label="Numbers for this network">
-  <section id="card" hidden aria-label="The chosen nuclide"></section>
-  <p id="lines-note" role="status"></p>
-  <section id="ledger" aria-label="Numbers"><p class="note" id="wait"></p></section>
+<aside id="right">
+  <section id="activity" hidden aria-label="Activity against time">
+    <div class="head"><h2>Activity <span id="act-unit"></span></h2>
+      <label class="check"><input type="checkbox" id="xlog" checked> log x</label><label class="check"><input type="checkbox" id="ylog"> log y</label></div>
+    <svg id="act" role="img"></svg>
+    <p id="act-read"></p>
+  </section>
+  <div id="numbers" tabindex="0" role="region" aria-label="Numbers for this network">
+    <section id="card" hidden aria-label="The chosen nuclide"></section>
+    <p id="lines-note" role="status"></p>
+    <section id="ledger" aria-label="Numbers"><p class="note" id="wait"></p></section>
+  </div>
 </aside>
 
 <dialog id="about" aria-labelledby="about-h">
@@ -64,7 +72,8 @@
     <li><b>Shares.</b> NuDat's β⁻ and capture percentages include decays followed by a neutron, proton or α, which it also lists separately. The plain branch shown here is the difference. Upper limits are drawn faint and carry no atoms. A mode without a percentage gets the remainder ("rest"). Percentages that sum to more than 100 are scaled down.</li>
     <li><b>Ends.</b> A black tile is stable. A dashed tile has no decay listed in NuDat. A green SF badge is fission, and its fragments are not followed. A grey ? is a branch whose product NuDat does not give.</li>
     <li><b>Atoms and time.</b> The numbers are expected values for an initially pure sample. A nuclide with decay modes but no half-life in NuDat is assumed to decay at once.</li>
-    <li><b>Widths.</b> A line's width scales as the share to the power 0.28. A share under 0.1% is drawn as a hairline with its percentage beside it.</li>
+    <li><b>Activity.</b> The plot shows each nuclide's decays per second as a share of what the starting nuclide has at first, or as a number once a number of atoms is chosen. Curves that lie on top of each other share one label. Click the plot to set the time waited.</li>
+    <li><b>Widths.</b> A line's width scales as the share to the power 0.28. A share under 0.1% is drawn as a hairline with its percentage beside it. A percentage with no room on the diagram is in the table.</li>
     <li><b>Energies.</b> Q is the energy difference between the two states, computed from NuDat's mass excesses and level energies. A ≈ marks a mass from systematics.</li>
     <li><b>Mass.</b> Sample masses are computed with the mass number instead of the atomic mass.</li>
   </ul>

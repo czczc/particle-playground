@@ -22,7 +22,12 @@ A link such as `index.html#222Rn` or `index.html#99mTc` opens on that nuclide or
 ## Reading the diagram
 
 - One row per mass number, one column per value of N − Z. An α decay goes straight down, β⁻ goes right,
-  electron capture and β⁺ go left. Rows and columns nothing lands on are left out.
+  electron capture and β⁺ go left. Rows and columns nothing lands on are left out. N − Z is odd where A is, so
+  neighbouring columns never have tiles in the same row and stand half a step apart.
+- The layout is made for the size of the pane: tiles and lettering keep their size (12 px) and the space between
+  them takes what is left. Only a network too large for that is shown smaller.
+- A line that would run behind a tile is bent round it. A percentage is put beside its line where it covers no tile
+  and no other percentage; one with no such place is left out and stands in the line's title and the table.
 - Line colour is the decay mode; a stripe down the middle is the particle that follows a β decay.
   Line width is 14 × share^0.28 (minimum 1.8), where the share is the fraction of the starting atoms on that branch.
 - An isomer that is followed stands above its ground state in the same column; its drop to a lower state is a purple line.
@@ -37,6 +42,19 @@ A link such as `index.html#222Rn` or `index.html#99mTc` opens on that nuclide or
 - **Time waited**: the sample starts as the pure nuclide. Branches not yet expected are drawn faint,
   each tile fills with the share of atoms sitting there, and the ledger lists where the atoms are, their
   decay rates, and the decays so far on each branch.
+
+## Activity against time
+
+- The plot at the top right has the activity of every nuclide, as a share of what the starting nuclide has at the
+  start, or in decays per second once a number of atoms is chosen. The colour is the main decay mode, as in the
+  diagram. Curves within 2.5 px of each other share a name, and at most twelve are named.
+- "log x" and "log y" switch the axes. With a linear y axis, nuclides that stay below 0.01 are not drawn and the
+  line under the plot counts them.
+- A point on the plot reads the nearest curve and marks its tiles; a click or a drag sets the time waited. A chosen
+  nuclide is drawn out from the rest, with the time and height of its highest activity (⁹⁹ᵐTc from ⁹⁹Mo: 0.69 after
+  22.8 h).
+- `history` in `core.js` gives the curves, from the same doubling steps as `evolve`, at eight times per doubling of
+  the time. A starting nuclide without a half-life in NuDat has no plot.
 
 ## A chosen nuclide, energies, and finding things
 
@@ -115,4 +133,5 @@ ENSDF distribution of 7 December 2026: 4,469 decay datasets, of which 3,847 are 
 then repeated squaring, with each nuclide's own survival written in exactly at every stage). The usual closed
 formula subtracts nearly equal numbers and cannot give a share of 10⁻³⁰; this can. Checked against the closed
 formula for ⁹⁰Sr, against the leading terms for one second of ²³⁸U, for conservation, and for secular equilibrium
-below ²²⁶Ra.
+below ²²⁶Ra. The activities of `history` are checked against the closed formula for ⁹⁹Mo and ⁹⁹ᵐTc and against
+`evolve` for three large networks.

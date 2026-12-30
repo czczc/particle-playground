@@ -159,9 +159,18 @@
     const n = net.nodes.length, here = new Float64Array(n), gone = new Float64Array(n);
     if (!(t > 0)) { here[0] = 1; return { here, gone }; }
     if (t === Infinity) { net.nodes.forEach((nd, k) => { if (nd.lambda > 0) gone[k] = nd.reach; else here[k] = nd.reach; }); return { here, gone }; }
-    const lam = net.nodes.map(nd => nd.lambda), lmax = Math.max(...lam);
+    const lmax = Math.max(...net.nodes.map(nd => nd.lambda));
     if (lmax === 0) { here[0] = 1; return { here, gone }; }
-    const s = Math.max(0, Math.ceil(Math.log2(t * lmax / 0.5))), h = t / Math.pow(2, s), theta = lmax * h;
+    const s = Math.max(0, Math.ceil(Math.log2(t * lmax / 0.5))), p = step(net, t / Math.pow(2, s));
+    for (let q = 0; q < s; q++) p.double();
+    for (let k = 0; k < n; k++) { here[k] = p.E[k * n]; gone[k] = p.G[k * n]; }
+    return { here, gone };
+  }
+  // exp(Ah) for a step h short beside every half-life, as { E, G }: E[i*n+j] is the share of node j's atoms sitting in
+  // node i after the step, G[i*n+j] the share that has decayed out of i. double() makes the step twice as long.
+  // counted = false leaves G out.
+  function step(net, h, counted = true) {
+    const n = net.nodes.length, lam = net.nodes.map(nd => nd.lambda), lmax = Math.max(...lam), theta = lmax * h;
     // P = I + A h / theta for the nodes; S moves decays into the counters
     const P = new Float64Array(n * n), S1 = new Float64Array(n * n);
     for (let k = 0; k < n; k++) { P[k * n + k] = 1 - lam[k] / lmax; S1[k * n + k] = lam[k] / lmax; }
@@ -177,17 +186,33 @@
     for (let k = 0; k <= K; k++) {
       for (let j = 0; j < n * n; j++) { E[j] += w * Ek[j]; G[j] += w * Gk[j]; }
       wsum += w;
-      const Gn = mul(Gk, P); for (let j = 0; j < n * n; j++) Gn[j] += S1[j];
-      Ek = mul(Ek, P); Gk = Gn; w *= theta / (k + 1);
+      if (counted) { const Gn = mul(Gk, P); for (let j = 0; j < n * n; j++) Gn[j] += S1[j]; Gk = Gn; }
+      Ek = mul(Ek, P); w *= theta / (k + 1);
     }
     for (let j = 0; j < n * n; j++) { E[j] /= wsum; G[j] /= wsum; }
     // A nuclide's own survival is known exactly; writing it in at every stage stops rounding from doubling with each
     // squaring, and keeps a slow nuclide decaying beside a fast one (1 - 10^-21 is not a number a double can hold).
     const exact = tau => { for (let k = 0; k < n; k++) { E[k * n + k] = Math.exp(-lam[k] * tau); G[k * n + k] = -Math.expm1(-lam[k] * tau); } };
     exact(h);
-    for (let q = 0; q < s; q++) { const GE = mul(G, E); for (let j = 0; j < n * n; j++) GE[j] += G[j]; E = mul(E, E); G = GE; exact(h * Math.pow(2, q + 1)); }
-    for (let k = 0; k < n; k++) { here[k] = E[k * n]; gone[k] = G[k * n]; }
-    return { here, gone };
+    return {
+      get E() { return E; }, get G() { return G; }, get t() { return h; },
+      double() { if (counted) { const GE = mul(G, E); for (let j = 0; j < n * n; j++) GE[j] += G[j]; G = GE; } E = mul(E, E); h *= 2; exact(h); },
+    };
+  }
+
+  // ---- the activity of every nuclide as time goes by ----
+  // From t0 to t1 seconds, at least `per` times for each doubling of the time: { t: [s], a: [per node, the activities at
+  // those times] }, as shares of the activity the starting nuclide begins with. The doublings of one short step pass
+  // through all times h, 2h, 4h ..., so a few steps of slightly different length fill the whole range.
+  function history(net, t0, t1, per = 6) {
+    const n = net.nodes.length, lam = net.nodes.map(nd => nd.lambda), lmax = Math.max(...lam), at = [];
+    const top = Math.log2(t1), down = Math.max(0, Math.ceil(top - Math.log2(Math.min(0.5 / lmax, t0))));
+    for (let i = 0; i < per; i++) {
+      const p = step(net, Math.pow(2, top - i / per - down), false);
+      for (let q = 0; ; q++) { if (p.t >= t0) at.push({ t: p.t, x: net.nodes.map((nd, k) => p.E[k * n]) }); if (q === down) break; p.double(); }
+    }
+    at.sort((a, b) => a.t - b.t);
+    return { t: at.map(p => p.t), a: lam.map((l, k) => at.map(p => l * p.x[k] / lam[0])) };
   }
 
   // ---- looking things up ----
@@ -325,5 +350,5 @@
     return null;
   }
 
-  root.EWD = { nuc, get, find, states, stateOf, lines, loadLines, byLine, chainLines, norm, STABLE, YEAR_S, AVOGADRO, date: D.date, product, family, modeText, energy, keV, branches, network, evolve, parents, byHalfLife, byDecay, specificActivity, sup, pretty, fig, timeShort, percent, count, massText };
+  root.EWD = { nuc, get, find, states, stateOf, lines, loadLines, byLine, chainLines, norm, STABLE, YEAR_S, AVOGADRO, date: D.date, product, family, modeText, energy, keV, branches, network, evolve, history, parents, byHalfLife, byDecay, specificActivity, sup, pretty, fig, timeShort, percent, count, massText };
 })(typeof window !== 'undefined' ? window : globalThis);

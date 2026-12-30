@@ -119,6 +119,18 @@ for (const [nt, t] of [[u8, 1e3], [u8, E.YEAR_S * 1e6], [u8, E.YEAR_S * 4.5e9], 
   ok(rel(a(node(ra, '222Rn').k), a(0)) < 1e-4 && rel(a(node(ra, '214Bi').k), a(0)) < 1e-3, `226Ra after 100 y: 222Rn and 214Bi decay at the rate of 226Ra (ratios ${(a(node(ra, '222Rn').k) / a(0)).toFixed(6)}, ${(a(node(ra, '214Bi').k) / a(0)).toFixed(6)})`);
   ok(a(node(ra, '210Po').k) / a(0) < 0.97 && a(node(ra, '210Po').k) / a(0) > 0.9, `...and 210Po, held back by 210Pb (22 y), is at ${(a(node(ra, '210Po').k) / a(0)).toFixed(4)} of it`); }
 
+// 4b. activity against time, as shares of the starting nuclide's activity at the start
+{ const mo = net('99Mo'), h = E.history(mo, 60, 86400 * 400, 8), k = node(mo, '99mTc').k, lM = mo.nodes[0].lambda, lT = mo.nodes[k].lambda, f = mo.edges.find(e => e.from === 0 && e.to === k).share;
+  const want = t => f * lT / (lT - lM) * (Math.exp(-lM * t) - Math.exp(-lT * t));
+  ok(h.t.every((t, i) => want(t) < 1e-30 || rel(h.a[k][i], want(t)) < 1e-9 && rel(h.a[0][i], Math.exp(-lM * t)) < 1e-9), `99Mo > 99mTc: the activity matches the closed formula at ${h.t.length} times`);
+  const top = h.t[h.a[k].indexOf(Math.max(...h.a[k]))] / 3600, exact = Math.log(lT / lM) / (lT - lM) / 3600;
+  ok(Math.abs(Math.log(top / exact)) < 0.09, `99mTc is highest after ${exact.toFixed(1)} h, between the times next to it (${top.toFixed(1)} h)`); }
+for (const nt of [u8, th, biggest]) {
+  const lt = nt.nodes.filter(nd => nd.kind === 'unstable').map(nd => nd.st.lt), t0 = Date.now(), h = E.history(nt, Math.pow(10, Math.min(...lt) - 4), Math.pow(10, Math.max(...lt) + 2), 8), ms = Date.now() - t0; let worst = 0;
+  for (let i = 0; i < h.t.length; i += 61) { const ev = E.evolve(nt, h.t[i]); nt.nodes.forEach((nd, k) => { const a = nd.lambda * ev.here[k] / nt.nodes[0].lambda; if (a > 1e-100) worst = Math.max(worst, rel(h.a[k][i], a)); }); }
+  ok(worst < 1e-9 && h.t.every((t, i) => !i || t > h.t[i - 1]) && h.a.every(a => a.every(x => x >= 0 && x < 1 + 1e-9)), `${nt.start.name}: activities at ${h.t.length} times agree with where the atoms are (worst ${worst.toExponential(1)}), ${ms} ms`);
+}
+
 // 5. text
 for (const [got, want] of [[E.timeShort(Math.log10(3633)), '1.01 h'], [E.timeShort(E.find('238U').lt), '4.46 × 10⁹ y'], [E.percent(0.3592), '35.92%'], [E.percent(2.2e-12), '2.2 × 10⁻¹⁰%'], [E.count(359.2), '359'], [E.count(2.5e21), '2.5 × 10²¹'], [E.massText(6.02214076e23, 238), '240 g'], [E.count(9.999994e20), '1 × 10²¹'], [E.percent(9.99e-8), '1 × 10⁻⁵%'], [E.timeShort(Math.log10(9.9996e9 * 31557600)), '1 × 10¹⁰ y'], [E.count(999999.4), '999,999'], [E.modeText('2B-'), '2β⁻'], [E.family('2B-').main, 'beta'], [E.family('14C').main, 'cluster'], [E.family('IT').main, 'it'], [E.modeText('B-2n'), 'β⁻2n'], [E.modeText('14C'), '¹⁴C'], [E.modeText('EC+B+'), 'ε+β⁺']])
   ok(got === want, `"${got}"`);

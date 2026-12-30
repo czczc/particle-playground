@@ -8,32 +8,32 @@
   const nameHTML = x => { const u = x.u || x, m = x.u ? x.m : ''; return u.z === 0 ? esc(u.name) : `<sup>${u.a}${m}</sup>${esc(u.sym)}`; };
 
   // ---- the diagram's own geometry and colours ----
-  const PX = 118, PY = 86, TW = 72, TH = 54, ML = 92, MT = 26, PAPER = '#f4f1e8', INK = '#141414';
+  const TW = 73, TH = 41, ML = 56, MR = 14, MT = 30, MB = 24, PAPER = '#f4f1e8', INK = '#141414';
   const COL = { alpha: '#f2b600', beta: '#0039a6', ec: '#e3312a', fission: '#00933c', p: '#ff6319', n: '#00a1de', cluster: '#8b5a2b', it: '#a626aa', other: '#808183' };
   const FAMILY = { alpha: 'α', beta: 'β⁻', ec: 'ε, β⁺', n: 'neutron', p: 'proton', fission: 'fission', cluster: 'cluster', it: 'isomer to a lower state', other: 'other' };
   const FONT = '"Helvetica Neue", Helvetica, Arimo, Arial, sans-serif';
   // The diagram carries its own stylesheet, so a downloaded copy looks the same as the one on the page.
   const SVG_CSS = `
     text { font-family: ${FONT}; fill: ${INK}; }
-    .rowlab { font-size: 27px; font-weight: 700; fill: #cfc8b6; text-anchor: end; }
-    .collab { font-size: 11px; fill: #9a927f; text-anchor: middle; }
+    .rowlab { font-size: 19px; font-weight: 700; fill: #cfc8b6; text-anchor: end; }
+    .collab { font-size: 11.5px; fill: #857d6a; text-anchor: middle; }
     .box { fill: #fff; stroke: ${INK}; stroke-width: 2; }
     .lvl { fill: ${INK}; opacity: .16; }
-    .nm { font-size: 20px; font-weight: 700; text-anchor: middle; }
-    .nm .a { font-size: 11.5px; }
-    .hl { font-size: 11px; text-anchor: middle; }
-    .yl { font-size: 11px; font-weight: 700; text-anchor: middle; }
+    .nm { font-size: 18px; font-weight: 700; text-anchor: middle; }
+    .nm .a { font-size: 12px; } .stable .nm, .nodecay .nm { font-size: 16px; } .stable .a, .nodecay .a, .stable .hl, .nodecay .hl { font-size: 11px; }
+    .hl { font-size: 12px; text-anchor: middle; }
+    .yl { font-size: 12px; font-weight: 700; text-anchor: middle; }
     .stable .box { fill: ${INK}; } .stable text { fill: #fff; }
     .nodecay .box { stroke-dasharray: 5 3; }
     .start .box { stroke-width: 5; }
     .sel .box { stroke: ${COL.ec}; stroke-width: 5; }
     .line, .core { fill: none; }
-    .pct { font-size: 11.5px; font-weight: 700; paint-order: stroke; stroke: ${PAPER}; stroke-width: 3.5px; stroke-linejoin: round; }
+    .pct { font-size: 12px; font-weight: 700; paint-order: stroke; stroke: ${PAPER}; stroke-width: 3.5px; stroke-linejoin: round; }
     .ghost { opacity: .3; }
     .edge.ghost .line { stroke-dasharray: 2 4; }
     .edge.ghost .core { display: none; }
     .badge circle { stroke: ${PAPER}; stroke-width: 2; }
-    .badge text { font-size: 9px; font-weight: 700; fill: #fff; text-anchor: middle; }
+    .badge text { font-size: 9.5px; font-weight: 700; fill: #fff; text-anchor: middle; }
     .more { font-size: 10.5px; font-weight: 700; fill: #8a8372; }
     .hi .line { stroke: ${INK}; } .hi .head { fill: ${INK}; }`;
 
@@ -50,17 +50,25 @@
   const amount = x => N() === Infinity ? E.percent(x) : E.count(N() * x);
 
   // ---- layout: one row per mass number, one column per proton excess; alpha goes down, beta-minus goes right ----
+  // It is made for the size of the pane, in its pixels: the tiles and the lettering keep their size and the space
+  // between them takes what is left. A network too large for that is laid out at the least spacing and shown smaller.
   function layout(nt) {
     const inn = nt.nodes.filter(nd => nodeIn(nd.k));
     const rows = [...new Set(inn.map(nd => nd.u.a))].sort((a, b) => b - a);
     const cols = [...new Set(inn.map(nd => nd.u.z - nd.u.n))].sort((a, b) => a - b);
+    // N − Z is odd where A is, so two neighbouring columns never have tiles in the same row: half a step will do
+    const step = [0]; cols.forEach((v, c) => { if (c) step.push(step[c - 1] + (v - cols[c - 1] === 1 ? 0.5 : 1)); });
     // an isomer stands above its ground state, so a row is as many tiles high as its tallest stack
     const level = new Map();
     for (const nd of inn) level.set(nd.k, inn.filter(x => x.u === nd.u && x.st.s < nd.st.s).length);
     const tall = rows.map(a => 1 + Math.max(...inn.filter(nd => nd.u.a === a).map(nd => level.get(nd.k))));
-    const top = []; let y = MT; rows.forEach((a, r) => { top.push(y); y += tall[r] * PY; });
-    const pos = nt.nodes.map(nd => { if (!nodeIn(nd.k)) return null; const r = rows.indexOf(nd.u.a); return { x: ML + cols.indexOf(nd.u.z - nd.u.n) * PX + PX / 2, y: top[r] + (tall[r] - 1 - level.get(nd.k)) * PY + PY / 2 }; });   // null for a state the diagram leaves out
-    return { rows, cols, pos, rowY: rows.map((a, r) => top[r] + (tall[r] - 1) * PY + PY / 2), w: ML + cols.length * PX + 18, h: y + 14 };
+    const r = $('#net').getBoundingClientRect(), wide = step.at(-1), high = tall.reduce((s, x) => s + x, 0);
+    const py = Math.min(96, Math.max(TH + 14, (r.height - MT - MB) / high)), small = Math.max(1, (MT + MB + high * py) / r.height);
+    const px = Math.min(170, Math.max(TW + 24, wide ? (r.width * small - ML - MR - TW - 12) / wide : 0));
+    const top = []; let y = MT; rows.forEach((a, r) => { top.push(y); y += tall[r] * py; });
+    const colX = step.map(v => ML + TW / 2 + v * px);
+    const pos = nt.nodes.map(nd => { if (!nodeIn(nd.k)) return null; const r = rows.indexOf(nd.u.a); return { x: colX[cols.indexOf(nd.u.z - nd.u.n)], y: top[r] + (tall[r] - 1 - level.get(nd.k)) * py + py / 2 }; });   // null for a state the diagram leaves out
+    return { rows, cols, pos, px, py, colX, rowY: rows.map((a, r) => top[r] + (tall[r] - 1) * py + py / 2), w: ML + TW + wide * px + MR + 12, h: y + MB };
   }
   // where a ray from (x0,y0) toward the centre (x1,y1) of a tile meets the tile's edge
   function border(x0, y0, x1, y1, pad) {
@@ -71,50 +79,85 @@
 
   function draw(fresh) {
     lay = layout(net);
-    const P = lay.pos, parts = [], labels = [];
+    const P = lay.pos, parts = [], curves = [];
     parts.push(`<style>${SVG_CSS}</style><rect x="-4000" y="-4000" width="12000" height="12000" fill="${PAPER}"/>`);
-    lay.rows.forEach((a, r) => parts.push(`<text class="rowlab" x="${ML - 14}" y="${lay.rowY[r] + 10}">${a}</text>`));
-    lay.cols.forEach((v, c) => parts.push(`<text class="collab" x="${ML + c * PX + PX / 2}" y="${MT - 8}">N − Z = ${-v}</text>`));
+    lay.rows.forEach((a, r) => parts.push(`<text class="rowlab" x="${ML - 14}" y="${lay.rowY[r] + 7}">${a}</text>`));
+    lay.cols.forEach((v, c) => { if (Math.abs(v - lay.cols[0]) % 2 === 0) parts.push(`<text class="collab" x="${lay.colX[c]}" y="${MT - 12}">N − Z = ${-v}</text>`); });
     // edges, heaviest first so the thin ones stay on top
     const order = net.edges.map((e, k) => k).filter(k => net.edges[k].to >= 0 && edgeIn(net.edges[k])).sort((a, b) => net.edges[b].flow - net.edges[a].flow);
     const pairSeen = new Map();
     for (const k of order) {
       const e = net.edges[k], a = P[e.from], b = P[e.to], fam = E.family(e.code);
       const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy), nx = -dy / len, ny = dx / len;
-      // bow the line when another tile sits on the straight path, or when a second branch joins the same two tiles
+      // a second branch between the same two tiles is bent; so is a line that would run behind another tile, by as
+      // much as it takes to miss them, or to miss as many as it can
       const key = e.from + '>' + e.to, twin = pairSeen.get(key) || 0; pairSeen.set(key, twin + 1);
-      const blocked = P.some((p, j) => { if (!p || j === e.from || j === e.to) return false; const t = ((p.x - a.x) * dx + (p.y - a.y) * dy) / (len * len); return t > 0.08 && t < 0.92 && Math.abs((p.x - a.x) * nx + (p.y - a.y) * ny) < TH / 2 + 4; });
-      const bow = (blocked ? 0.34 * Math.min(len, 2 * PY) + 20 : 0) + twin * 26;
+      const through = bow => {
+        const cx = (a.x + b.x) / 2 + nx * bow, cy = (a.y + b.y) / 2 + ny * bow, hit = new Set();
+        for (let i = 1; i < 40; i++) {
+          const t = i / 40, x = (1 - t) * (1 - t) * a.x + 2 * t * (1 - t) * cx + t * t * b.x, y = (1 - t) * (1 - t) * a.y + 2 * t * (1 - t) * cy + t * t * b.y;
+          P.forEach((p, j) => { if (p && j !== e.from && j !== e.to && Math.abs(p.x - x) < TW / 2 + 3 && Math.abs(p.y - y) < TH / 2 + 3) hit.add(j); });
+          if (x < ML || x > lay.w - 4) hit.add('edge');
+        }
+        return hit.size;
+      };
+      let bow = twin * 26;
+      if (through(bow)) bow = [...Array(13)].flatMap((_, i) => i ? [i * 20, -i * 20] : [twin * 26]).map(v => [through(v) * 200 + Math.abs(v), v]).sort((x, y) => x[0] - y[0])[0][1];
       const cx = (a.x + b.x) / 2 + nx * bow, cy = (a.y + b.y) / 2 + ny * bow;
       const [ex, ey] = border(bow ? cx : a.x, bow ? cy : a.y, b.x, b.y, 2);       // where the arrowhead's tip touches the tile
       const tdx = ex - (bow ? cx : a.x), tdy = ey - (bow ? cy : a.y), tl = Math.hypot(tdx, tdy), ux = tdx / tl, uy = tdy / tl;
-      const mx = bow ? (a.x + 2 * cx + ex) / 4 : (border(b.x, b.y, a.x, a.y, 0)[0] + ex) / 2, my = bow ? (a.y + 2 * cy + ey) / 4 : (border(b.x, b.y, a.x, a.y, 0)[1] + ey) / 2;
-      const flat = Math.abs(dy) < 1 && !bow, up = Math.abs(dx) < 1 && !bow;
-      const lab = bow ? `x="${mx + nx * 13}" y="${my + ny * 13 + 4}" text-anchor="${nx < -0.3 ? 'end' : nx > 0.3 ? 'start' : 'middle'}"`   // outside the bend, clear of the tile it goes round
-        : flat ? `x="${mx}" y="${my - 11}" text-anchor="middle"` : up ? `x="${mx + 11}" y="${my + 4}"` : `x="${mx + 9}" y="${my - 6}"`;
       const pct = e.kind === 'limit' ? `&lt; ${E.fig(e.stated, 3)}%` : e.share > 0.99949 ? '' : E.percent(e.share);
       const pc = showQ && e.en ? (pct ? pct + ' · ' : '') + qText(e.en) : pct;
       parts.push(`<g class="edge" data-e="${k}" data-ax="${a.x}" data-ay="${a.y}" data-cx="${cx}" data-cy="${cy}" data-ex="${ex}" data-ey="${ey}" data-ux="${ux}" data-uy="${uy}" data-bow="${bow ? 1 : 0}" style="--d:${net.nodes[e.from].depth}">` +
         `<title>${esc(net.nodes[e.from].st.name)} → ${esc(net.nodes[e.to].st.name)}, ${esc(E.modeText(e.code))}, ${e.kind === 'limit' ? 'less than ' + E.fig(e.stated, 3) + '%' : E.percent(e.share)}${e.en ? ', Q ' + qText(e.en) + ' keV' : ''}</title>` +
         `<path class="line" stroke="${COL[fam.main]}"/>${fam.after ? `<path class="core" stroke="${COL[fam.after]}"/>` : ''}<path class="head" fill="${COL[fam.main]}"/></g>`);
-      if (pc) labels.push(`<text class="pct" data-l="${k}" ${lab}>${pc}</text>`);
+      const [sx, sy] = border(bow ? cx : b.x, bow ? cy : b.y, a.x, a.y, 0);
+      curves.push({ k, w: widthOf(e.flow), pc, at: [...Array(17)].map((_, i) => { const t = i / 16;
+        return bow ? [(1 - t) * (1 - t) * sx + 2 * t * (1 - t) * cx + t * t * ex, (1 - t) * (1 - t) * sy + 2 * t * (1 - t) * cy + t * t * ey] : [sx + (ex - sx) * t, sy + (ey - sy) * t]; }) });
     }
     // tiles
     net.nodes.forEach((nd, k) => {
       if (!P[k]) return;
       const u = nd.u, st = nd.st, p = P[k], end = nd.lambda === 0, more = net.edges.filter(e => e.from === k && !edgeIn(e)).length;
-      const hl = nd.kind === 'stable' ? 'stable' : nd.kind === 'nodecay' ? 'no decay listed' : st.lt === null ? 'half-life not given' : E.timeShort(st.lt);
+      const hl = nd.kind === 'stable' ? 'stable' : nd.kind === 'nodecay' ? 'none listed' : st.lt === null ? 'not given' : E.timeShort(st.lt);
       const out = net.edges.filter(e => e.from === k && e.to < 0 && edgeIn(e) && e.kind !== 'limit');
-      const badge = (type, i) => { const f = type === 'fission'; return `<g class="badge" data-b="${k}:${type}" transform="translate(${f ? TW / 2 + 1 : -TW / 2 - 1},${TH / 2 + 1})"><title>${f ? 'fission' : 'a branch whose product NuDat does not give'}</title><circle r="10.5" fill="${f ? COL.fission : COL.other}"/><text y="3.2">${f ? 'SF' : '?'}</text></g>`; };
-      parts.push(`<g class="tile ${nd.kind}${k === 0 ? ' start' : ''}" data-n="${k}" transform="translate(${p.x},${p.y})" style="--d:${nd.depth}" tabindex="0" role="button" aria-label="${esc(st.name)}, ${esc(hl)}">` +
+      const badge = (type, i) => { const f = type === 'fission'; return `<g class="badge" data-b="${k}:${type}" transform="translate(${f ? TW / 2 + 5 : -TW / 2 - 5},${TH / 2 + 5})"><title>${f ? 'fission' : 'a branch whose product NuDat does not give'}</title><circle r="10.5" fill="${f ? COL.fission : COL.other}"/><text y="3.2">${f ? 'SF' : '?'}</text></g>`; };
+      parts.push(`<g class="tile ${nd.kind}${k === 0 ? ' start' : ''}" data-n="${k}" transform="translate(${p.x},${p.y})" style="--d:${nd.depth}" tabindex="0" role="button" aria-label="${esc(st.name)}, ${nd.kind === 'stable' ? '' : nd.kind === 'nodecay' ? 'decay ' : 'half-life '}${esc(hl)}">` +
         `<rect class="box" x="${-TW / 2}" y="${-TH / 2}" width="${TW}" height="${TH}"/><rect class="lvl" x="${-TW / 2 + 1}" width="${TW - 2}" y="${TH / 2 - 1}" height="0"/>` +
-        `<text class="nm" y="${end ? -6 : -1}">${u.z === 0 ? esc(u.name) : `<tspan class="a" dy="-7">${u.a}${st.m}</tspan><tspan dy="7">${esc(u.sym)}</tspan>`}</text>` +
-        `<text class="hl" y="${end ? 8 : 16}">${esc(hl)}</text>${end ? `<text class="yl" y="21"></text>` : ''}` +
+        `<text class="nm" y="${end ? -6 : -1}">${u.z === 0 ? esc(u.name) : `<tspan class="a" dy="-6">${u.a}${st.m}</tspan><tspan dy="6">${esc(u.sym)}</tspan>`}</text>` +
+        `<text class="hl" y="${end ? 5 : 15}">${esc(hl)}</text>${end ? `<text class="yl" y="17.5"></text>` : ''}` +
         (out.some(e => e.end === 'fission') ? badge('fission') : '') + (out.some(e => e.end === 'unknown') ? badge('unknown') : '') +
         (more ? `<text class="more" x="${TW / 2 + 4}" y="${-TH / 2 + 9}"><title>${more} rarer branch${more > 1 ? 'es' : ''} not drawn</title>+${more}</text>` : '') + `</g>`);
     });
-    const svg = $('#net'); svg.innerHTML = parts.join('') + labels.join('');   // percentages last, so no tile covers one
+    const svg = $('#net'); svg.innerHTML = parts.join('') + percentages(curves);
     svg.classList.toggle('fresh', fresh && !still); if (fresh && !still) setTimeout(() => svg.classList.remove('fresh'), 2600);
+  }
+
+  // The percentages, each beside its own line where it covers no tile, no other percentage and as few lines as can be.
+  // One with no such place is left out; it is in the line's title and in the ledger.
+  const pen = document.createElement('canvas').getContext('2d');
+  function percentages(curves) {
+    pen.font = `700 12px ${FONT}`;
+    const taken = [], out = [], hits = (b, c, pad) => b[0] < c[2] + pad && b[2] > c[0] - pad && b[1] < c[3] + pad && b[3] > c[1] - pad;
+    net.nodes.forEach((nd, k) => { const p = lay.pos[k]; if (!p) return; taken.push([p.x - TW / 2, p.y - TH / 2, p.x + TW / 2, p.y + TH / 2]);
+      for (const [type, sx] of [['fission', 1], ['unknown', -1]]) if (net.edges.some(e => e.from === k && e.end === type && e.to < 0)) taken.push([p.x + sx * (TW / 2 + 5) - 10, p.y + TH / 2 - 5, p.x + sx * (TW / 2 + 5) + 10, p.y + TH / 2 + 15]); });
+    for (const c of curves) {
+      if (!c.pc) continue;
+      const w = pen.measureText(c.pc.replace('&lt;', '<')).width, h = 11; let best = null;
+      for (let i = 2; i <= 14; i++) {
+        const [x, y] = c.at[i], [x0, y0] = c.at[i - 1], [x1, y1] = c.at[i + 1], l = Math.hypot(x1 - x0, y1 - y0) || 1, ux = -(y1 - y0) / l, uy = (x1 - x0) / l;
+        for (const side of [1, -1]) for (const gap of Math.abs(uy) > 0.95 ? [3, 9, TH / 2 + 3 - c.w / 2] : [3, 9]) {
+          const off = c.w / 2 + gap + Math.abs(ux) * w / 2 + Math.abs(uy) * h / 2, bx = x + side * ux * off, by = y + side * uy * off, box = [bx - w / 2, by - h / 2, bx + w / 2, by + h / 2];
+          if (box[0] < ML - 6 || box[2] > lay.w || box[1] < MT || box[3] > lay.h || taken.some(t => hits(box, t, 1.5))) continue;
+          let crossed = 0; for (const o of curves) if (o !== c && o.at.some(([px, py], j) => j && [0, 0.33, 0.66].some(t => { const qx = px + (o.at[j - 1][0] - px) * t, qy = py + (o.at[j - 1][1] - py) * t; return qx > box[0] - 2 && qx < box[2] + 2 && qy > box[1] - 2 && qy < box[3] + 2; }))) crossed++;
+          const cost = crossed * 40 + Math.abs(i - 8) * 1.5 + gap;
+          if (!best || cost < best.cost) best = { cost, box, x: bx, y: by };
+        }
+      }
+      if (!best) continue;
+      taken.push(best.box); out.push(`<text class="pct" data-l="${c.k}" x="${best.x.toFixed(1)}" y="${(best.y + 4.2).toFixed(1)}" text-anchor="middle">${c.pc}</text>`);
+    }
+    return out.join('');
   }
 
   // ---- what changes with the two sliders ----
@@ -146,8 +189,121 @@
       const [k, type] = g.dataset.b.split(':'), f = net.edges.reduce((s, e) => s + (e.from === +k && e.to < 0 && e.end === type ? flowNow(e) : 0), 0);
       g.classList.toggle('ghost', !seen(f));
     }
-    readouts(); ledger();
+    readouts(); ledger(); marks();
   }
+
+  // ---- the activity of every nuclide against time ----
+  // Shares of the starting nuclide's activity at the start; with a number of atoms chosen, decays per second.
+  const SEC = [...Array(25)].map((_, i) => i - 24).map(p => [p, `${Math.pow(10, ((p % 3) + 3) % 3)} ${E.timeShort(p - ((p % 3) + 3) % 3).split(' ')[1]}`, p % 3 === 0]);
+  const TICKS = [...SEC, [1, '10 s', false], [Math.log10(60), '1 min', true], [Math.log10(600), '10 min', false], [Math.log10(3600), '1 h', true], [Math.log10(36000), '10 h', false], [Math.log10(86400), '1 d', true], [Math.log10(864e3), '10 d', false], [Math.log10(864e4), '100 d', false],
+    ...[...Array(28)].map((_, i) => [Math.log10(E.YEAR_S) + i, i < 3 ? `${Math.pow(10, i)} y` : `10${E.sup(i)} y`, i % 3 === 0])];
+  const act = $('#act'); let plot = null, near = null;                // plot: what stands on it; near: the curves under the pointer
+  const small = x => x >= 0.001 ? E.fig(x, 3) : E.count(x);
+  const unit = () => N() === Infinity ? 1 : N() * net.nodes[0].lambda;
+  const valueText = x => N() === Infinity ? small(x) : `${E.count(x * unit())} per s`;
+  function activity() {
+    const box = $('#activity'); box.hidden = net.nodes[0].kind !== 'unstable'; if (box.hidden) { plot = null; return; }
+    const time = $('#time'), h = net.history ||= E.history(net, Math.pow(10, +time.min - 2), Math.pow(10, +time.max), 8), logx = $('#xlog').checked, logy = $('#ylog').checked;
+    const r = act.getBoundingClientRect(), W = r.width, H = r.height, L = logy || N() !== Infinity ? 48 : 28, R = W - 10, T = 8, B = H - 20, n = h.t.length;
+    const ks = net.nodes.filter(nd => nd.kind === 'unstable' && nodeIn(nd.k)).map(nd => nd.k), peak = new Map(ks.map(k => [k, Math.max(...h.a[k])]));
+    // the lowest decade is under the weakest nuclide's highest activity, but no more than ten decades down
+    const floor = Math.max(-10, Math.floor(Math.log10(Math.min(...[...peak.values()].filter(x => x > 0))) - 0.3)), least = logy ? Math.pow(10, floor) : 0.01;
+    // the times shown: from the first daughter's rise until nothing is left to see
+    let i0 = h.t.findIndex((t, i) => ks.some(k => k && h.a[k][i] >= 0.05)); if (i0 < 0) i0 = h.t.findIndex(t => t >= Math.pow(10, net.start.lt - 1.5));
+    let i1 = n - 1; while (i1 > 0 && !ks.some(k => h.a[k][i1] >= (logx ? least : 0.01))) i1--;
+    const x0 = Math.max(Math.log10(h.t[0]), Math.min(Math.log10(h.t[i0]) - (logy ? 1.7 : 1.2), net.start.lt - 1)), x1 = Math.log10(h.t[Math.min(n - 1, i1 + 1)]), t1 = Math.pow(10, x1);
+    const X = t => logx ? L + (Math.log10(t) - x0) / (x1 - x0) * (R - L) : L + t / t1 * (R - L), Y = a => logy ? B - (Math.log10(Math.max(a, 1e-300)) - floor) / -floor * (B - T) : B - a * (B - T);
+    const out = [];
+    // time axis
+    if (logx) {
+      const used = []; for (const main of [true, false]) for (const [p, text, m] of TICKS) if (m === main && p >= x0 && p <= x1) { const x = X(Math.pow(10, p)); if (used.every(u => Math.abs(u[0] - x) >= 50)) used.push([x, text]); }
+      if (used.length < 3) for (let p = Math.ceil(x0); p <= x1; p++) for (const m of [3, 2, 5]) { const t = m * Math.pow(10, p - 1), x = X(t); if (x >= L && x <= R && used.every(u => Math.abs(u[0] - x) >= 50)) used.push([x, E.timeShort(Math.log10(t), 2)]); }
+      for (const [x, text] of used) out.push(`<path class="grid" d="M${x} ${T}V${B}"/><text x="${x}" y="${B + 15}" text-anchor="${x > R - 16 ? 'end' : 'middle'}">${text}</text>`);
+    } else {
+      const u = [E.YEAR_S, 86400, 3600, 60].find(u => t1 / u >= 3) || Math.pow(10, 3 * Math.floor((x1 - 0.3) / 3)), big = u === E.YEAR_S ? Math.pow(10, Math.floor(Math.log10(t1 / u) / 3) * 3) * u : u;
+      const s = t1 / big / 5, d = Math.pow(10, Math.floor(Math.log10(s))), gap = [1, 2, 5, 10].map(m => m * d).find(v => v >= s) * big;
+      for (let t = 0; t <= t1 * 0.999; t += gap) out.push(`<path class="grid" d="M${X(t)} ${T}V${B}"/><text x="${X(t)}" y="${B + 15}" text-anchor="${X(t) > R - 16 ? 'end' : 'middle'}">${t ? E.timeShort(Math.log10(t)) : '0'}</text>`);
+    }
+    // activity axis
+    if (logy) { const top = Math.log10(unit()), skip = Math.ceil(-floor / 5); for (let d = Math.floor(top); d >= top + floor; d -= skip) { const y = Y(Math.pow(10, d - top)); out.push(`<path class="grid" d="M${L} ${y}H${R}"/><text x="${L - 5}" y="${y + 4}" text-anchor="end">${d === 0 ? '1' : `10${E.sup(d)}`}</text>`); } }
+    else { const m = unit(), s = m / 4, d = Math.pow(10, Math.floor(Math.log10(s))), gap = N() === Infinity ? 0.5 : [1, 2, 5, 10].map(v => v * d).find(v => v >= s); for (let v = 0; v <= m * 1.0001; v += gap) out.push(`<path class="grid" d="M${L} ${Y(v / m)}H${R}"/><text x="${L - 5}" y="${Y(v / m) + 4}" text-anchor="end">${N() === Infinity ? E.fig(v) : v ? E.count(+v.toPrecision(3)) : '0'}</text>`); }
+    out.push(`<path class="base" d="M${L} ${T}V${B}H${R}"/><clipPath id="act-in"><rect x="${L}" y="${T - 3}" width="${R - L + 2}" height="${B - T + 3}"/></clipPath>`);
+    // the curves; those that lie on one another go together
+    const groups = [];
+    for (const k of ks) {
+      if (peak.get(k) < least) continue;
+      const pts = []; if (!logx) pts.push([L, Y(k ? 0 : 1)]);
+      for (let i = Math.max(0, h.t.findIndex(t => X(t) >= L) - 1); i < n; i++) { pts.push([X(h.t[i]), Math.min(B + 40, Y(h.a[k][i]))]); if (X(h.t[i]) > R) break; }
+      const mode = net.edges.filter(e => e.from === k).sort((a, b) => b.share - a.share)[0], g = groups.find(g => k && g.ks[0] && g.pts.every((p, i) => Math.abs(p[1] - pts[i][1]) < 2.5));
+      if (g) g.ks.push(k); else groups.push({ ks: [k], pts, colour: COL[E.family(mode.code).main] });
+    }
+    plot = { L, R, T, B, X, Y, groups, logx, x0, x1, t1, h, peak, least, weak: ks.filter(k => peak.get(k) < least).length };
+    const taken = [], names = [];
+    for (const g of groups) {                                         // each curve's height at every pixel across, to see what a name would cover
+      g.y = new Float64Array(Math.ceil(R) + 2).fill(1e6);
+      for (let i = 1; i < g.pts.length; i++) { const [xa, ya] = g.pts[i - 1], [xb, yb] = g.pts[i]; for (let x = Math.max(0, Math.ceil(xa)); x <= xb && x < g.y.length; x++) g.y[x] = ya + (yb - ya) * (x - xa) / (xb - xa || 1); }
+    }
+    const crosses = (o, b) => { for (let x = Math.floor(b[0] - 2); x < b[2] + 2; x++) { const u = o.y[x], v = o.y[x + 1]; if (Math.min(u, v) < b[3] && Math.max(u, v) > b[1] && Math.max(u, v) < 1e6) return true; } return false; };
+    const beside = (o, x, y) => { for (let q = Math.max(0, Math.round(x) - 6); q <= x + 6; q++) if (Math.abs(o.y[q] - y) < 6) return true; return false; };
+    for (const g of groups) out.push(`<path class="curve" data-k="${g.ks.join(' ')}" clip-path="url(#act-in)" stroke="${g.colour}" d="M${g.pts.map(p => p.map(v => v.toFixed(1)).join(' ')).join('L')}"/>`);
+    // names for the twelve strongest, each where it covers no curve and stands nearer its own than another's
+    pen.font = `700 12.5px ${FONT}`;
+    for (const g of [...groups].sort((a, b) => peak.get(b.ks[0]) - peak.get(a.ks[0])).slice(0, 12)) {
+      const text = E.pretty(net.nodes[g.ks[0]].st) + (g.ks.length > 1 ? ` and ${g.ks.length - 1} more` : ''), w = pen.measureText(text).width, high = Math.min(...g.pts.map(p => p[1])), others = groups.filter(o => o !== g);
+      let best = null, last = -9;
+      for (const [x, y] of g.pts) {
+        if (y > B - 10 || y < T || x < L || x - last < 3 && Math.abs(y - g.y[Math.round(last)]) < 6) continue;
+        last = x; const doubt = others.some(o => beside(o, x, y)) ? 25 : 0;
+        for (const [a, dy, less] of [[x + 7, 4, 0], [x - 7 - w, 4, 0], [x - w / 2, -7, 2], [x - w / 2, 16, 4], [x + 5, 15, 3], [x - 5 - w, -7, 3]]) {
+          const b = [a, y + dy - 11, a + w, y + dy + 2]; if (b[0] < L + 3 || b[2] > R || b[1] < T - 6 || b[3] > B - 2 || taken.some(t => b[0] < t[2] + 4 && b[2] > t[0] - 4 && b[1] < t[3] + 1 && b[3] > t[1] - 1)) continue;
+          let cost = Math.abs(y - (high + (B - high) * 0.4)) / 6 + less + doubt; if (best && cost >= best.cost) continue;
+          if (crosses(g, b)) cost += 30;
+          for (const o of others) cost += crosses(o, b) ? 30 : crosses(o, [b[0] - 4, b[1] - 6, b[2] + 4, b[3] + 6]) ? 12 : 0;
+          if (!best || cost < best.cost) best = { cost, b, x: a, y: y + dy };
+        }
+      }
+      if (best) { taken.push(best.b); names.push(`<text class="name" data-k="${g.ks.join(' ')}" x="${best.x.toFixed(1)}" y="${best.y.toFixed(1)}">${text}</text>`); }
+    }
+    act.innerHTML = out.join('') + names.join('') + '<path class="now"/><path class="cross"/>';
+    act.setAttribute('aria-label', `Activity against time below ${net.start.name}, ${groups.length} curves. The numbers at the time waited are in the table.`);
+    $('#act-unit').innerHTML = N() === Infinity ? `${nameHTML(net.start)} at the start = 1` : 'decays per second';
+    marks();
+  }
+  // the time waited, the curve that is chosen or pointed at, and the line of text under the plot
+  function marks(at) {
+    if (!plot) return;
+    const p = plot, lit = near || (sel !== null ? p.groups.find(g => g.ks.includes(sel)) : null), t = Math.pow(10, tLog), x = p.X(t);
+    act.querySelector('.now').setAttribute('d', tLog !== Infinity && x >= p.L && x <= p.R ? `M${x} ${p.T - 6}V${p.B}` : '');
+    act.querySelector('.cross').setAttribute('d', at ? `M${at.x} ${p.T}V${p.B}` : '');
+    act.classList.toggle('one', !!lit);
+    for (const el of act.querySelectorAll('[data-k]')) el.classList.toggle('on', !!lit && +el.dataset.k.split(' ')[0] === lit.ks[0]);
+    for (const g of document.querySelectorAll('#net .tile')) g.classList.toggle('near', !!near && near.ks.includes(+g.dataset.n));
+    const names = g => g.ks.slice(0, 4).map(k => nameHTML(net.nodes[k].st)).join(', ') + (g.ks.length > 4 ? ` and ${g.ks.length - 4} more` : '');
+    const st = sel !== null && net.nodes[sel].kind === 'unstable' && sel ? net.nodes[sel].st : null;
+    $('#act-read').innerHTML = at && near ? `<b>${names(near)}</b> ${valueText(at.a)} after ${E.timeShort(Math.log10(at.t))}`
+      : st && p.peak.has(sel) ? (() => { const m = highest(sel); return `<b>${nameHTML(st)}</b> is highest at ${valueText(m.a)} after ${E.timeShort(m.x)}${p.peak.get(sel) < p.least ? ', too low for this scale' : ''}`; })()
+      : `Click to set the time.${p.weak && !$('#ylog').checked ? ` Log y shows ${p.weak} weaker nuclide${p.weak > 1 ? 's' : ''}.` : ''}`;
+  }
+  // the top of a nuclide's activity, from the parabola through the three highest points
+  function highest(k) {
+    const h = plot.h, a = h.a[k], i = a.indexOf(plot.peak.get(k)); if (!i || i === a.length - 1) return { x: Math.log10(h.t[i]), a: a[i] };
+    const x = Math.log10(h.t[i]), s = Math.log10(h.t[i + 1]) - x, d = (a[i - 1] - a[i + 1]) / (2 * (a[i - 1] - 2 * a[i] + a[i + 1]) || Infinity);
+    return { x: x + d * s, a: a[i] - (a[i - 1] - a[i + 1]) * d / 4 };
+  }
+  const timeAt = x => { const f = Math.min(1, Math.max(0, (x - plot.L) / (plot.R - plot.L))); return plot.logx ? Math.pow(10, plot.x0 + f * (plot.x1 - plot.x0)) : Math.max(f, 1e-4) * plot.t1; };
+  function setTime(t) { const time = $('#time'); tLog = Math.min(+time.max - 0.05, Math.max(+time.min, Math.log10(t))); time.value = tLog; update(); }
+  function point(e) {
+    if (!plot) return;
+    const r = act.getBoundingClientRect(), x = Math.min(plot.R, Math.max(plot.L, e.clientX - r.left)), y = e.clientY - r.top, t = timeAt(x), h = plot.h, j = Math.max(1, Math.min(h.t.length - 1, h.t.findIndex(v => v >= t))), f = Math.max(0, (t - h.t[j - 1]) / (h.t[j] - h.t[j - 1]));
+    const val = k => h.a[k][j - 1] + (h.a[k][j] - h.a[k][j - 1]) * f;
+    near = plot.groups.map(g => [Math.abs(plot.Y(val(g.ks[0])) - y), g]).sort((a, b) => a[0] - b[0])[0]?.[1] || null;
+    if (e.buttons & 1) setTime(t);
+    marks(near && { x, t, a: val(near.ks[0]) });
+  }
+  act.addEventListener('pointerdown', e => { if (e.button) return; if (e.pointerType === 'mouse') act.setPointerCapture(e.pointerId); point(e); });
+  act.addEventListener('pointermove', point);
+  act.addEventListener('pointerleave', () => { near = null; marks(); });
+  for (const id of ['#xlog', '#ylog']) $(id).addEventListener('change', activity);
 
   function readouts() {
     const n = N();
@@ -165,7 +321,7 @@
     const hereRows = net.nodes.map((nd, k) => ({ nd, k, x: ev.here[k] })).filter(r => r.x > 0 && seen(r.x)).sort((a, b) => b.x - a.x);
     const lostBy = type => net.edges.reduce((s, e) => s + (e.to < 0 && e.end === type ? e.share * ev.gone[e.from] : 0), 0);
     const extra = [['fission', 'fission fragments'], ['unknown', 'products NuDat does not give']].map(([t, label]) => ({ label, x: lostBy(t) })).filter(r => r.x > 0 && seen(r.x));
-    const rates = n !== Infinity && tLog !== Infinity, rate = r => r.nd.lambda === 0 ? '' : E.count(n * r.x * r.nd.lambda);
+    const rates = tLog !== Infinity && net.nodes[0].kind === 'unstable', rate = r => r.nd.kind !== 'unstable' ? '' : n === Infinity ? small(r.x * r.nd.lambda / net.nodes[0].lambda) : E.count(n * r.x * r.nd.lambda);
     const edges = net.edges.map((e, k) => ({ e, k, f: e.share * ev.gone[e.from] })).sort((a, b) => b.f - a.f || b.e.flow - a.e.flow);
     const shown = edges.filter(r => seen(r.f) && r.e.kind !== 'limit'), hidden = edges.length - shown.length, out = net.edges.filter(e => !edgeIn(e)).length;
     const stepName = e => `${nameHTML(net.nodes[e.from].st)} → ${e.to >= 0 ? nameHTML(net.nodes[e.to].st) : e.end === 'fission' ? 'fragments' : '?'}`;
@@ -182,7 +338,7 @@
     const given = [['alpha', 'α'], ['beta', 'β⁻'], ['ec', 'ε or β⁺']].filter(x => tally[x[0]] > 5e-5).map(x => `${E.fig(tally[x[0]], 4)} ${x[1]}`);
     $('#ledger').innerHTML =
       `<h2>Where the atoms are <span>${tLog === Infinity ? 'in the end' : 'after ' + E.timeShort(tLog, 2)}</span></h2>
-       <table><thead><tr><th>nuclide</th><th class="r">${n === Infinity ? 'share' : 'atoms'}</th>${rates ? '<th class="r">decays per s</th>' : ''}</tr></thead><tbody>
+       <table><thead><tr><th>nuclide</th><th class="r">${n === Infinity ? 'share' : 'atoms'}</th>${rates ? `<th class="r">${n === Infinity ? 'activity' : 'decays per s'}</th>` : ''}</tr></thead><tbody>
        ${hereRows.map(r => `<tr data-n="${r.k}"><td>${nameHTML(r.nd.st)}${r.nd.kind === 'stable' ? ' <i>stable</i>' : r.nd.kind === 'nodecay' ? ' <i>no decay listed</i>' : ''}</td><td class="r">${amount(r.x)}</td>${rates ? `<td class="r">${rate(r)}</td>` : ''}</tr>`).join('')}
        ${extra.map(r => `<tr><td><i>${r.label}</i></td><td class="r">${amount(r.x)}</td>${rates ? '<td></td>' : ''}</tr>`).join('')}
        </tbody></table>
@@ -235,7 +391,7 @@
   function card(k) {
     sel = k;
     document.querySelectorAll('#net .tile').forEach(g => g.classList.toggle('sel', +g.dataset.n === k));
-    const box = $('#card'); if (k === null) { box.hidden = true; if (ev) ledger(); return; }
+    const box = $('#card'); if (k === null) { box.hidden = true; if (ev) ledger(); marks(); return; }
     const nd = net.nodes[k], st = nd.st, u = nd.u, sa = E.specificActivity(st);
     const rows = [['Half-life', nd.kind === 'stable' ? 'stable' : st.hl || 'not given in NuDat' + (nd.kind === 'instant' ? ' (treated as immediate)' : '')]];
     if (st.s) rows.push(['Isomer at', `${st.e} keV above the ground state`]);
@@ -255,15 +411,15 @@
     box.hidden = false;
     box.querySelector('.x').addEventListener('click', () => card(null));
     const rs = box.querySelector('#restart'); if (rs) rs.addEventListener('click', () => start(st));
-    ledger();
+    ledger(); marks();
   }
 
   // ---- view: pan and zoom by moving the SVG's viewBox ----
   const svg = $('#net'); let vb = { x: 0, y: 0, w: 100, h: 100 };
   const setVB = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   function fit() {
-    const r = svg.getBoundingClientRect(), pad = 16, k = Math.max(lay.w / Math.max(50, r.width - 2 * pad), lay.h / Math.max(50, r.height - 2 * pad), 0.62);
-    vb = { w: r.width * k, h: r.height * k, x: lay.w / 2 - r.width * k / 2, y: Math.min(-pad * k, lay.h / 2 - r.height * k / 2) }; setVB();
+    const r = svg.getBoundingClientRect(), k = Math.max(lay.w / Math.max(50, r.width), lay.h / Math.max(50, r.height), 0.75);
+    vb = { w: r.width * k, h: r.height * k, x: lay.w / 2 - r.width * k / 2, y: lay.h / 2 - r.height * k / 2 }; setVB();
   }
   function zoomAt(cx, cy, f) {
     const r = svg.getBoundingClientRect(), k = vb.w / r.width, nk = Math.min(6, Math.max(0.25, k * f));
@@ -313,7 +469,7 @@
     const ls = net.nodes.filter(nd => nd.kind === 'unstable').map(nd => nd.st.lt);
     const time = $('#time'); time.min = Math.floor(Math.min(...ls)) - 2; time.max = Math.ceil(Math.max(...ls)) + 2.05; time.step = 0.05; time.value = time.max; tLog = Infinity;
     $('#q').value = u.name; $('#q').classList.remove('miss');
-    draw(true); fit(); loadLines(); update(); legend();
+    near = null; draw(true); fit(); loadLines(); update(); activity(); legend();
     if (!keepHash) history.replaceState(null, '', '#' + u.name);
     document.title = `${u.name} decay chain`;
   }
@@ -332,7 +488,7 @@
   for (const name of ['238U', '232Th', '235U', '222Rn', '252Cf', '99Mo', '137Cs', '11Li', '177Tl']) {
     const b = document.createElement('button'); b.type = 'button'; b.innerHTML = nameHTML(E.find(name)); b.addEventListener('click', () => go(name)); $('#presets').append(b);
   }
-  const relay = () => { draw(false); fit(); if (sel !== null && !nodeIn(sel)) sel = null, $('#card').hidden = true; update(); legend(); };
+  const relay = () => { draw(false); fit(); if (sel !== null && !nodeIn(sel)) sel = null, $('#card').hidden = true; update(); activity(); legend(); };
   $('#atoms').addEventListener('input', e => { atomsExp = +e.target.value; relay(); });
   $('#showq').addEventListener('change', e => { showQ = e.target.checked; draw(false); update(); });
   $('#time').addEventListener('input', e => { const v = +e.target.value; tLog = v > +e.target.max - 0.03 ? Infinity : v; update(); });
@@ -379,7 +535,7 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }));
     a.download = `${net.start.name}-decay-network.svg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   });
-  addEventListener('resize', () => { if (net) fit(); });
+  addEventListener('resize', () => { if (net) { draw(false); fit(); update(); activity(); } });
   addEventListener('hashchange', () => { const u = E.find(decodeURIComponent(location.hash.slice(1))); if (u && u !== net.start && u.modes.length) start(u, true); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && sel !== null && !$('#about').open) card(null); });
 
