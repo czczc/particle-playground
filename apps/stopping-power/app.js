@@ -467,8 +467,9 @@
 
   // ---- choosing a material: suggestions under the box as you type ----
 
+  const CHECKS = ['bubble_chamber_H_liquid', 'water_as_calc_from_steam_to_check_code', 'nonsense'];      // the PDG's checks of its own code: not offered
   const titles = new Map();
-  for (const M of S.materials) titles.set(titles.has(M.title) ? `${M.title} [${M.name}]` : M.title, M);
+  for (const M of S.materials) if (!CHECKS.includes(M.name)) titles.set(titles.has(M.title) ? `${M.title} [${M.name}]` : M.title, M);
   const filed = [...titles].map(([title, M]) => ({ title, M, text: `${title} ${M.name.replace(/_/g, ' ')}`.toLowerCase() }));
   // before them the reader's own saved ones, under their names; one named as a material on file is marked
   let names = filed;
@@ -484,7 +485,8 @@
   }
   const field = $('#material'), fieldSaid = $('#material-said'), list = $('#suggest'), status = $('#suggest-status'), MOST = 12;
   let announcing;
-  field.value = state.material.title;
+  let chosen = state.material.title;          // what the box has when nothing is being typed
+  field.value = chosen;
   const close = () => { list.hidden = true; list.replaceChildren(); };
   function matches(text) {
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
@@ -493,7 +495,7 @@
     return found.sort((a, b) => first(a) - first(b) || Boolean(b.mine) - Boolean(a.mine) || a.M.id - b.M.id);
   }
   function take(n) {
-    field.value = n.title;
+    field.value = chosen = n.title;
     fieldSaid.hidden = true; field.removeAttribute('aria-invalid');
     close();
     if (n.M !== state.material) choose(n.M);
@@ -501,12 +503,13 @@
   function suggest(all) {
     const found = all ? names : matches(field.value);
     list.replaceChildren(...found.slice(0, all ? names.length : MOST).map(n => {
-      const b = el('button', { type: 'button' }, el('span', {}, n.title), el('span', {}, `${n.mine ? 'yours' : n.M.state}, ${fig(n.M.density)} g/cm³`));
+      const b = el('button', { type: 'button', 'aria-current': n.title === chosen ? 'true' : null }, el('span', {}, n.title), el('span', {}, `${n.mine ? 'yours' : n.M.state}, ${fig(n.M.density)} g/cm³`));
       b.addEventListener('click', () => { field.focus(); take(n); });
       return el('li', {}, b);
     }));
     if (!all && found.length > MOST) list.append(el('li', { class: 'more' }, `and ${found.length - MOST} more`));
     list.hidden = !found.length;
+    if (all) list.scrollTop = Math.max(0, (list.querySelector('[aria-current]')?.offsetTop || 0) - 60);
     clearTimeout(announcing);                 // said once the typing pauses, not at every letter
     announcing = setTimeout(() => { status.textContent = found.length ? `${found.length} material${found.length > 1 ? 's' : ''} below` : 'No such material'; }, 700);
   }
@@ -521,12 +524,15 @@
   }
   const picker = field.closest('.pick');
   field.addEventListener('input', () => { fieldSaid.hidden = true; field.removeAttribute('aria-invalid'); field.value.trim() ? suggest(false) : close(); });
+  // a click in the box opens the whole list, with the name marked so that typing starts a new one
+  field.addEventListener('click', () => { if (list.hidden && field.value === chosen) { field.select(); suggest(true); } });
   list.addEventListener('mousedown', e => e.preventDefault());              // a click must not take the focus out first
   picker.addEventListener('focusout', e => {
     if (picker.contains(e.relatedTarget)) return;
     close();
     const typed = names.find(n => n.title.toLowerCase() === field.value.trim().toLowerCase());      // a whole name typed out is taken
-    if (typed) take(typed);
+    if (typed) return take(typed);
+    field.value = chosen; fieldSaid.hidden = true; field.removeAttribute('aria-invalid');              // left without a choice
   });
   picker.addEventListener('keydown', e => {
     if (e.key === 'Escape' && !list.hidden) { close(); field.focus(); e.preventDefault(); return; }
@@ -554,7 +560,7 @@
       catch (e) { lines.setAttribute('aria-invalid', 'true'); lines.focus(); throw e; }
       said.hidden = true; said.removeAttribute('role');
       if (recipe.name) { window.OWN.save(recipe); saved(); }
-      field.value = M.title; fieldSaid.hidden = true; field.removeAttribute('aria-invalid');
+      field.value = chosen = M.title; fieldSaid.hidden = true; field.removeAttribute('aria-invalid');
       choose(M);
       $('#own').open = false;
     } catch (e) { said.textContent = e.message; said.setAttribute('role', 'alert'); said.hidden = false; }

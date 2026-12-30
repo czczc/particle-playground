@@ -1,0 +1,38 @@
+{% extends "look.html" %}
+{% block title %}Materials · {% endblock %}
+{% block description %}The {{ many }} materials of the PDG's Atomic and Nuclear Properties of Materials, with density and radiation length, each with a page of its own.{% endblock %}
+{% block main %}
+<header class="who">
+  <h1 style="--letters: 9">Materials</h1>
+  <p>{{ many }} from the Particle Data Group, and your own.</p>
+  <nav aria-label="On this page"><ul class="contents">
+    <li id="c-yours" hidden><a href="#yours">Yours</a> <span></span></li>
+    {% for title, rows in kinds %}<li><a href="#k{{ loop.index }}">{{ title }}</a> <span>{{ rows|length }}</span></li>
+    {% endfor %}
+  </ul></nav>
+  <ul class="elsewhere"><li><a href="{{ root }}/material/own">Your own materials</a></li></ul>
+</header>
+<div class="data">
+<p class="find" hidden><label for="find">Show only</label> <input id="find" type="search" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="liquid, glass, Gd"> <span role="status"></span></p>
+<section aria-labelledby="yours" hidden id="mine">
+  <h2 id="yours">Yours</h2>
+  <div class="table-wrap"><table class="stuff"><thead><tr><th>Material</th><th>Recipe</th><th>Density, g/cm³</th></tr></thead><tbody></tbody></table></div>
+</section>
+{% for title, rows in kinds %}
+<section aria-labelledby="k{{ loop.index }}">
+  <h2 id="k{{ loop.index }}">{{ title }}</h2>
+  <div class="table-wrap">
+  <table class="stuff">
+    <thead><tr><th>Material</th><th>Formula</th><th>State</th><th>Density, g/cm³</th><th>Radiation length</th><th>Minimum ionization, MeV cm²/g</th></tr></thead>
+    <tbody>
+    {% for m in rows %}<tr data-words="{{ m.words }} {{ m.state }}"><th><a href="{{ root }}/material/{{ m.name|urlencode }}">{{ m.title|sentence }}</a></th><td>{{ m.formula }}</td><td>{{ m.state }}</td><td class="num">{{ m.density }}</td><td class="num">{{ m.x0 }}</td><td class="num">{{ m.minimum or "" }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endfor %}
+<p class="source">Density and minimum ionization are from the <a href="https://pdg.lbl.gov/2026/AtomicNuclearProperties/">PDG</a>. The radiation length is calculated with Tsai’s formula.</p>
+</div>
+<script type="module" src="{{ root }}/static/materials.js"></script>
+{% endblock %}

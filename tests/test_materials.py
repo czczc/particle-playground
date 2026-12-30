@@ -220,3 +220,11 @@ def test_a_rich_recipe_does_not_hold_the_server():
     points = n.curve(materials.OWN_WORK)
     con.close()
     assert len(points) > 900 and points[0][0] == pytest.approx(1e-9) and points[-1][0] > 15
+
+
+def test_the_list_has_all_materials():
+    text = client.get("/materials").text
+    names = re.findall(r'<th><a href="/material/([^"]+)"', text)
+    assert len(names) == len(set(names)) == len(materials.materials()) == 356
+    assert all(client.get(f"/material/{n}").status_code == 200 for n in names[::40])
+    assert 'href="/materials"' in client.get("/").text and 'href="/materials"' in client.get("/material/argon_liquid").text

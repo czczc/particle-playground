@@ -173,6 +173,23 @@ def listed(m: dict) -> dict:
     return {"name": m["name"], "title": m["title"], "formula": m["formula"], "density": fmt.number(m["density"]), "state": m["state"]}
 
 
+# the PDG's kinds as the list of all materials has them, in its order
+KINDS = {"Elements": ("element", "radioactive element"), "Inorganic compounds": ("inorganic compound",), "Organic compounds": ("organic compound",),
+         "Polymers": ("polymer",), "Mixtures": ("mixture",), "Biological materials": ("biological",)}
+
+
+@lru_cache
+def everything() -> list[tuple[str, list[dict]]]:
+    """All the materials by kind, the elements in the order of their number and the others in that of their names."""
+    out = []
+    for title, kinds in KINDS.items():
+        rows = [m for m in materials().values() if m["kind"] in kinds]
+        rows.sort(key=lambda m: (m["z"] or 0, m["id"]) if title == "Elements" else (0, m["title"].lower()))
+        out.append((title, [listed(m) | {"x0": length(1 / sum(p["w"] / passage.radiation_length(p["z"], p["a"]) for p in m["parts"]) / m["density"]),
+                                         "minimum": m["minimum"], "words": " ".join(m["words"])} for m in rows]))
+    return out
+
+
 def suggest(q: str, root: str = "", limit: int = 4) -> list[dict]:
     out = [{"kind": "element", "label": e["name"].capitalize(), "note": f"element {e['symbol']}", "url": f"{root}/element/{e['symbol']}"}
            for e in search_elements(q)[:2] if len(q.strip()) > 2]

@@ -14,9 +14,12 @@
     <div><dt>Molière radius</dt><dd>{{ "%.4g"|format(x.moliere) }} g/cm² <span class="aside">{{ x.moliere_text }}</span></dd></div>
   </dl>
   {% if recipe %}<p class="keep"><button type="button" data-own='{{ dict(recipe, name=recipe.name or x.title) | tojson }}' hidden></button> <span id="own-said" role="status"></span></p>
-  <p><a href="#recipe">Change it</a> · <a href="{{ root }}/material/own">Your materials</a></p>
-  {% else %}<p><a href="{{ root }}/material/own">Your own material</a></p>{% endif %}
+  <p><a href="#recipe">Change the recipe</a></p>{% endif %}
 {% endblock %}
+{% block last %}<ul class="elsewhere" aria-label="Other materials">
+    <li><a href="{{ root }}/materials">All materials</a></li>
+    <li><a href="{{ root }}/material/own">Your own materials</a></li>
+  </ul>{% endblock %}
 {% block contents %}
     <li><a href="#made">Composition</a> <span>{{ x.parts|length }}</span></li>
     <li><a href="#charged">Charged particles</a></li>

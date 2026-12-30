@@ -103,6 +103,10 @@ summary { cursor: pointer; }
 .kept button:hover { background: var(--band); }
 
 #material { inline-size: 14rem; }
+.pick::after { content: ""; position: absolute; inset-inline-end: 0.75rem; inset-block-start: calc(50% - 0.35rem); inline-size: 0.45rem; block-size: 0.45rem; border: solid var(--muted); border-width: 0 2px 2px 0; rotate: 45deg; pointer-events: none; }
+#material { padding-inline-end: 1.7rem; cursor: pointer; text-overflow: ellipsis; }
+#material:focus { cursor: text; }
+.suggest [aria-current] { background: var(--band); font-weight: 600; }
 .pick { position: relative; }
 .suggest { position: absolute; z-index: 5; inset-block-start: calc(100% + 0.3rem); inset-inline-start: 0; inline-size: min(26rem, calc(100vw - 2rem)); max-block-size: 22rem; overflow-y: auto; margin: 0; padding: 0.3rem 0;
   list-style: none; background: var(--paper); border: 1px solid var(--rule); border-radius: 0.3rem; box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.18); }

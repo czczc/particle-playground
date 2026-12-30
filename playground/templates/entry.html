@@ -15,6 +15,7 @@
     <li><a href="{{ url }}">{{ label }}</a></li>
     {%- endfor %}
   </ul>
+  {% block last %}{% endblock %}
 </header>
 <div class="data">
 {% block data %}{% endblock %}

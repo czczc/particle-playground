@@ -113,6 +113,12 @@
 .mine button:hover { color: #fff; }
 .who .keep { margin-block: 0.6rem 0.3rem; }
 [hidden] { display: none !important; }
+/* all materials */
+.find { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; margin: 1rem 0 0; }
+.find label { font-weight: 600; }
+.find input { font: inherit; min-block-size: 2.75rem; inline-size: min(20rem, 100%); padding-inline: 0.7rem; color: var(--ink); background: #fff; border: 1.5px solid var(--deep); border-radius: 0; }
+.find span { color: var(--muted); }
+.stuff thead th:nth-child(1) { inline-size: 34%; }
 
 /* ---- the data ---- */
 .entry .data h2 { font: 700 1.7rem/1.1 var(--text); letter-spacing: -0.02em; margin: 2.1rem 0 0.75rem; scroll-margin-block-start: 0.75rem; }

@@ -607,6 +607,11 @@ def element(request: Request, name: str):
     return page(request, "element.html", x=x | {"links": materials.element_links(x, prefix(request))})
 
 
+@app.get("/materials", response_class=HTMLResponse, include_in_schema=False)
+def all_materials(request: Request):
+    return page(request, "materials.html", kinds=materials.everything(), many=len(materials.materials()))
+
+
 @app.get("/material/own", response_class=HTMLResponse, include_in_schema=False)
 def own_material(request: Request, made: str = "", density: str = "", state: str = "solid", i: str = "", name: str = ""):
     """A material of the reader's own, all of it in the address; without a recipe, or with one that cannot be read, the
