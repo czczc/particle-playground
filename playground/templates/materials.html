@@ -1,6 +1,14 @@
 {% extends "look.html" %}
 {% block title %}Materials · {% endblock %}
 {% block description %}The {{ many }} materials of the PDG's Atomic and Nuclear Properties of Materials, with density and radiation length, each with a page of its own.{% endblock %}
+{# the materials most often asked for, above each folded group #}
+{% set common = {
+  "Elements": ["argon_liquid", "xenon_liquid_Xe", "aluminum_Al", "silicon_Si", "iron_Fe", "copper_Cu", "germanium_Ge", "tungsten_W", "lead_Pb", "uranium_U"],
+  "Inorganic compounds": ["water_liquid", "sodium_iodide_NaI", "cesium_iodide_CsI", "bismuth_germanate_BGO", "lead_tungstate", "barium_fluoride", "cadmium_zinc_telluride", "G10"],
+  "Organic compounds": ["toluene", "xylene", "anthracene", "stilbene", "methane", "ethanol", "paraffin"],
+  "Polymers": ["polyvinyltoluene", "polystyrene", "polyethylene", "polymethylmethacrylate_acrylic", "polyimide_film", "polytetrafluoroethylene_Teflon"],
+  "Mixtures": ["air_dry_1_atm", "standard_rock", "shielding_concrete", "borosilicate_glass_Pyrex_Corning_7740", "lead_glass", "silica_aerogel"],
+  "Biological materials": ["soft_tissue_ICRP", "skeletal_muscle_ICRP", "compact_bone_ICRU", "lung_ICRP", "blood_ICRP"]} %}
 {% block main %}
 <header class="who">
   <h1 style="--letters: 9">Materials</h1>
@@ -19,8 +27,11 @@
   <div class="table-wrap"><table class="stuff"><thead><tr><th>Material</th><th>Recipe</th><th>Density, g/cm³</th></tr></thead><tbody></tbody></table></div>
 </section>
 {% for title, rows in kinds %}
-<section aria-labelledby="k{{ loop.index }}">
+<section aria-labelledby="k{{ loop.index }}" class="kind">
   <h2 id="k{{ loop.index }}">{{ title }}</h2>
+  <p class="common">{% for m in rows if m.name in common[title] %}<a href="{{ root }}/material/{{ m.name|urlencode }}">{{ m.title|sentence }}</a>{% if not loop.last %}, {% endif %}{% endfor %}</p>
+  <details>
+  <summary>All {{ rows|length }}</summary>
   <div class="table-wrap">
   <table class="stuff">
     <thead><tr><th>Material</th><th>Formula</th><th>State</th><th>Density, g/cm³</th><th>Radiation length</th><th>Minimum ionization, MeV cm²/g</th></tr></thead>
@@ -30,6 +41,7 @@
     </tbody>
   </table>
   </div>
+  </details>
 </section>
 {% endfor %}
 <p class="source">Density and minimum ionization are from the <a href="https://pdg.lbl.gov/2026/AtomicNuclearProperties/">PDG</a>. The radiation length is calculated with Tsai’s formula.</p>

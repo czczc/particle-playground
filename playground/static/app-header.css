@@ -9,4 +9,15 @@
 .app-header :is(.right, .playground-home) { margin-inline-start: auto; }
 .app-header .right ~ .playground-home { margin-inline-start: 0; }
 .app-header .playground-home { margin-inline-end: -13px; }      /* its name ends at the edge, its outline beyond */
+/* a button of the header, and the dialog it opens: what an app says about itself, out of the way of its one window */
+.app-header .tool { min-block-size: 34px; padding: 0 12px; border: 1.5px solid; border-radius: 0; background: none; color: inherit; font-weight: 600; font-size: 15px; }
+.app-header button.tool:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
+.app-header .tool + .tool { margin-inline-start: -8px; }
+.app-header .tool ~ .playground-home { margin-inline-start: 0; }
+.app-notes { inline-size: min(56rem, 94vw); max-block-size: 88dvh; padding: 0 24px 20px; border: 2px solid; background: var(--paper, #fff); color: var(--ink); overscroll-behavior: contain; }
+.app-notes::backdrop { background: rgb(16 19 26 / 0.45); overflow: hidden; overscroll-behavior: contain; }
+.app-notes .top { position: sticky; inset-block-start: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding-block: 14px 10px; background: var(--paper, #fff); }
+.app-notes h2 { margin: 0; font-size: 24px; line-height: 1.1; }
+.app-notes .top button { min-block-size: 34px; padding: 0 14px; border: 1.5px solid; border-radius: 0; background: none; color: inherit; font-weight: 600; font-size: 15px; cursor: pointer; }
+.app-notes .top button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
 @media (max-width: 45rem) { .app-header { padding-inline: 16px; } }

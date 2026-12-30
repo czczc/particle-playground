@@ -396,7 +396,7 @@
   function numbers(d) {
     const table = $('#numbers'), head = table.tHead, body = table.tBodies[0], u = units();
     head.replaceChildren(); body.replaceChildren();
-    table.closest('details').hidden = !d;
+    table.closest('.scroll').hidden = !d;
     if (!d) return;
     $('#numbers-h').textContent = state.view === 'loss' ? `Mean energy loss, ${u.loss}` : state.view === 'range' ? `Range, ${u.range}` : `Mean energy loss, ${u.loss}, against remaining range`;
     head.append(el('tr', {}, el('th', { scope: 'col' }, state.view === 'left' ? `Range left, ${u.range}` : 'Kinetic energy'), ...d.list.map(c => el('th', { scope: 'col' }, c.P.label))));

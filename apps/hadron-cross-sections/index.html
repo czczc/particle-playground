@@ -17,6 +17,8 @@
 <header class="app-header">
   <h1>Hadron Cross Sections</h1>
   <div class="set" id="views" role="radiogroup" aria-label="View"></div>
+  <button type="button" class="tool right" command="show-modal" commandfor="points">Measured points</button>
+  <button type="button" class="tool" command="show-modal" commandfor="about">About</button>
   <a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
 </header>
 <p id="wait" class="wait"></p>
@@ -63,9 +65,9 @@
   <p id="say" class="visually-hidden" role="status"></p>
 </main>
 
-<section class="notes" aria-labelledby="notes-h">
-  <h2 id="notes-h">Notes</h2>
-  <details>
+<dialog id="about" class="app-notes" closedby="any" aria-labelledby="about-h">
+<div class="top"><h2 id="about-h">About</h2><button type="button" command="close" commandfor="about">Close</button></div>
+  <details open>
   <summary>What is drawn</summary>
   <p><strong>Nucleons.</strong> One beam is drawn upwards and its partner downwards, on one scale. The ridges are running means of the measured points, weighted by their errors. They are a guide for the eye and stop where nothing was measured. Above √s = 5 GeV the total is the PDG’s fit. The signs stand at the resonances and give the height of the ridge there.</p>
   <p><strong>Nuclei.</strong> The white of a nucleus is the calculated chance of an inelastic collision for a particle that passes at that distance from the centre. All nuclei have one scale. The dashed ring is a black disc with the same cross section.</p>
@@ -105,12 +107,11 @@
     <li>Where there are no measurements, as for protons on argon, the curve is untested.</li>
   </ul>
   </details>
-
-  <details id="points">
-  <summary>The measured points</summary>
+</dialog>
+<dialog id="points" class="app-notes" closedby="any" aria-labelledby="points-h">
+<div class="top"><h2 id="points-h">The measured points</h2><button type="button" command="close" commandfor="points">Close</button></div>
   <div class="scroll" tabindex="0" role="region" aria-label="The measured points"><table id="numbers"></table></div>
-  </details>
-</section>
+</dialog>
 <a class="playground-home foot" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
 
 <script type="module">

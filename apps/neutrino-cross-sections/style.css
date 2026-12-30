@@ -49,7 +49,7 @@ svg .halo { paint-order: stroke; stroke: #fff; stroke-width: 3.5px; stroke-linej
 /* ---- the section and its core ---- */
 .ground { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; background: var(--sky); }
 .land { position: relative; }
-#section { block-size: clamp(24rem, calc(100dvh - 10.5rem), 46rem); }
+#section { block-size: clamp(24rem, calc(100dvh - 103px), 60rem); }
 .tools { position: absolute; inset-block-start: 1.9rem; inset-inline-end: 0.7rem; display: flex; }
 .tools button { background: #fff; border: 1.5px solid var(--ink); border-radius: 0.2rem; padding: 0.15rem 0.6rem; font-weight: 500; font-size: 0.9rem; min-block-size: 1.8rem; }
 .set.small { background: #ffffffc0; font-size: 0.9rem; }
@@ -73,7 +73,7 @@ aside { background: #fff; }
 .side option { color: #000; background: #fff; }
 #swap { border: 0; background: var(--ink); color: #fff; font-weight: 600; padding: 0.4rem 1rem; }
 #swap:focus-visible { outline-color: #fff; outline-offset: -4px; }
-.bench { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; gap: 1.5rem; padding-inline: var(--side); block-size: clamp(32rem, calc(100dvh - 9rem), 52rem); }
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; gap: 1.5rem; padding-inline: var(--side); block-size: clamp(32rem, calc(100dvh - 7.2rem), 60rem); }
 .plots { display: grid; grid-template-rows: auto minmax(0, 1.25fr) minmax(0, 1fr); padding-block: 0.5rem 0.2rem; }
 .plots svg { block-size: 100%; }
 .ready { display: flex; flex-wrap: wrap; gap: 0.3rem; padding-block-end: 0.4rem; }
@@ -95,13 +95,11 @@ table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .tip { color: var(--muted); font-size: 0.9rem; margin-block-start: 0.4rem; }
 
 /* ---- notes ---- */
-.notes { padding: 1rem var(--side) 3rem; border-block-start: 1.5px solid var(--ink); }
-.notes h2 { font: 700 1.6rem/1.1 var(--name); margin-block-end: 0.3rem; }
-.notes details { border-block-end: 1px solid var(--rule); }
-.notes summary { font: 600 1.3rem/1.2 var(--name); padding-block: 0.6rem; cursor: pointer; }
-.notes :is(p, li) { max-inline-size: 78ch; }
-.notes details > :is(p, ul) { margin-block: 0 0.8rem; }
-.notes li { margin-block-end: 0.35rem; }
+.app-notes details { border-block-end: 1px solid var(--rule); }
+.app-notes summary { font: 600 1.3rem/1.2 var(--name); padding-block: 0.6rem; cursor: pointer; }
+.app-notes :is(p, li) { max-inline-size: 78ch; }
+.app-notes details > :is(p, ul) { margin-block: 0 0.8rem; }
+.app-notes li { margin-block-end: 0.35rem; }
 .scroll { overflow: auto; max-block-size: 26rem; margin-block-end: 1rem; border: 1px solid var(--rule); }
 .scroll table { inline-size: 100%; font-size: 0.9rem; }
 .scroll table caption { text-align: start; padding: 0.4rem 0.6rem; font-weight: 600; }

@@ -247,4 +247,8 @@ def test_the_list_has_all_materials():
     names = re.findall(r'<th><a href="/material/([^"]+)"', text)
     assert len(names) == len(set(names)) == len(materials.materials()) == 356
     assert all(client.get(f"/material/{n}").status_code == 200 for n in names[::40])
+    groups = re.findall(r'<section aria-labelledby="k\d" class="kind">.*?</section>', text, re.S)
+    assert len(groups) == 6 and all(g.count("<details>") == 1 for g in groups)                                   # folded, with the usual ones above
+    usual = re.findall(r'<p class="common">(.*?)</p>', text)
+    assert [u.count("<a ") for u in usual] == [10, 8, 7, 6, 6, 5]
     assert 'href="/materials"' in client.get("/").text and 'href="/materials"' in client.get("/material/argon_liquid").text

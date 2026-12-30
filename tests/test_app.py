@@ -685,7 +685,7 @@ def test_hadron_cross_sections_asks_for_its_measurements():
     assert d["fit"]["rows"]["pi/p"] == [18.75, 9.56, 1.767] and (d["fit"]["M"], d["fit"]["H"]) == (2.1206, 0.272)
     assert tuple(connect(APPDATA).execute("SELECT count(*), sum(n), count(DISTINCT target) FROM hadron_xs_set").fetchone()) == (229, 6204, 29)
     assert 'href="/hadron-cross-sections/"' in client.get("/").text
-    assert re.findall(r"<summary>(.*?)</summary>", client.get("/hadron-cross-sections/").text) == ["What is drawn", "What a cross section is", "Data sources", "Accuracy", "The measured points"]
+    assert re.findall(r"<summary>(.*?)</summary>", client.get("/hadron-cross-sections/").text) == ["What is drawn", "What a cross section is", "Data sources", "Accuracy"]
 
 
 @apps_built
@@ -760,7 +760,7 @@ def test_stopping_power_asks_for_its_materials():
     assert client.get("/api/stopping-power/muons/unobtainium").status_code == 404
     assert 'href="/stopping-power/"' in client.get("/").text
     page = client.get("/stopping-power/").text
-    assert re.findall(r"<summary>(.*?)</summary>", page) == ["Your own", "Reading the page", "Material properties", "Curve values", "Method", "Accuracy", "Data sources"]
+    assert re.findall(r"<summary>(.*?)</summary>", page) == ["Your own", "Reading the page", "Method", "Accuracy", "Data sources"]
 
 
 @apps_built
@@ -880,6 +880,17 @@ def test_the_plain_headers_are_one():
         header = re.search(r'<header class="app-header.*?</header>', page, re.S)[0]
         assert re.match(r"<header[^>]*>\s*<h1>", header) and header.rstrip().endswith('<a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>\n</header>'), folder
         assert page.index("style.css") < page.index("app-header.css") and page.count("playground-home foot") == 1, folder
+
+
+def test_the_notes_of_an_app_are_in_a_dialog():
+    """What an app says about itself opens from its header, so that the app itself fits the window."""
+    for folder, dialogs in {"shielding": ["about"], "stopping-power": ["values", "about"], "neutrino-cross-sections": ["about"], "hadron-cross-sections": ["points", "about"]}.items():
+        page = client.get(f"/{folder}/").text
+        header = re.search(r'<header class="app-header.*?</header>', page, re.S)[0]
+        assert re.findall(r'command="show-modal" commandfor="(\w+)"', header) == dialogs, folder
+        for name in dialogs:
+            assert page.count(f'<dialog id="{name}" class="app-notes" closedby="any"') == page.count(f'command="close" commandfor="{name}"') == 1, folder
+        assert "<details" not in re.sub(r"<dialog.*?</dialog>", "", page, flags=re.S).replace('<details id="own"', ""), folder
 
 
 def test_long_sections_stand_side_by_side_or_fold():

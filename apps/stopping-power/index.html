@@ -17,6 +17,8 @@
 <body>
 <header class="app-header">
   <h1>Stopping Power</h1>
+  <button type="button" class="tool right" command="show-modal" commandfor="values">Numbers</button>
+  <button type="button" class="tool" command="show-modal" commandfor="about">About</button>
   <a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
 </header>
 <main>
@@ -121,26 +123,15 @@
       </section>
     </div>
   </div>
-
-  <section class="prose about" aria-labelledby="notes-h">
-    <h2 id="notes-h">Notes</h2>
-    <details>
+  <a class="playground-home foot" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
+</main>
+<dialog id="about" class="app-notes" closedby="any" aria-labelledby="about-h">
+<div class="top"><h2 id="about-h">About</h2><button type="button" command="close" commandfor="about">Close</button></div>
+    <details open>
     <summary>Reading the page</summary>
     <p>Tracks are drawn to scale and bubble density follows the mean energy loss. Scattering, fluctuations and hadronic interactions are not drawn. Point along a track to read the particle there.</p>
     <p>Point at the chart to read the curves. Drag to zoom in and double-click to reset. With the chart in focus, the arrow keys move through it, + and − zoom, and 0 resets. The vertical line is the beam energy.</p>
     <p id="notes"></p>
-    </details>
-
-    <details>
-    <summary>Material properties</summary>
-    <dl id="mat" class="facts"></dl>
-    </details>
-
-    <details class="numbers">
-    <summary>Curve values</summary>
-    <div class="scroll" tabindex="0" role="region" aria-labelledby="numbers-h">
-      <table id="numbers"><caption id="numbers-h"></caption><thead></thead><tbody></tbody></table>
-    </div>
     </details>
 
     <details>
@@ -170,9 +161,18 @@
     <summary>Data sources</summary>
     <p>Materials are from <a href="https://pdg.lbl.gov/2026/AtomicNuclearProperties/">Atomic and Nuclear Properties of Materials</a> (PDG, D. E. Groom, 2026), with density-effect parameters by Sternheimer, Berger and Seltzer, <cite>Atomic Data and Nuclear Data Tables</cite> 30, 261 (1984). Bremsstrahlung is from S. M. Seltzer's 1984 file as distributed with <a href="https://github.com/openmc-dev/openmc">OpenMC</a>. Particle masses are the PDG's 2026 values. <span id="masses"></span></p>
     </details>
-  </section>
-  <a class="playground-home foot" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
-</main>
+  
+</dialog>
+<dialog id="values" class="app-notes" closedby="any" aria-labelledby="values-h">
+<div class="top"><h2 id="values-h">Numbers</h2><button type="button" command="close" commandfor="values">Close</button></div>
+  <div class="beside">
+    <div class="scroll" tabindex="0" role="region" aria-labelledby="numbers-h">
+      <table id="numbers"><caption id="numbers-h"></caption><thead></thead><tbody></tbody></table>
+    </div>
+    <div><h3>Material</h3>
+    <dl id="mat" class="facts"></dl></div>
+  </div>
+</dialog>
 
 <script type="module">
 import { ask, scripts } from '../static/app-data.js';

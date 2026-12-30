@@ -18,6 +18,7 @@
 <header class="app-header">
   <h1>Shielding</h1>
   <p class="say">A wall of up to six layers between a source and a counter</p>
+  <button type="button" class="tool right" command="show-modal" commandfor="about">About</button>
   <a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
 </header>
 <main>
@@ -111,9 +112,10 @@
       </div>
     </div>
   </div>
-
-  <section aria-label="How the numbers are made" class="prose about">
-    <details>
+</main>
+<dialog id="about" class="app-notes" closedby="any" aria-labelledby="about-h">
+<div class="top"><h2 id="about-h">About</h2><button type="button" command="close" commandfor="about">Close</button></div>
+    <details open>
     <summary>Reading the page</summary>
     <p>Build a wall and the page gives the exact narrow-beam transmission. It also simulates photons or neutrons one at a time to include scattering. The same wall and source always give the same numbers.</p>
     <p>Drag a layer by its number to change the order, or press the arrow keys on the number.</p>
@@ -154,8 +156,8 @@
     <summary>Data sources</summary>
     <p>Photon, neutron and decay data are from <a href="https://www.nndc.bnl.gov/endf-releases/?version=B-VIII.1">ENDF/B-VIII.1</a>. Neutron data are at 293.6 K as processed by Los Alamos (Lib81). Capture γ rays are from <a href="https://www.nndc.bnl.gov/capgam/">CapGam</a> (NNDC). Material densities are from the PDG and A Neutron in Matter. Air is dry air near sea level.</p>
     </details>
-  </section>
-</main>
+  
+</dialog>
 <a class="playground-home foot" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
 
 <script type="module">

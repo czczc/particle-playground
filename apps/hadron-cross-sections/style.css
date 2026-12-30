@@ -51,7 +51,7 @@ svg .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoi
 
 /* ---- nucleons ---- */
 .range { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; }
-#land { block-size: clamp(25rem, calc(100dvh - 10.5rem), 46rem); cursor: crosshair; touch-action: pan-y; }
+#land { block-size: clamp(25rem, calc(100dvh - 106px), 60rem); cursor: crosshair; touch-action: pan-y; }
 .range aside { padding: 0.8rem max(1.6vw, 1rem) 0.5rem 1.2rem; }
 #at { font-size: 1.8rem; line-height: 1.05; font-weight: 600; }
 #lab { margin-block: 0.2rem 0.6rem; }
@@ -67,13 +67,13 @@ table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
 #tale { font-size: 0.94rem; }
 
 /* ---- nuclei ---- */
-#plate { block-size: clamp(11rem, calc(46dvh - 5.6rem), 20rem); background: var(--plate); }
+#plate { block-size: clamp(11rem, calc(46dvh - 3.8rem), 27rem); background: var(--plate); }
 #plate g[role] { cursor: pointer; }
 #plate g[role]:focus-visible { outline: none; }
 #plate g[role]:focus-visible .pane { stroke: #fff; stroke-width: 2; }
 #plate text { fill: #fff; }
 #plate .name { font-size: 18px; font-weight: 700; }
-.under { display: grid; grid-template-columns: 17rem repeat(2, minmax(0, 1fr)); gap: 0 1.6rem; padding: 0.7rem var(--side) 0; block-size: clamp(19rem, calc(54dvh - 5.2rem), 28rem); }
+.under { display: grid; grid-template-columns: 17rem repeat(2, minmax(0, 1fr)); gap: 0 1.6rem; padding: 0.7rem var(--side) 0; block-size: clamp(19rem, calc(54dvh - 3.4rem), 33rem); }
 .under.slow { grid-template-columns: 17rem repeat(3, minmax(0, 1fr)); }
 .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; font-size: 1.3rem; font-weight: 600; }
 #nucleus { font-size: 1.15rem; font-weight: 600; background: #fff; border: 1.5px solid var(--ink); border-radius: 0.3rem; padding: 0.15rem 0.4rem; }
@@ -87,14 +87,13 @@ figcaption small { display: block; font-weight: 400; font-size: 0.85rem; color: 
 figure svg { flex: 1; min-block-size: 0; cursor: crosshair; }
 
 /* ---- notes ---- */
-.notes { padding: 1rem var(--side) 3rem; margin-block-start: 0.6rem; border-block-start: 1.5px solid var(--ink); }
-.notes h2 { font-size: 1.35rem; line-height: 1.1; }
-.notes details { border-block-end: 1px solid var(--rule); }
-.notes summary { font-weight: 600; font-size: 1.1rem; padding-block: 0.6rem; cursor: pointer; }
-.notes :is(p, li) { max-inline-size: 78ch; }
-.notes details > :is(p, ul) { margin-block: 0 0.8rem; }
-.notes li { margin-block-end: 0.35rem; }
+.app-notes details { border-block-end: 1px solid var(--rule); }
+.app-notes summary { font-weight: 600; font-size: 1.1rem; padding-block: 0.6rem; cursor: pointer; }
+.app-notes :is(p, li) { max-inline-size: 78ch; }
+.app-notes details > :is(p, ul) { margin-block: 0 0.8rem; }
+.app-notes li { margin-block-end: 0.35rem; }
 .scroll { overflow: auto; max-block-size: 26rem; margin-block-end: 1rem; border: 1px solid var(--rule); }
+#points .scroll { max-block-size: calc(88dvh - 96px); margin-block-end: 0; }
 #numbers { inline-size: 100%; font-size: 0.9rem; }
 #numbers caption { text-align: start; padding: 0.4rem 0.6rem; font-weight: 600; }
 #numbers :is(th, td) { padding: 0.2rem 0.6rem; text-align: start; white-space: nowrap; border-block-start: 1px solid var(--rule); font-weight: 400; }

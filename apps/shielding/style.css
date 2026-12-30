@@ -26,7 +26,7 @@
 [hidden] { display: none !important; }
 html { background: var(--paper); color: var(--ink); font: 1.02rem/1.55 var(--text); -webkit-text-size-adjust: 100%; }
 body { margin: 0; }
-main { padding-inline: 24px; padding-block-end: 3rem; }
+main { padding-inline: 24px; padding-block-end: 0.9rem; }
 a { color: var(--mark); }
 sup { line-height: 0; }
 
@@ -152,10 +152,9 @@ tbody tr.sum th, tbody tr.sum td { border-block-start: 2px solid var(--ink); fon
 .c1 { stroke: var(--s1); } .c2 { stroke: var(--s2); } .c3 { stroke: var(--s3); } .c4 { stroke: var(--s4); } .c5 { stroke: var(--s5); } .c6 { stroke: var(--s6); }
 .f1 { fill: var(--s1); } .f2 { fill: var(--s2); } .f3 { fill: var(--s3); } .f4 { fill: var(--s4); } .f5 { fill: var(--s5); } .f6 { fill: var(--s6); }
 
-/* ---- the three sections at the foot ---- */
-.prose p, .prose li { max-inline-size: 48rem; }
-.prose li { margin-block: 0.35rem; }
-.about { margin-block-start: 1.1rem; }
+/* ---- the notes, in the dialog ---- */
+.app-notes :is(p, li) { max-inline-size: 48rem; }
+.app-notes li { margin-block: 0.35rem; }
 details { margin-block-start: 0.7rem; }
 summary { cursor: pointer; font: 700 1.1rem/1.2 var(--head); letter-spacing: 0.08em; text-transform: uppercase; padding-block-end: 0.3rem; border-block-end: 2px solid var(--ink); }
 
@@ -167,7 +166,7 @@ summary { cursor: pointer; font: 700 1.1rem/1.2 var(--head); letter-spacing: 0.0
 .below > section { min-inline-size: 0; }
 @media (min-width: 68rem) {
   .bench { grid-template-columns: 22.5rem minmax(0, 1fr); gap: 0.9rem 1.2rem;
-    block-size: clamp(36rem, max(100dvh - 58px - 3.6rem, min(39rem, 100dvh - 58px - 1.4rem)), 60rem); }
+    block-size: clamp(36rem, 100dvh - 58px - 1.75rem, 64rem); }
   .console { grid-template-columns: minmax(0, 1fr); overflow: auto; scrollbar-width: thin; margin-block-start: -0.35rem; }
   .sheet { display: flex; flex-direction: column; gap: 0.7rem; min-inline-size: 0; min-block-size: 0; }
   .placard { flex: 1.05 1 0; min-block-size: 0; display: flex; flex-direction: column; box-shadow: none; }

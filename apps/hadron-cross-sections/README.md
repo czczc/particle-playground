@@ -42,7 +42,7 @@ Nothing measured is changed, and what is not measured is drawn as a line, a ridg
   √s: from the threshold over the resonances, to 30 GeV, and 10 GeV to 100 TeV.
 - **Nuclei**: one of the seven beams the calculation covers, its momentum, and one of 26 nuclei from helium to uranium
   (⁶Li apart from lithium). The row shows eleven of them and the one chosen.
-- The points of what is shown, with the papers' own words for what they counted, are a table in the notes. The total
+- The points of what is shown, with the papers' own words for what they counted, are the table that "Measured points" in the header opens. The total
   cross section of Σ⁻ on beryllium, carbon and copper (SELEX) is served by the API but not shown.
 
 ## Files
