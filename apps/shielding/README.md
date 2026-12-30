@@ -31,7 +31,8 @@ Two answers are given, and kept apart:
   annihilation photons of 10 keV and more, in at least one decay in a thousand), or of one energy from 1 keV to
   20 MeV; neutrons that are thermal, from fission of ²³⁵U, from a D-D or D-T generator, or of one energy up to 20 MeV.
 - **Wall**: up to six layers, each one of 21 ready materials or a formula with a density (`Bi4Ge3O12`, or parts by
-  mass: `Fe 70 + Cr 19 + Ni 11`), from 1 µm to 10 m thick.
+  mass: `Fe 70 + Cr 19 + Ni 11`), from 1 µm to 10 m thick. A layer is dragged by its
+  number to change the order, or moved with the arrow keys.
 
 ## Files
 

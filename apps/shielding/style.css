@@ -80,9 +80,11 @@ button:disabled { opacity: 0.45; cursor: default; }
 #source { inline-size: 100%; }
 progress { display: block; inline-size: 100%; block-size: 0.9rem; }
 
-.layers { list-style: none; margin: 0 0 0.5rem; padding: 0; counter-reset: layer; }
-.layers li { counter-increment: layer; display: grid; grid-template-columns: 0.9rem minmax(0, 1fr); gap: 0.3rem 0.4rem; padding-block: 0.25rem; border-block-end: 1px dashed var(--rule); }
-.layers li::before { content: counter(layer); font: 700 1.1rem/1.9 var(--head); color: var(--mark); }
+.layers { list-style: none; margin: 0 0 0.5rem; padding: 0; }
+.layers li { position: relative; display: grid; grid-template-columns: 1.55rem minmax(0, 1fr); gap: 0.3rem 0.35rem; padding-block: 0.25rem; border-block-end: 1px dashed var(--rule); }
+.layers .lifted { z-index: 2; background: var(--paper); box-shadow: 0 0.3rem 0.9rem rgb(0 0 0 / 0.3); }
+.layers :is(.above, .below)::after { content: ""; position: absolute; inset-inline: 0; z-index: 3; block-size: 3px; background: var(--mark); pointer-events: none; }
+.layers .above::after { inset-block-start: -2px; } .layers .below::after { inset-block-end: -2px; }
 .layers .fields { display: grid; grid-template-columns: minmax(0, 1fr) 3.6rem auto auto; align-items: center; gap: 0.35rem 0.4rem; }
 .layers select.what { inline-size: 100%; min-inline-size: 0; }
 .layers input.thick { inline-size: 100%; }
@@ -90,6 +92,14 @@ progress { display: block; inline-size: 100%; block-size: 0.9rem; }
 .layers .own input.formula { flex: 1 1 8rem; min-inline-size: 0; }
 .layers .own input.density { inline-size: 4.6rem; }
 .layers button { padding: 0.2rem 0.55rem; background: none; color: var(--ink); border-color: var(--muted); font-weight: 400; }
+/* the layer's number, with a grip of six dots to drag it by */
+.layers .grip { align-self: start; display: flex; align-items: center; gap: 0.35rem; block-size: 2.1rem; padding: 0 0.1rem; border: 0; border-radius: 0.25rem; background: none; font: 700 1.1rem/1 var(--head); color: var(--mark);
+  cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }
+.layers .grip::before { content: ""; flex: none; inline-size: 8px; block-size: 15px; background: radial-gradient(circle, var(--muted) 1.2px, transparent 1.7px) 0 0 / 4px 5px; }
+.layers .grip:is(:hover, :focus-visible) { color: var(--ink); }
+.layers .grip:disabled { opacity: 1; cursor: default; }
+.layers .grip:disabled::before { visibility: hidden; }
+.dragging, .dragging * { cursor: grabbing !important; user-select: none; -webkit-user-select: none; }
 .layers .said { grid-column: 1 / -1; }
 
 /* ---- the reading ---- */

@@ -592,11 +592,53 @@
       unit.addEventListener('change', () => { L.unit = unit.value; start(); });
       formula.addEventListener('change', () => { L.f = formula.value; changed(); if (L.rho) start(); });
       density.addEventListener('change', () => { L.rho = density.value; changed(); start(); });
-      gone.addEventListener('click', () => { state.layers.splice(i, 1); layers(Math.min(i, state.layers.length - 1)); start(); });
-      return el('li', {}, el('div', { class: 'fields' }, what, th, unit, gone, own, el('p', { class: 'said', id: `said-${i}`, hidden: true })));
+      gone.addEventListener('click', () => { state.layers.splice(i, 1); if (i < state.vary) state.vary--; layers(Math.min(i, state.layers.length - 1)); start(); });
+      const grip = el('button', { type: 'button', class: 'grip', disabled: state.layers.length === 1, 'aria-label': `Layer ${i + 1}, ${low(L, nameOf(L))}. Drag it or use the arrow keys to move it.` }, String(i + 1));
+      grip.addEventListener('pointerdown', e => drag(e, grip, i));
+      grip.addEventListener('keydown', e => { const to = i + ({ ArrowUp: -1, ArrowDown: 1 }[e.key] || 0); if (to !== i && to >= 0 && to < state.layers.length) { e.preventDefault(); move(i, to); } });
+      return el('li', {}, grip, el('div', { class: 'fields' }, what, th, unit, gone, own, el('p', { class: 'said', id: `said-${i}`, hidden: true })));
     }));
     $('#add').disabled = state.layers.length >= MAX_LAYERS;
     if (focus !== undefined) list.children[focus].querySelector('select').focus();
+  }
+  // a layer to another place in the wall: the rows glide from where they were, and the layer keeps the focus
+  function move(from, to) {
+    const list = $('#layers'), was = new Map(state.layers.map((L, i) => [L, list.children[i].getBoundingClientRect().top])), varied = state.layers[state.vary];
+    const [L] = state.layers.splice(from, 1);
+    state.layers.splice(to, 0, L);
+    if (varied) state.vary = state.layers.indexOf(varied);
+    layers();
+    if (!matchMedia('(prefers-reduced-motion: reduce)').matches) state.layers.forEach((M, i) => {
+      const li = list.children[i], by = was.get(M) - li.getBoundingClientRect().top;
+      if (by) li.animate({ translate: [`0 ${by}px`, '0 0'] }, { duration: 180, easing: 'ease-out' });
+    });
+    list.children[to].querySelector('.grip').focus({ preventScroll: true });
+    $('#wall-told').textContent = `${nameOf(L)} is now layer ${to + 1} of ${state.layers.length}.`;
+    start();
+  }
+  function drag(e, grip, from) {                  // the row follows the pointer, a line shows where it would go
+    if (e.button || state.layers.length < 2 || document.documentElement.classList.contains('dragging')) return;
+    const rows = [...$('#layers').children], li = rows[from], y0 = e.clientY, id = e.pointerId, middle = rows.map(q => { const b = q.getBoundingClientRect(); return b.top + b.height / 2; });
+    let to = from;
+    grip.setPointerCapture(id); grip.focus({ preventScroll: true });
+    li.classList.add('lifted'); document.documentElement.classList.add('dragging');
+    const marks = () => rows.forEach((q, k) => { q.classList.toggle('above', k === to && to < from); q.classList.toggle('below', k === to && to > from); });
+    const onmove = q => {
+      if (q.pointerId !== id) return;
+      const top = middle[0] - middle[from] - 14, foot = middle[middle.length - 1] - middle[from] + 14;
+      li.style.translate = `0 ${Math.max(top, Math.min(foot, q.clientY - y0))}px`;
+      to = middle.filter((m, k) => k !== from && m < q.clientY).length; marks();
+    };
+    const end = keep => {
+      grip.removeEventListener('pointermove', onmove); grip.removeEventListener('pointerup', up); grip.removeEventListener('lostpointercapture', off); document.removeEventListener('keydown', key);
+      document.documentElement.classList.remove('dragging');
+      const go = keep && to !== from, there = to;
+      to = from; marks();
+      if (go) move(from, there);
+      li.classList.remove('lifted'); li.style.translate = '';
+    };
+    const up = q => { if (q.pointerId === id) end(true); }, off = () => end(false), key = q => { if (q.key === 'Escape') { q.preventDefault(); end(false); } };
+    grip.addEventListener('pointermove', onmove); grip.addEventListener('pointerup', up); grip.addEventListener('lostpointercapture', off); document.addEventListener('keydown', key);
   }
   $('#ask').addEventListener('submit', e => e.preventDefault());
   document.querySelectorAll('[name=kind]').forEach(b => b.addEventListener('change', () => { state.kind = b.value; sources(); start(); }));
