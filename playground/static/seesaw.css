@@ -1,0 +1,18 @@
+/* The site's mark, a seesaw with two particles on it, before the name of the site. The plank and its support are in the
+   ink of the text. Under the pointer the seesaw tips the other way. Drawn on a grid of 34 by 24 units; icon.svg is the
+   same for a tab. Used by the site's own pages (class "seesaw") and by the way back from an app (home-link.css). */
+:is(.seesaw, .playground-home) { --u: 0.061em; position: relative; display: inline-flex; align-items: center; gap: calc(6 * var(--u)); white-space: nowrap; }
+:is(.seesaw, .playground-home)::before {                    /* the plank and the particles */
+  content: ""; flex: none; inline-size: calc(34 * var(--u)); block-size: calc(24 * var(--u));
+  background:
+    radial-gradient(circle at calc(7 * var(--u)) calc(7.8 * var(--u)), #f0783c calc(5 * var(--u) - 0.5px), transparent calc(5 * var(--u))),
+    radial-gradient(circle at calc(28 * var(--u)) calc(9.4 * var(--u)), var(--light, #2f8fd0) calc(3.4 * var(--u) - 0.5px), transparent calc(3.4 * var(--u))),
+    linear-gradient(currentColor, currentColor) calc(1 * var(--u)) calc(12.8 * var(--u)) / calc(32 * var(--u)) calc(2.4 * var(--u)) no-repeat;
+  rotate: -11deg; transform-origin: calc(17 * var(--u)) calc(14 * var(--u)); forced-color-adjust: none;
+}
+:is(.seesaw, .playground-home)::after {                     /* the support */
+  content: ""; position: absolute; inset-block-start: calc(50% + 2.5 * var(--u)); inset-inline-start: calc(var(--before, 0px) + 12.2 * var(--u));
+  inline-size: calc(9.6 * var(--u)); block-size: calc(8.4 * var(--u)); background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); forced-color-adjust: none;
+}
+a:is(.seesaw, .playground-home):is(:hover, :focus-visible)::before { rotate: 11deg; }
+@media (prefers-reduced-motion: no-preference) { a:is(.seesaw, .playground-home)::before { transition: rotate 0.4s cubic-bezier(0.34, 1.56, 0.64, 1); } }

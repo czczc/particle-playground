@@ -211,7 +211,7 @@ dialog .x { position: absolute; right: 12px; top: 8px; font-size: 26px; line-hei
 }
 @media (max-width: 900px) {
   body { overflow: auto; }
-  .board { position: static; margin: 6px; display: block; padding: 12px 12px 0; overflow: visible; border-width: 8px; }
+  .board { position: static; margin: 46px 6px 6px; display: block; padding: 12px 12px 0; overflow: visible; border-width: 8px; }
   .col-index .list { max-height: 30vh; }
   .col-main { margin-top: 14px; } .plot { height: 46vh; flex: none; }
   .value, .ghosts span { font-size: 34px; white-space: normal; } .name { font-size: 22px; }

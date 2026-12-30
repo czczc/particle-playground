@@ -8,4 +8,5 @@
 .app-header h1 { font-size: 28px; line-height: 1.1; margin: 0; padding: 0; white-space: nowrap; }
 .app-header :is(.right, .playground-home) { margin-inline-start: auto; }
 .app-header .right ~ .playground-home { margin-inline-start: 0; }
+.app-header .playground-home { margin-inline-end: -13px; }      /* its name ends at the edge, its outline beyond */
 @media (max-width: 45rem) { .app-header { padding-inline: 16px; } }

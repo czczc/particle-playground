@@ -23,7 +23,7 @@ What changed on moving here:
   reads from the source database when asked;
 - the two apps on neutron cross sections are built from Los Alamos's tables themselves, which hold more than
   the database keeps of them (below);
-- a small link in a free corner leads back to this site (`playground/static/home-link.css`);
+- the site's mark and name lead back to this site (`playground/static/home-link.css`), and the tab has the same mark (`playground/static/icon.svg`);
 - its card for a nuclide or a particle links to that page here.
 
 ```bash

@@ -29,6 +29,7 @@ button { cursor: pointer; }
 .bar { position: fixed; top: 14px; left: 16px; right: 16px; display: flex; gap: 10px 18px; align-items: flex-start; flex-wrap: wrap; pointer-events: none; }
 .bar > div { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; pointer-events: auto; }
 .bar .more { margin-left: auto; }
+.bar .playground-home { margin-right: -13px; }
 .bar button { background: var(--paper); border: 1px solid var(--rule); border-radius: 3px; padding: 7px 12px; min-height: 36px; }
 .bar button:hover { border-color: var(--ink); }
 .bar .pick { display: grid; text-align: left; padding: 4px 26px 5px 12px; position: relative; line-height: 1.25; }

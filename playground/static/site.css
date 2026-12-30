@@ -46,7 +46,8 @@ a[href^="http"]::after { content: "\2009↗"; content: "\2009↗" / ""; }       
 /* ---- header and footer ---- */
 .site-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 2rem; padding-block: 1rem; border-block-end: 1px solid var(--rule); }
 .site-name { font: 600 1.15rem/1 var(--display); color: var(--ink); text-decoration: none; letter-spacing: 0.01em; }
-.site-name:hover { color: var(--mark); }
+.site-name.seesaw { --before: 10px; padding: 0.35rem 13px 0.35rem var(--before); margin-inline-start: -11.5px; border: 1.5px solid transparent; border-radius: 999px; }
+.site-name:hover { border-color: currentColor; }
 .search { display: flex; gap: 0.4rem; flex: 1 1 16rem; max-inline-size: 28rem; position: relative; }
 .search input { flex: 1; min-inline-size: 0; font: inherit; padding: 0.45rem 0.7rem; color: var(--ink); background: var(--band); border: 1px solid var(--rule); border-radius: 0.3rem; }
 .search button { font: inherit; padding: 0.45rem 0.9rem; color: var(--paper); background: var(--ink); border: 1px solid var(--ink); border-radius: 0.3rem; cursor: pointer; }

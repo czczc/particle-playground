@@ -1,5 +1,4 @@
 """The home page: its map's data against the databases, and the apps on it."""
-import re
 
 import pytest
 from fastapi.testclient import TestClient
@@ -28,7 +27,7 @@ def test_the_page_links_every_app_from_the_map_and_from_the_list():
     for folder, title, *_ in APPS:
         assert text.count(f'href="{under}/{folder}/"') == 3, title           # at its place, in the narrow page's grid, in the list
     assert f'data-map="{under}/api/home/map"' in text and f'href="{under}/static/home.css"' in text
-    assert re.search(r"<h1>Particle Playground</h1>", text)
+    assert '<h1 class="seesaw">Particle Playground</h1>' in text
     assert "home.css" not in client.get("/nuclide/Cs-137").text
 
 

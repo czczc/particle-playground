@@ -218,7 +218,7 @@ def test_apps_are_served_here():
     from playground.apps import APPS
     for folder, *_ in APPS:
         r = client.get(f"/{folder}/")
-        assert r.status_code == 200 and 'class="playground-home' in r.text, folder
+        assert r.status_code == 200 and 'class="playground-home' in r.text and 'rel="icon" href="../static/icon.svg"' in r.text, folder
     assert client.get("/no-such-app/").status_code == 404
 
 

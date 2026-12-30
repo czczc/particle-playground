@@ -11,7 +11,7 @@
 <script src="{{ root }}/static/home.js" type="module"></script>
 {%- endblock %}
 {% block body %} class="home"{% endblock %}
-{% block name %}<h1>Particle Playground</h1>{% endblock %}
+{% block name %}<h1 class="seesaw">Particle Playground</h1>{% endblock %}
 {% block main %}
 <section class="first" aria-label="Map of the nuclides, with the apps on it">
   <div class="map" data-map="{{ root }}/api/home/map" data-frame='{{ map.FRAME|tojson }}' data-root="{{ root }}">

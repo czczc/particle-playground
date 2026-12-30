@@ -17,7 +17,7 @@
 .home :is(.site-header, .site-footer) { inline-size: auto; margin-inline: 0; padding-inline: var(--gutter); }
 .home main { inline-size: auto; margin-inline: 0; padding: 0; }
 .home .site-header { background: var(--sea); border: 0; block-size: var(--head); padding-block: 0; gap: 0.5rem 2rem; position: relative; z-index: 6; }
-.home h1 { font: 800 clamp(1.75rem, 3.2vw, 2.75rem)/1.05 var(--text); letter-spacing: -0.025em; margin: 0; }
+.home h1 { font: 800 clamp(1.75rem, 3.2vw, 2.75rem)/1.05 var(--text); letter-spacing: -0.025em; margin: 0; --light: #1a6ca6; }
 .home .search { max-inline-size: 27rem; gap: 0; }
 .home .search input { min-block-size: 2.75rem; background: #fff; border: 2px solid var(--deep); border-inline-end: 0; border-radius: 0; }
 .home .search > button { min-block-size: 2.75rem; padding-inline: 1.1rem; font-weight: 600; background: var(--mark); border-color: var(--mark); border-radius: 0; }
