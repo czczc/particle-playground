@@ -186,6 +186,27 @@ def barns(t: dict, reaction: str, e: float) -> float:
     return 10 ** ((lo + f * (hi - lo)) / 3200 - 12)
 
 
+TEN = [10 ** (k / 3200 - 12) for k in range(65536)]           # what the packed cross sections stand for
+
+
+def add_along(xs, packed, grid: list[float], times: float, total: list[float]) -> None:
+    """Adds a packed cross section, times a factor, at the rising energies of a grid: along straight lines in log-log
+    between its own energies, nothing below the first of them."""
+    k, last, log = 1, len(xs) - 1, math.log
+    for i, g in enumerate(grid):
+        while k < last and xs[k] < g:
+            k += 1
+        lo, hi = packed[k - 1], packed[k]
+        if g < xs[k - 1]:
+            continue
+        if g >= xs[k]:
+            total[i] += times * TEN[hi] if hi else 0
+        elif lo and hi:
+            total[i] += times * TEN[round(lo + (hi - lo) * log(g / xs[k - 1]) / log(xs[k] / xs[k - 1]))]
+        elif lo and g == xs[k - 1]:
+            total[i] += times * TEN[lo]
+
+
 def codes_total(t: dict, k: int) -> float:
     """All of a nuclide's reactions together at its k-th energy, barns."""
     return sum(10 ** (t[r][k] / 3200 - 12) for r in REACTIONS if t[r] is not None and t[r][k])

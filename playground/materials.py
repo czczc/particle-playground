@@ -232,6 +232,44 @@ def photon_curve(m: dict, tables: dict) -> list[tuple[float, float]]:
     return [(e, 1 / sum(passage.attenuation(tables, m["parts"], e).values())) for e in sorted(grid) if 1e-3 <= e <= 20]
 
 
+def photon_shares(tables: dict, e: dict) -> dict | None:
+    """Of photons in an element, from 1 keV to 20 MeV: `e` in MeV, cm2/g of each interaction, and the K edge in MeV."""
+    if not tables or not e["a"]:
+        return None
+    t, parts = tables[e["z"]], [{"z": e["z"], "a": e["a"], "w": 1}]
+    edges = [math.exp(a) for a, b in zip(t["e"], t["e"][1:]) if a == b]
+    grid = sorted({10 ** (-3 + k * math.log10(2e4) / 160) for k in range(161)} | {v * f for v in edges for f in (1 - 1e-9, 1 + 1e-9)})
+    mu = [passage.attenuation(tables, parts, v) for v in grid]
+    return {"e": [float(f"{v:.10g}") for v in grid]} | {k: [float(f"{m[k]:.4g}") for m in mu] for k in passage.PHOTON[:3]} | {
+        "pair": [float(f"{m['pair']:.4g}") if v > 2 * passage.ME else 0 for v, m in zip(grid, mu)], "edge": max(edges) if edges and e["z"] > 10 else None}
+
+
+def neutron_shares(tables: list[dict]) -> dict:
+    """Of neutrons in the natural element, barns per atom from 1 meV to 20 MeV: per reaction [energies in MeV, barns].
+    `el` elastic, `n` every other with a neutron out, `gone` all with none and fission, `f` fission. Of the library's own
+    energies those with the least and the most in each of 400 equal steps of the logarithm, and the thermal one."""
+    whole, sums = sum(t["ab"] for t in tables), {}
+    for key, of in (("el", ("el",)), ("n", ("n",)), ("gone", ("g", "x", "f")), ("f", ("f",))):
+        have = [(t, [t[k] for k in of if t[k] is not None]) for t in tables]
+        if not any(any(c) for _, codes in have for c in codes):
+            continue
+        grid = sorted({v for t, codes in have if codes for v in t["E"] if 1e-3 <= v <= 2e7} | {1e-3, passage.THERMAL, 2e7})
+        total = [0.0] * len(grid)
+        for t, codes in have:
+            for c in codes:
+                passage.add_along(t["E"], c, grid, t["ab"] / whole, total)
+        bins: dict[int, list] = {}
+        for v, b in zip(grid, total):
+            if b > 1e-9:
+                bins.setdefault(int(400 * math.log10(v / 1e-3) / math.log10(2e10)), []).append((v, b))
+        kept = {(v, b) for v, b in zip(grid, total) if v == passage.THERMAL and b > 1e-9}
+        for part in bins.values():
+            kept |= {part[0], min(part, key=lambda x: x[1]), max(part, key=lambda x: x[1])}
+        kept = sorted(kept)
+        sums[key] = [[float(f"{v * 1e-6:.5g}") for v, _ in kept], [float(f"{b:.4g}") for _, b in kept]]
+    return sums
+
+
 class Neutrons:
     """The natural isotopes of a material's elements, and hydrogen as it is bound in water or polyethylene."""
 
@@ -377,12 +415,15 @@ def links(m: dict, root: str = "") -> dict:
 # ---- an element's page ----
 
 COMMON = 86400.0            # s: a radioisotope is listed if it lives at least this long
+ISOMER = (73, 180, "9-")    # tantalum-180 occurs in nature as its isomer; the chart has the ground state, which lives 8 h
 
 
 @lru_cache(maxsize=128)
 def element(z: int) -> dict:
     """What an element's page shows. `isotopes`: per nuclide of NuDat [A, log10 of the half-life in seconds (99 stable, null
-    not known), the half-life as written, main decay mode, abundance in %]."""
+    not known), the half-life as written, main decay mode, abundance in %]. Abundances are NIST's, those of the materials'
+    pages: NuDat has the middle of a range for lithium, 8.84% for 126Te where NIST has 18.84%, and none for 148Sm. `photon`
+    and `neutron`: photon_shares and neutron_shares. `absorbs`: an isotope's share of the thermal neutrons absorbed, %."""
     e, con = elements()[z], connect(APPDATA)
     out = dict(e) | {"isotopes": [], "natural": [], "radioactive": [], "average": None}
     rows = con.execute("SELECT z, n, lt, ab, hs, jp, md, g FROM chart_of_nuclides_nuclide WHERE z = ? ORDER BY n", (z,)).fetchall()
@@ -390,11 +431,12 @@ def element(z: int) -> dict:
     masses = {r["a"]: r["m"] for r in con.execute("SELECT a, m FROM neutron_in_matter_nuclide WHERE z = ?", (z,))}
     for r in rows:
         a, modes = z + r["n"], sorted(json.loads(r["md"]), key=lambda d: -(d[1] or 0))
-        out["isotopes"].append([a, r["lt"], r["hs"], modes[0][0] if modes else "", r["ab"]])
+        ab = float(f"{100 * tables[a]['ab']:.6g}") if a in tables else None if tables else r["ab"]
+        out["isotopes"].append([a, r["lt"], r["hs"], modes[0][0] if modes else "", ab])
         slug = f"{e['symbol']}-{a}"
-        if r["ab"]:
+        if ab:
             b = tables.get(a) and {k: passage.barns(tables[a], k, passage.THERMAL) for k in passage.REACTIONS}
-            out["natural"].append({"a": a, "slug": slug, "abundance": fmt.number(r["ab"]), "share": r["ab"], "mass": masses.get(a), "half_life": r["hs"], "spin": r["jp"], "barns": b,
+            out["natural"].append({"a": a, "slug": slug, "abundance": fmt.number(ab), "share": ab, "mass": masses.get(a), "half_life": "stable, as an isomer" if (z, a) == ISOMER[:2] else r["hs"], "spin": ISOMER[2] if (z, a) == ISOMER[:2] else r["jp"], "barns": b,
                                    "elastic": b and three(b["el"]), "capture": b and three(b["g"]), "other": three(b["x"] + b["f"]) if b and b["x"] + b["f"] else ""})
         elif r["lt"] is not None and 10 ** r["lt"] >= COMMON:
             gammas = [g for g in json.loads(r["g"]) if g[2] != 2]
@@ -404,7 +446,14 @@ def element(z: int) -> dict:
     out["radioactive"].sort(key=lambda r: -r["seconds"])
     if out["natural"] and all(i["barns"] for i in out["natural"]):
         mean = {k: sum(i["share"] * i["barns"][k] for i in out["natural"]) / sum(i["share"] for i in out["natural"]) for k in passage.REACTIONS}
-        out["average"] = {"elastic": three(mean["el"]), "capture": three(mean["g"]), "other": three(mean["x"] + mean["f"]) if mean["x"] + mean["f"] else ""}
+        out["average"] = {"elastic": three(mean["el"]), "capture": three(mean["g"]), "other": three(mean["x"] + mean["f"]) if mean["x"] + mean["f"] else "",
+                          "absorption": three(mean["g"] + mean["x"] + mean["f"])}
+    out["photon"] = photon_shares(passage.photon_tables(con, [z]), e)
+    out["neutron"] = neutron_shares([tables[i["a"]] for i in out["natural"]]) if out["average"] else None
+    if out["average"]:
+        took = [i["share"] * sum(i["barns"][k] for k in ("g", "x", "f")) for i in out["natural"]]
+        for i, t in zip(out["natural"], took):
+            i["absorbs"] = 100 * t / sum(took)
     con.close()
     every = [m for m in materials().values() if any(p["z"] == z for p in m["parts"])]
     out["x0"] = e["a"] and passage.radiation_length(z, e["a"])

@@ -122,7 +122,27 @@ def test_an_elements_numbers():
     x = client.get("/api/element/argon").json()
     assert (x["symbol"], x["z"], len(x["isotopes"])) == ("Ar", 18, 26) and [i["a"] for i in x["natural"]] == [36, 38, 40]
     assert [r["a"] for r in x["radioactive"]] == [39, 42, 37] and [m["name"] for m in x["forms"]] == ["argon_gas_Ar", "argon_liquid"]
-    assert client.get("/api/element/64").json()["average"]["capture"] == "48400"
+    gadolinium = client.get("/api/element/64").json()
+    assert gadolinium["average"]["capture"] == "48400" and [(i["a"], round(i["absorbs"], 1)) for i in gadolinium["natural"] if i["absorbs"] > 1] == [(155, 18.5), (157, 81.5)]
+    # NIST's abundances, not NuDat's: 6Li and 126Te differ, 148Sm has none there, and tantalum-180 is an isomer
+    share = lambda s: {i["a"]: i["share"] for i in client.get(f"/api/element/{s}").json()["natural"]}
+    assert share("Li") == {6: 7.59, 7: 92.41} and share("Te")[126] == 18.84 and share("Sm")[148] == 11.24 and share("Ta")[180] == 0.01201
+    assert all(abs(sum(share(z).values()) - 100) < 0.1 for z in range(1, 93) if share(z))
+    assert float(client.get("/api/element/Li").json()["average"]["absorption"]) == pytest.approx(71, abs=1)      # 940 b of 6Li
+
+
+def test_what_photons_and_neutrons_meet_in_an_element():
+    x = client.get("/api/element/Pb").json()
+    at = min(range(len(x["photon"]["e"])), key=lambda k: abs(x["photon"]["e"][k] - 1))
+    assert sum(x["photon"][k][at] for k in ("coh", "inc", "pe", "pair")) == pytest.approx(0.071 / x["photon"]["e"][at] ** 0.7, rel=0.03) and x["photon"]["edge"] == pytest.approx(0.088, rel=0.01)
+    assert all((v > 0) == (e > 1.022) for e, v in zip(x["photon"]["e"], x["photon"]["pair"]))                 # two electron masses
+    u = client.get("/api/element/U").json()
+    e, b = u["neutron"]["gone"]
+    assert b[e.index(2.53e-8)] == pytest.approx(float(u["average"]["absorption"]), rel=0.005) and set(u["neutron"]) == {"el", "n", "gone", "f"}
+    assert e == sorted(e) and e[0] == 1e-9 and e[-1] == 20
+    assert client.get("/api/element/Tc").json()["neutron"] is None and client.get("/api/element/Og").json()["photon"] is None
+    page = client.get("/element/Gd").text
+    assert page.count('class="beam"') == 2 and 'class="made"' in page and 'class="made"' not in client.get("/element/Au").text
     assert client.get("/api/element/nope").status_code == client.get("/api/material/nope").status_code == 404
 
 

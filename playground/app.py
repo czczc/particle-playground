@@ -235,8 +235,9 @@ def api_particle(request: Request, name: str, con: sqlite3.Connection = Depends(
 @app.get("/api/element/{name}")
 def api_element(request: Request, name: str) -> dict:
     """An element by symbol, name or Z: its weight and radiation length (g/cm2), NuDat's isotopes, the natural ones with
-    their cross sections for thermal neutrons in barns, its radioisotopes that live a day or longer, and the PDG's
-    materials made of it."""
+    NIST's abundances and their cross sections for thermal neutrons in barns, its radioisotopes that live a day or longer,
+    and the PDG's materials made of it. `photon`: `e` in MeV and cm2/g per interaction. `neutron`: per reaction of the
+    natural element [MeV, barns per atom], `el` elastic, `n` others with a neutron out, `gone` absorption, `f` fission."""
     if e := materials.find_element(name):
         return materials.element(e["z"]) | {"links": materials.element_links(materials.element(e["z"]), prefix(request))}
     raise HTTPException(404, f"No element {name!r}")

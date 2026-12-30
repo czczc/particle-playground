@@ -70,11 +70,37 @@
 .isotopes { --stable: #9aa7af; --minus: #6bb4e6; --plus: #f08a78; --alpha: #f2cc2e; --fission: #7cc56f; --proton: #f5a54a; --neutron: #6fcabf; --other: #dfe4e7; }
 .isotopes .stable { fill: var(--stable); } .isotopes .minus { fill: var(--minus); } .isotopes .plus { fill: var(--plus); } .isotopes .alpha { fill: var(--alpha); }
 .isotopes .fission { fill: var(--fission); } .isotopes .proton { fill: var(--proton); } .isotopes .neutron { fill: var(--neutron); } .isotopes .other { fill: var(--other); }
-.isotopes .share { fill: var(--deep); }
 .isotopes .hit { fill: transparent; }
 .isotopes a:is(:hover, :focus-visible) .hit { fill: var(--band); }
 .isotopes a:focus-visible { outline: none; }
 .isotopes a:focus-visible .hit { stroke: var(--mark); stroke-width: 2; }
+/* an element: photons and neutrons beside each other, two bars of the natural isotopes, and a row of all of them */
+.beams { flex: 1; min-block-size: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1.5rem; }
+.beam { min-inline-size: 0; min-block-size: 0; display: flex; flex-direction: column; }
+.entry .data .beam h3 { margin: 0.1rem 0 0; }
+.beam .xs-legend { gap: 0 0.95rem; margin: 0 0 0.15rem; font-size: 0.88rem; line-height: 1.45; block-size: 2.9em; overflow: hidden; align-content: start; }
+.beam .xs-legend li:first-child { min-inline-size: 4.4rem; }
+.beam .xs-legend b { min-inline-size: 2.6rem; }
+.beam .xs-key { inline-size: 1rem; }
+.beam .plot { flex: 1; min-block-size: 0; overflow: hidden; }
+.element :is(.plot, .made, .drawing) svg { display: block; inline-size: 100%; }
+.element .plot svg { block-size: 100%; }
+.element text { fill: var(--ink); font: 14px var(--text); font-variant-numeric: tabular-nums; }
+.element text.small { fill: var(--muted); font-size: 13px; }
+.element :is(text.head, text.natural) { font-weight: 700; }
+.element :is(text.on, text.natural) { font-size: 13px; }
+.element .plot text.on { font-weight: 600; paint-order: stroke; stroke: #fff; stroke-width: 4px; }
+.element .beam .s0 { --c: var(--ink); }
+.element .beam .xs-curve { stroke-width: 1.6; } .element .beam .xs-curve.s0 { stroke-width: 2.4; }
+.element .drawing { flex: none; block-size: 118px; overflow: visible; }
+.element .drawing.alone { flex: 1; block-size: auto; }
+.made { flex: none; margin-block: 0.45rem 0.7rem; }
+.shares .even { fill: #cfe6ee; } .shares .odd { fill: #b5d8e4; } .shares .most { fill: var(--deep); }
+.shares text:is(.even, .odd) { fill: var(--ink); font-size: 13px; } .shares text.most { fill: #fff; font-size: 13px; font-weight: 700; }
+.shares .tie { opacity: 0.45; }
+.shares a:is(:hover, :focus-visible) .tie { opacity: 0.8; }
+.shares a:focus-visible rect { stroke: var(--mark); stroke-width: 2; }
+@container data (max-width: 50rem) { .beam .xs-legend { block-size: 4.35em; } }
 /* distances in a material */
 .figure > .xs-legend { margin: 0.6rem 0 0.4rem; font-size: 0.95rem; }
 .figure > .xs-legend li:first-child { min-inline-size: 5rem; }
@@ -226,6 +252,9 @@ sub { font-size: 0.72em; line-height: 0; }
   .figure { block-size: auto; min-block-size: 0; max-block-size: none; }
   .drawing { flex: none; block-size: 27rem; }
   .drawing .into { font-size: 0.875rem; }
+  .beams { flex: none; grid-auto-flow: row; gap: 0.8rem; }
+  .beam .plot { flex: none; block-size: 17rem; }
+  .element .drawing.alone { flex: none; block-size: 22rem; }
 }
 @media not (min-width: 37.5rem) {
   :is(.modes li, .axis) { grid-template-columns: minmax(0, 1fr) auto; }
