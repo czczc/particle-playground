@@ -45,7 +45,6 @@ console.log('what there is');
   const q = cc.points.find(q => q.ref.includes('ins767013') && q.E === 4.6);
   ok(near(q.s, 0.786e-38 * 4.6, 1e-8) && near(q.up, Math.hypot(0.011, 0.035) * 1e-38 * 4.6, 1e-8) && q.given === 'ratio', 'a point given as σ/E is multiplied by its energy, errors and all');
   ok(X.measured('nue').length === 0 && X.measured('nuebar').length === 0, 'nothing measured is here for νe or ν̄e');
-  ok(X.series('numu', 'argon').filter(v => v.calc).every(v => !v.points) && X.series('numu', 'argon').filter(v => !v.calc).every(v => v.points.every(q => q.set)), 'no calculated value is among the measured series');
 }
 
 console.log('the constants');
@@ -119,7 +118,7 @@ console.log('on a free nucleon');
 
 console.log('off a whole nucleus');
 {
-  const ar = X.heavy(X.material('argon')), pb = X.heavy(X.material('lead')), o = X.heavy(X.material('water')), c = X.heavy(X.material('scintillator'));
+  const heavy = key => X.material(key).atoms.reduce((a, b) => b.z > a.z ? b : a), ar = heavy('argon'), pb = heavy('lead'), o = heavy('water'), c = heavy('scintillator');
   ok(ar.sym === 'Ar' && ar.a === 40 && ar.radius === 3.4274 && pb.a === 208 && pb.radius === 5.5012 && o.sym === 'O' && o.radius === 2.6991 && c.sym === 'C' && c.radius === 2.4702,
     'the heaviest nucleus of each material, with the measured rms charge radius of its most abundant isotope: 3.4274 fm for ⁴⁰Ar, 5.5012 fm for ²⁰⁸Pb');
   // with no form factor the integral is closed: (G²/4π) Q² M [T − M T²/4E²] up to T = 2E²/(M + 2E)
@@ -244,14 +243,38 @@ console.log('a hundred interactions');
   ok(near(X.forOne(argon, X.shares('numu', argon, 2.5).total), 5.889e4, 1e-3) && near(X.forOne(ch, X.shares('nuebar', ch, 0.003).total), 1.362e10, 1e-3)
     && near(X.forOne(argon, 4e-37), argon.atoms[0].weight / (C.avogadro * 1e9 * 4e-37), 1e-12),
     `for one interaction in a kiloton: ${X.forOne(argon, X.shares('numu', argon, 2.5).total).toPrecision(3)} νμ of 2.5 GeV through each cm² of liquid argon, ${X.forOne(ch, X.shares('nuebar', ch, 0.003).total).toPrecision(3)} ν̄e of 3 MeV through scintillator`);
-  const pb = X.heavy(lead);
+  const pb = lead.atoms[0];
   ok(near(X.coherent(1, pb), 1.087e-37, 1e-3) && near(X.coherent(1e6, pb) / X.coherent(1, pb), 1, 2e-3) && near(X.coherent(0.05, pb), 7.529e-38, 1e-3), `off a whole nucleus of lead: ${(X.coherent(0.05, pb) / 1e-38).toFixed(2)} × 10⁻³⁸ cm² at 50 MeV, ${(X.coherent(1, pb) / 1e-38).toFixed(2)} at 1 GeV, and no more at a PeV`);
-  const keys = (nu, mat) => X.calculated(nu, mat).map(s => s.key).join();
-  ok(keys('numu', argon) === 'electron,muon,coherent,quasi,deep,neutral,g-qe,g-mec,g-res,g-dis,g-cc,g-nc' && keys('nuebar', lead) === 'electron,resonance,coherent,quasi,deep,neutral,g-qe,g-mec,g-res,g-dis,g-cc,g-nc'
-    && keys('nue', argon).includes('capture') && !keys('nue', water).includes('capture') && !keys('nuebar', argon).includes('capture'), 'what is drawn: νμ has the muon from an electron, ν̄e the resonance, νe in argon MARLEY’s curve, and all of them GENIE’s six');
-  const by = key => X.series('nuebar', 'lead').find(s => s.key === key), gq = X.series('numu', 'argon').find(s => s.key === 'g-qe');
-  ok(by('quasi').at(101) === null && by('quasi').at(0.0018) === null && by('resonance').at(1e6) === null && by('resonance').from > 1.56e6 && by('resonance').to < 2.51e7 && by('g-cc').at(0.09) === null && by('g-cc').at(1000) === null
-    && near(gq.at(1).s, X.genie('Ar40', 'numu', ['cc:qe'], 1) / 22, 1e-12) && gq.per === 'neutron' && by('g-qe').per === 'proton', 'each curve only in its own range; GENIE’s quasi-elastic one for one neutron of the nucleus, or one proton for an antineutrino');
+  // as the page draws it: for one nucleon, by layer
+  const l = X.layers('numu', 'argon', 2.5), r = X.layers('nuebar', 'water', X.resonanceAt()), low = X.layers('nue', 'argon', 0.015);
+  ok(near(l.cc + l.nc + l.e + l.gl + l.nuc + l.low, l.all, 1e-12) && near(l.cc, X.genieIn(argon, 'numu', X.CC, 2.5) / 40, 1e-12) && near(l.nc, X.genieIn(argon, 'numu', X.NC, 2.5) / 40, 1e-12) && near(l.fluence, 5.889e4, 1e-3) && l.low === 0,
+    'the layers add up to all of it, and GENIE’s to its charged and neutral current');
+  ok(r.gl > 0 && near(r.gl / r.all, w.resonance / 100, 1e-9) && near(low.low, X.capture(0.015) / 40, 1e-12) && near(X.layers('nuebar', 'water', 0.004).low, 2 * X.quasi('nuebar', 0.004) / 18, 1e-12), 'the resonance, MARLEY’s νe on argon and ν̄e on hydrogen each have their layer');
+}
+
+console.log('ντ');
+{
+  const argon = X.material('argon'), over = (nu, E) => X.genieIn(argon, nu, X.CC, E) / X.genieIn(argon, nu.replace('tau', 'mu'), X.CC, E);
+  ok(near(X.quasiThreshold('nutau'), 3.4535, 1e-4) && near(over('nutau', 2.5), 2.2e-5, 0.03) && near(over('nutau', 4), 0.033, 0.02), `ντ n → τ⁻ p from ${X.quasiThreshold('nutau').toFixed(3)} GeV; GENIE’s charged current on argon, whose nucleons move, is ${over('nutau', 2.5).toExponential(1)} of the νμ’s at 2.5 GeV and ${over('nutau', 4).toFixed(3)} at 4`);
+  ok(near(over('nutau', 10), 0.247, 5e-3) && near(over('nutau', 100), 0.779, 3e-3) && near(over('nutau', X.GENIE.to), 0.95, 3e-3) && near(over('nutaubar', X.GENIE.to), 0.933, 3e-3),
+    `its charged current over the νμ’s: ${[10, 100, X.GENIE.to].map(E => over('nutau', E).toFixed(3)).join(', ')} at 10, 100 and 912 GeV; ${over('nutaubar', X.GENIE.to).toFixed(3)} for ν̄τ at 912`);
+  ok([0.1, 2.5, 100].every(E => near(X.genieIn(argon, 'nutau', X.NC, E), X.genieIn(argon, 'numu', X.NC, E), 1e-3) && X.electron('nutau', E) === X.electron('numu', E)), 'the neutral current and the scattering off an electron are the νμ’s');
+}
+
+console.log('averages over a spectrum');
+{
+  const of = (nu, key, who) => X.averaged(nu, key).filter(m => m.ref.startsWith(who));
+  ok(D.averaged.length === 15 && D.averaged.every(m => m.value > 0 && m.up > 0 && m.dn > 0 && m.ref.includes(' · ') && m.nus.every(nu => X.NUS.includes(nu)) && ['sigma', 'ratio', 'times'].includes(m.given)), '15 averages, each with an error both ways, a paper and the neutrinos it is for');
+  const [ice] = of('numu', 'water', 'IceCube, Nature'), [sk] = of('nutau', 'water', 'Super-K');
+  ok(near(ice.at(1e5).s, 1.3 * X.deep('numu', 'cc', 1e5).s, 1e-9) && near(ice.at(1e5).up / ice.at(1e5).s, Math.hypot(0.21, 0.39) / 1.3, 1e-4) && near(sk.at(20).s / X.layers('nutau', 'water', 20).cc, 0.94 / 0.64, 1e-5), 'IceCube’s is 1.30 of the published calculation, Super-Kamiokande’s 0.94/0.64 of GENIE’s');
+  // the page's own numbers over the spectrum of neutrinos from pions and muons decaying at rest
+  const Q = 0.05283, mean = (f, w) => { let a = 0, b = 0; for (let i = 0; i < 2000; i++) { const x = (i + 0.5) / 2000, k = w(x); a += k * f(x * Q); b += k; } return a / b; }, e = x => x * x * (1 - x), m = x => x * x * (3 - 2 * x), ar = X.material('argon').atoms[0];
+  const all = (X.coherent(0.02979, ar) + mean(E => X.coherent(E, ar), e) + mean(E => X.coherent(E, ar), m)) / 3, [coh] = of('numu', 'argon', 'COHERENT');
+  ok(near(all, 1.8e-39, 0.03) && near(coh.at(0.03).s, 2.2 / 1.8 * X.layers('numu', 'argon', 0.03).nuc, 1e-5) && !of('numu', 'water', 'COHERENT').length, `coherent scattering on argon over that spectrum: ${(all / 1e-39).toFixed(2)} × 10⁻³⁹ cm², which COHERENT expected to be 1.8 and measured as 2.2 ± 0.7`);
+  const el = mean(E => X.electron('nue', E) / E, e) * 1e42, ls = D.averaged.find(v => v.ref.startsWith('LSND') && v.per === 'electron');
+  ok(Math.abs(ls.value * 1e42 - el) < ls.up * 1e42, `νe off an electron: LSND’s ${(ls.value * 1e42).toFixed(1)} ± ${(ls.up * 1e42).toFixed(1)} × 10⁻⁴² cm²/GeV against ${el.toFixed(1)} here`);
+  const c = of('nue', 'scintillator', 'LSND').filter(v => v.per === 'C');
+  ok(c.length === 2 && near(c[0].at(0.03).s, 8.9e-42 / 13, 1e-9) && !of('nue', 'argon', 'LSND').some(v => v.per === 'C'), 'LSND’s two on carbon are drawn in scintillator only, for one of its 13 nucleons');
 }
 
 console.log(bad ? `\n${bad} check${bad > 1 ? 's' : ''} FAILED` : '\nall checks passed');

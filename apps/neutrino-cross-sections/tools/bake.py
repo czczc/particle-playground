@@ -70,7 +70,7 @@ RADIATIVE_TO = 0.2           # GeV: their radiative correction (eq. 14) holds fo
 HELM_S = 0.9
 
 # the PDG's database of the 2026 Review: name -> the identifier of its entry, and the factor to GeV (or 1)
-BOOK = {"e": ("S003M", 1e-3), "mu": ("S004M", 1e-3), "p": ("S016M", 1e-3), "n": ("S017M", 1e-3), "pi": ("S008M", 1e-3),
+BOOK = {"e": ("S003M", 1e-3), "mu": ("S004M", 1e-3), "tau": ("S035M", 1e-3), "p": ("S016M", 1e-3), "n": ("S017M", 1e-3), "pi": ("S008M", 1e-3),
         "W": ("S043M", 1), "Z": ("S044M", 1), "W_width": ("S043W", 1), "W_to_mu_nu": ("S043.2", 1),
         "lambda": ("S017AV", 1), "mu_p": ("S016MM", 1), "mu_n": ("S017MM", 1)}
 
@@ -127,6 +127,33 @@ HEPDATA = {
     203433: [("Table 3",)], 1329784: [("Table 1", None, "carbon", "Per neutron of the carbon nucleus")],
     246621: [("Table 1",)], 281020: [("Table 1",)], 306084: [("Table 1",)],
 }
+
+# Measurements averaged over a spectrum, typed in from the papers' own text (read 2026-12-29), for the neutrinos and
+# energies HEPData has no cross section at a stated energy for. Each: the neutrinos it is drawn for, what they were,
+# the layer of the page it belongs to, how the value is given, the value, its errors (up and down, added in
+# quadrature), one of what, the energy (a mean) or the range, and the paper with the place in it. How it is given:
+#   sigma   a cross section, cm2          ratio   divided by the energy, cm2/GeV
+#   times   times the prediction: what the paper measured over what it expected, or its own scale factor
+# The range is the paper's, except where the neutrinos are from pions and muons decaying at rest: there it is the
+# central 68% of the known spectrum (nu_e 12 x^2 (1 - x), nu_mu-bar 2 x^2 (3 - 2 x), x = E/52.83 MeV; nu_mu 29.8 MeV).
+AT_REST_E, AT_REST = [0.0202, 0.0430], [0.0260, 0.0436]
+ALL = ["nue", "nuebar", "numu", "numubar", "nutau", "nutaubar"]
+ICECUBE = "IceCube, Phys.Rev.D 104 (2021) 022001 · arXiv:2011.03560, table of the 68.3% confidence intervals"
+AVERAGED = [
+    (["nue"], "νe ¹²C → e⁻ ¹²N, ground state", "low", "sigma", 8.9e-42, (0.3e-42, 0.9e-42), None, "C", AT_REST_E, "LSND, Phys.Rev.C 64 (2001) 065501 · arXiv:hep-ex/0105068, abstract"),
+    (["nue"], "νe ¹²C → e⁻ ¹²N*, excited states", "low", "sigma", 4.3e-42, (0.4e-42, 0.6e-42), None, "C", AT_REST_E, "LSND, Phys.Rev.C 64 (2001) 065501 · arXiv:hep-ex/0105068, abstract"),
+    (["nue"], "νe e⁻ → νe e⁻", "e", "ratio", 10.1e-42, (1.1e-42, 1.0e-42), None, "electron", AT_REST_E, "LSND, Phys.Rev.D 63 (2001) 112001 · arXiv:hep-ex/0101039, abstract"),
+    (["nue"], "νe e⁻ → νe e⁻", "e", "sigma", 3.18e-43, (0.48e-43, 0.29e-43), None, "electron", [0.0317], "Allen et al., Phys.Rev.D 47 (1993) 11 · HEPData ins33287, table 1"),
+    (["nue", "numu", "numubar"], "ν Ar → ν Ar, νμ, ν̄μ and νe together", "nuc", "times", 2.2 / 1.8, (0.7 / 1.8,), None, "Ar", AT_REST, "COHERENT, Phys.Rev.Lett. 126 (2021) 012002 · arXiv:2003.10630, abstract and table"),
+    (["nue"], "νe C → e⁻ X", "cc", "sigma", 1.11e-38, (0.09e-38, 0.18e-38), None, "nucleon", [1.3], "T2K, Phys.Rev.Lett. 113 (2014) 241803 · arXiv:1407.7389, abstract"),
+    (["nue"], "νe and ν̄e on Ar together", "cc", "sigma", 6.84e-39, (1.51e-39, 2.33e-39), None, "nucleon", [0.905], "MicroBooNE, Phys.Rev.D 104 (2021) 052002 · arXiv:2101.04228, abstract"),
+    (["nue"], "νe and ν̄e on W together", "cc", "ratio", 1.2e-38, (0.8e-38,), (0.7e-38,), "nucleon", [560, 1740], "FASER, Phys.Rev.Lett. 133 (2024) 021802 · arXiv:2403.12520, abstract"),
+    (["numu"], "νμ and ν̄μ on W together", "cc", "ratio", 0.5e-38, (0.2e-38,), None, "nucleon", [520, 1760], "FASER, Phys.Rev.Lett. 133 (2024) 021802 · arXiv:2403.12520, abstract"),
+    (["nutau", "nutaubar"], "ντ and ν̄τ on water together", "cc", "times", 0.94 / 0.64, (0.20 / 0.64,), None, "nucleon", [3.5, 70], "Super-Kamiokande, Phys.Rev.D 98 (2018) 052006 · arXiv:1711.09436, text"),
+    (["numu", "numubar"], "νμ and ν̄μ through the Earth", "cc", "times", 1.30, (0.21, 0.39), (0.19, 0.43), "nucleon", [6.3e3, 9.8e5], "IceCube, Nature 551 (2017) 596 · arXiv:1711.08119, abstract"),
+    *((ALL, "all neutrinos through the Earth", "cc", "times", v, (up,), (dn,), "nucleon", span, ICECUBE) for v, up, dn, span in [
+        (0.48, 0.49, 0.37, [6e4, 1e5]), (1.50, 1.03, 0.60, [1e5, 2e5]), (0.54, 0.60, 0.35, [2e5, 5e5]), (2.44, 5.10, 1.47, [5e5, 1e7])]),
+]
 
 
 def quad(*parts: float | None) -> float:
@@ -227,7 +254,7 @@ GRID = [float(f"{0.1 * 10 ** (k / 50):.6g}") for k in range(199)]
 SPLINE = re.compile(r'<spline name="genie::(\w+)/([^/]+)/nu:(-?\d+);tgt:(\d+);(.*?)" nknots="(\d+)"')
 KNOT = re.compile(r"<E>\s*(\S+)\s*</E>\s*<xsec>\s*(\S+)\s*</xsec>")
 PROCESS = re.compile(r"proc:Weak\[([^\]]+)\],(\w+)")
-NUS = {"12": "nue", "-12": "nuebar", "14": "numu", "-14": "numubar"}
+NUS = {"12": "nue", "-12": "nuebar", "14": "numu", "-14": "numubar", "16": "nutau", "-16": "nutaubar"}
 
 
 def kind(model: str, rest: str) -> str:
@@ -257,7 +284,7 @@ def at(knots: list, energy: float) -> float:
 
 
 def genie(raw: Path, atoms: set) -> dict:
-    """GENIE's splines for the nuclei given as (symbol, Z, A), for nu_e, nu_e-bar, nu_mu and nu_mu-bar: for each
+    """GENIE's splines for the nuclei given as (symbol, Z, A), for the three neutrinos and their antineutrinos: for each
     kind of interaction the sum of its splines at the energies of GRID, in GENIE's own unit, GeV^-2 for one atom."""
     target = {str(1000000000 + z * 10000 + a * 10): f"{sym}{a}" for sym, z, a in atoms}
     splines, models, tune, knots = {}, {}, None, None
@@ -322,7 +349,7 @@ def main(raw: Path, book: Path, nuclear: Path, apps: Path) -> None:
     constants = {
         "GF": GF, "hbarc": HBARC, "hbarc2": HBARC2, "alpha": ALPHA, "avogadro": AVOGADRO, "amu": AMU, "Vud": VUD,
         "gLV": G_LV, "gLA": G_LA, "sin2": SIN2_0, "MV2": MV2, "MA": MA, "radiativeTo": RADIATIVE_TO, "helm": HELM_S,
-        "mass": {k: got[k] for k in ("e", "mu", "p", "n", "pi", "W", "Z")}, "widthW": got["W_width"], "WtoMuNu": got["W_to_mu_nu"],
+        "mass": {k: got[k] for k in ("e", "mu", "tau", "p", "n", "pi", "W", "Z")}, "widthW": got["W_width"], "WtoMuNu": got["W_to_mu_nu"],
         "gA": got["lambda"], "xi": float(f"{got['mu_p'] - 1 - got['mu_n']:.9g}"),
     }
 
@@ -342,6 +369,8 @@ def main(raw: Path, book: Path, nuclear: Path, apps: Path) -> None:
     info = {"constants": constants, "deep": csms(raw), "materials": materials,
             "genie": genie(raw, {(sym, z, a) for _, _, atoms in MATERIALS.values() for sym, z, _, a in atoms}),
             "marley": marley(raw, nuclear, constants["mass"]),
+            "averaged": [{"nus": nus, "reaction": what, "layer": layer, "given": given, "value": float(f"{v:.6g}"), "up": float(f"{quad(*up):.6g}"),
+                          "dn": float(f"{quad(*(dn or up)):.6g}"), "per": per, "E": e, "ref": ref} for nus, what, layer, given, v, up, dn, per, e, ref in AVERAGED],
             "sets": len(sets), "points": sum(len(s["points"]) for s in sets)}
     con.executemany("INSERT INTO neutrino_xs_info VALUES (?,?)", [(k, json.dumps(v, ensure_ascii=False)) for k, v in info.items()])
     con.commit()

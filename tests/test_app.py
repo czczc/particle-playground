@@ -690,11 +690,11 @@ def test_hadron_cross_sections_asks_for_its_measurements():
 @apps_built
 def test_neutrino_cross_sections_asks_for_its_constants_and_measurements():
     d = client.get("/api/neutrino-cross-sections/data").json()
-    assert list(d) == ["constants", "deep", "materials", "genie", "marley", "sets", "points", "data"]
+    assert list(d) == ["constants", "deep", "materials", "genie", "marley", "averaged", "sets", "points", "data"]
     assert (d["sets"], d["points"], len(d["data"]), sum(len(s["points"]) for s in d["data"])) == (55, 256, 55, 256)
     c = d["constants"]
     assert (c["GF"], c["Vud"], c["gLV"], c["gLA"], c["sin2"], c["MV2"], c["MA"], c["helm"]) == (1.1663785e-05, 0.97367, -0.0395, -0.5063, 0.23873, 0.71, 1.0, 0.9)
-    assert c["mass"]["e"] == 0.00051099895069 and c["mass"]["W"] == 80.3625 and c["WtoMuNu"] == 0.1063 and round(c["gA"], 4) == -1.2753
+    assert c["mass"]["e"] == 0.00051099895069 and c["mass"]["tau"] == 1.77693246513 and c["mass"]["W"] == 80.3625 and c["WtoMuNu"] == 0.1063 and round(c["gA"], 4) == -1.2753
     # Cooper-Sarkar, Mertsch and Sarkar's two tables: 31 energies each, the first and the last row as printed
     assert [len(d["deep"][k]) for k in ("nu", "nubar")] == [31, 31]
     assert d["deep"]["nu"][0] == [50.0, 3.2e-37, 4.1, 2.3, 1e-37, 3.8, 1.9] and d["deep"]["nubar"][-1] == [5e11, 7.5e-32, 4.2, 2.0, 3.1e-32, 4.2, 2.0]
@@ -713,11 +713,18 @@ def test_neutrino_cross_sections_asks_for_its_constants_and_measurements():
     # GENIE's cross sections by kind, for one atom, GeV^-2: the value at 1 GeV lies between the file's own two knots
     g = d["genie"]
     assert (g["tune"], g["release"], len(g["E"]), g["E"][0], g["E"][50], g["E"][-1]) == ("AR23_20i_00_000", "3.6.0", 199, 0.1, 1.0, 912.011)
-    assert sorted(g["atoms"]) == ["Ar40", "C12", "Fe56", "H1", "O16", "Pb208"] and sorted(g["atoms"]["Ar40"]) == ["nue", "nuebar", "numu", "numubar"]
+    assert sorted(g["atoms"]) == ["Ar40", "C12", "Fe56", "H1", "O16", "Pb208"] and sorted(g["atoms"]["Ar40"]) == ["nue", "nuebar", "numu", "numubar", "nutau", "nutaubar"]
     assert sorted(g["atoms"]["Ar40"]["numu"]) == ["cc:coh", "cc:dis", "cc:mec", "cc:other", "cc:qe", "cc:res", "e:IMD", "e:NuEEL", "nc:coh", "nc:dis", "nc:mec", "nc:qe", "nc:res"]
     assert "cc:qe" not in g["atoms"]["H1"]["numu"] and "cc:mec" not in g["atoms"]["H1"]["numubar"]          # a neutrino finds no neutron in hydrogen
     assert g["atoms"]["Ar40"]["numu"]["cc:qe"][50] == 4.7643e-10 and g["atoms"]["Ar40"]["numu"]["cc:qe"][0] == 0.0
     assert g["models"]["cc:qe"] == ["NievesQELCCPXSec/ZExp"] and g["models"]["cc:mec"] == ["SuSAv2MECPXSec/Default"]
+    # measurements averaged over a spectrum, from the papers' own text
+    assert len(d["averaged"]) == 15 and {m["given"] for m in d["averaged"]} == {"sigma", "ratio", "times"}
+    kamioka = [m for m in d["averaged"] if m["nus"] == ["nutau", "nutaubar"]]
+    assert len(kamioka) == 1 and (kamioka[0]["value"], kamioka[0]["up"], kamioka[0]["E"]) == (1.46875, 0.3125, [3.5, 70])
+    # the page's notes: each has its own title
+    page = client.get("/neutrino-cross-sections/").text
+    assert re.findall(r"<summary>(.*?)</summary>", page) == ["What is drawn", "Calculations", "Measurements", "Accuracy"]
     # MARLEY's table of strengths for 40Ar -> 40K
     m = d["marley"]
     assert (m["file"], m["z"], m["a"], m["mass"], m["daughter"], len(m["levels"])) == ("ve40ArCC_Bhattacharya1998.react", 18, 40, 37.224724498, 37.226228901, 98)

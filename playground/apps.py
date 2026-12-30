@@ -25,7 +25,7 @@ APPS = [
     ("shielding", "Shielding", "Send γ rays or neutrons through a wall and see what gets through.", "ENDF/B-VIII.1"),
     ("stopping-power", "Stopping Power", "Range and energy loss of charged particles in liquid argon and other materials.", "PDG 2026"),
     ("hadron-cross-sections", "Hadron Cross Sections", "Measured cross sections of pions, kaons and nucleons on protons and nuclei.", "PDG 2026, HEPData"),
-    ("neutrino-cross-sections", "Neutrino Cross Sections", "Neutrino interactions by process, with measured, calculated and generator cross sections.", "PDG 2026, HEPData, GENIE, MARLEY"),
+    ("neutrino-cross-sections", "Neutrino Cross Sections", "Neutrino interactions by process and energy, with measurements, and the ratio of any two.", "PDG 2026, HEPData, GENIE, MARLEY"),
     ("particle-pins", "Particle Pins", "Particles by mass and lifetime, or by spin and mass squared.", "PDG 2026"),
     ("particle-flora", "Particle Garden", "Particle decays drawn as plants, with a fork for each decay channel.", "PDG 2026"),
     ("pdg-history", "PDG History", "How values in the Review of Particle Physics changed over the editions.", "PDG 2026"),

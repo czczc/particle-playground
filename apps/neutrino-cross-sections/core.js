@@ -12,14 +12,15 @@
    and two that are read and not calculated here: deep, the cross section on an isoscalar nucleon of Cooper-Sarkar,
    Mertsch and Sarkar's table, and genie, the cross sections on a nucleus that the generator GENIE gives for its tune
    AR23_20i_00_000. Nothing here changes a measurement: it groups them and turns a cross section divided by the
-   energy into a cross section. `shares` adds up what can happen in a material, for one formula unit of it. */
+   energy into a cross section. `shares` adds up what can happen in a material, for one formula unit of it, and
+   `layers` gives the same for one nucleon, as the page draws it. */
 (function (root) {
   'use strict';
   function make(D) {
   const C = D.constants;
-  const NUS = ['nue', 'nuebar', 'numu', 'numubar'];
-  const LABEL = { nue: 'νe', nuebar: 'ν̄e', numu: 'νμ', numubar: 'ν̄μ' };
-  const anti = nu => nu.endsWith('bar'), flavour = nu => nu.startsWith('nue') ? 'e' : 'mu';
+  const NUS = ['nue', 'nuebar', 'numu', 'numubar', 'nutau', 'nutaubar'];
+  const LABEL = { nue: 'νe', nuebar: 'ν̄e', numu: 'νμ', numubar: 'ν̄μ', nutau: 'ντ', nutaubar: 'ν̄τ' };
+  const anti = nu => nu.endsWith('bar'), flavour = nu => nu.startsWith('nue') ? 'e' : nu.startsWith('numu') ? 'mu' : 'tau';
   const cm2 = P => P.hbarc2 * 1e-27;       // 1 GeV⁻² in cm²
 
   // ---- integration: Gauss and Legendre's rule of 32 points, on each of the pieces given ----
@@ -71,7 +72,7 @@
       numubar: y => { const z = 1 / (1 + kz * y); return (R * R + L * L * (1 - y) ** 2 - L * R * small * y) * z * z; },
       nue: y => { const z = 1 / (1 + kz * y), a = L * z + 2 / (1 + kw * (1 - y)); return a * a + R * R * (1 - y) ** 2 * z * z - a * R * z * small * y; },
       nuebar: y => { const z = 1 / (1 + kz * y), a = L * z + re; return R * R * z * z + (a * a + im * im) * (1 - y) ** 2 - a * R * z * small * y; },
-    }[nu];
+    }[nu.replace('tau', 'mu')];                    // a ντ has the νμ's couplings
     return P.GF ** 2 * m * E / (2 * Math.PI) * integral(f, ENDS.map(v => v * top)) * cm2(P);
   }
   // νμ e → μ νe: (G² m E / 2π) 4 [1 − (m_μ² − m²)/2mE]² ∫ dy / (1 + 2 m E (1 − y)/M_W²)², the integral being 1/(1 + 2mE/M_W²)
@@ -224,15 +225,6 @@
   // ---- materials ----
 
   const material = key => D.materials.find(m => m.key === key);
-  const heavy = mat => mat.atoms.reduce((a, b) => b.z > a.z ? b : a);         // the nucleus the chart draws coherent scattering on
-  // in a cubic centimetre: formula units, electrons, protons, the protons of hydrogen, neutrons. An atom's neutrons
-  // are its atomic weight less Z (none in hydrogen)
-  function inside(mat) {
-    const units = mat.density * C.avogadro / mat.atoms.reduce((sum, a) => sum + a.count * a.weight, 0);
-    const count = f => units * mat.atoms.reduce((sum, a) => sum + a.count * f(a), 0);
-    const protons = count(a => a.z), neutrons = count(a => a.z > 1 ? a.weight - a.z : 0);
-    return { units, electrons: protons, protons, free: count(a => a.z === 1 ? 1 : 0), neutrons, nucleons: protons + neutrons };
-  }
   // one formula unit of a material (an atom of lead, a molecule of water, a CH of scintillator): a sum over its
   // atoms, each counted as the isotope the page takes for its element
   const unit = (mat, f) => mat.atoms.reduce((sum, a) => sum + a.count * f(a), 0);
@@ -278,49 +270,30 @@
   // interact in it, given the cross section for one formula unit
   const forOne = (mat, total) => unit(mat, a => a.weight) / (C.avogadro * 1e9 * total);
 
-  // ---- what there is to draw for a neutrino in a material ----
+  // ---- what the page draws: cross sections for one nucleon of a material ----
 
-  const reaction = { nue: 'νe n → e⁻ p', nuebar: 'ν̄e p → e⁺ n', numu: 'νμ n → μ⁻ p', numubar: 'ν̄μ p → μ⁺ n' };
-  // each: {key, group, calc, word, per, from, to (GeV), at(E) → {E, s, up, dn (percent, where the source gives them)}
-  // or null outside its range, ref}
-  function calculated(nu, mat) {
-    const l = LABEL[nu], out = [], nucleus = heavy(mat);
-    const curve = (key, group, word, per, from, to, f, ref, extra = {}) => out.push({
-      key, group, calc: true, source: 'here', word, per, from, to, ref, ...extra,
-      at: E => { if (!(E >= from && E <= to)) return null; const s = f(E); return s && (typeof s === 'object' ? { E, ...s } : { E, s }); },
-    });
-    curve('electron', 'electron', `${l} e⁻ → ${l} e⁻`, 'electron', BOTTOM, TOP, E => electron(nu, E), 'Elastic scattering off an electron');
-    if (nu === 'numu') curve('muon', 'electron', 'νμ e⁻ → μ⁻ νe', 'electron', muonThreshold(), TOP, E => muon(E), 'νμ e⁻ → μ⁻ νe');
-    if (nu === 'nuebar') curve('resonance', 'electron', 'ν̄e e⁻ → W⁻ → anything', 'electron', windowW[0], windowW[1], E => resonance(E),
-      'Glashow resonance, between √s = 40 and 160 GeV', { peak: resonanceAt() });
-    curve('coherent', 'nucleus', `${l} ${nucleus.sym} → ${l} ${nucleus.sym}`, 'nucleus', BOTTOM, TOP, E => coherent(E, nucleus),
-      `Coherent scattering off ${nucleus.sym}-${nucleus.a}`, { atom: nucleus });
-    const argon = mat.atoms.find(a => a.z === D.marley.z);
-    if (nu === 'nue' && argon) curve('capture', 'quasi', 'νe ⁴⁰Ar → e⁻ ⁴⁰K*', 'nucleus', captureThreshold(), GENIE.from, E => capture(E),
-      'MARLEY\'s formula and strengths (MARLEY 1.2, S. Gardiner, Comput. Phys. Commun. 269, 108123 (2021))', { atom: argon, source: 'marley' });
-    curve('quasi', 'quasi', reaction[nu], anti(nu) ? 'proton' : 'neutron', Math.max(BOTTOM, quasiThreshold(nu)), 100, E => quasi(nu, E),
-      `${nu === 'nuebar' ? 'inverse beta decay or quasi-elastic scattering' : 'quasi-elastic scattering'} on a free ${anti(nu) ? 'proton' : 'neutron'}`);
-    const who = 'Cooper-Sarkar, Mertsch and Sarkar, JHEP 08 (2011) 042 · arXiv:1106.3723, table ' + (anti(nu) ? '2' : '1');
-    const lepton = { nue: 'e⁻', nuebar: 'e⁺', numu: 'μ⁻', numubar: 'μ⁺' }[nu];
-    curve('deep', 'deep', `${l} N → ${lepton} X`, 'nucleon', D.deep.nu[0][0], TOP, E => deep(nu, 'cc', E), `${who}`, { table: true, source: 'table' });
-    curve('neutral', 'neutral', `${l} N → ${l} X`, 'nucleon', D.deep.nu[0][0], TOP, E => deep(nu, 'nc', E), `${who}`, { table: true, source: 'table' });
-    // GENIE on the nuclei of the material: for one nucleon of it, the quasi-elastic part for one neutron (ν) or proton (ν̄)
-    const gen = `GENIE ${G.release}, tune ${G.tune}`, all = nucleons(mat), struck = unit(mat, a => anti(nu) ? a.z : a.a - a.z), hit = anti(nu) ? 'proton' : 'neutron';
-    const from = (key, group, word, per, n, kinds, what) => curve(key, group, word, per, GENIE.from, GENIE.to, E => genieIn(mat, nu, kinds, E) / n, `${gen}: ${what}`, { source: 'genie', of: mat.name });
-    from('g-qe', 'quasi', `${reaction[nu]}, bound`, hit, struck, ['cc:qe'], 'quasi-elastic');
-    from('g-mec', 'quasi', `${l} N N → ${lepton} N N`, 'nucleon', all, ['cc:mec'], 'two nucleons (2p2h)');
-    from('g-res', 'res', `${l} N → ${lepton} N π`, 'nucleon', all, ['cc:res'], 'through a resonance');
-    from('g-dis', 'deep', `${l} N → ${lepton} X`, 'nucleon', all, ['cc:dis'], 'deep inelastic');
-    from('g-cc', 'all', `${l} → ${lepton} total`, 'nucleon', all, CC, 'total charged current per nucleon or nucleus');
-    from('g-nc', 'neutral', `${l} → ${l} total`, 'nucleon', all, NC, 'total neutral current per nucleon or nucleus, without coherent scattering');
-    return out;
+  // `shares` by layer, in cm² for one nucleon: charged current qe, mec (2p2h), res, dis and coh (a coherent pion, charm
+  // or a hyperon), their sum cc; neutral current ncel and ncin, their sum nc; low, the charged current below GENIE's
+  // range (ν̄ on hydrogen, νe on argon); e, off electrons; gl, the W made at rest; nuc, off whole nuclei; all of it;
+  // and the neutrinos a square centimetre for one interaction in a kiloton
+  const LAYER = { electron: 'e', muon: 'e', resonance: 'gl', coherent: 'nuc', free: 'low', capture: 'low', ccqe: 'qe', ccmec: 'mec', ccres: 'res', ccdis: 'dis', ccother: 'coh', ncel: 'ncel', ncother: 'ncin' };
+  const kept = new Map();
+  function layers(nu, key, E) {
+    const id = `${nu} ${key} ${E}`;
+    if (kept.has(id)) return kept.get(id);
+    const mat = material(key), s = shares(nu, mat, E), o = { low: 0, qe: 0, mec: 0, res: 0, dis: 0, coh: 0, ncel: 0, ncin: 0, e: 0, gl: 0, nuc: 0 };
+    for (const r of s.rows) o[LAYER[r.key]] += r.s / s.nucleons;
+    o.cc = o.qe + o.mec + o.res + o.dis + o.coh; o.nc = o.ncel + o.ncin; o.all = s.total / s.nucleons; o.fluence = forOne(mat, s.total);
+    if (kept.size > 20000) kept.clear();
+    kept.set(id, o);
+    return o;
   }
+
   // the measurements of a neutrino, one series a kind: its points in the order of their energy. A point given as a
   // cross section divided by the energy is multiplied by its energy, errors and all
-  const KINDS = { cc: ['deep', 'total charged current', 'nucleon'], qe: ['quasi', 'quasi-elastic', null], e: ['electron', 'electron elastic', 'electron'] };
   function measured(nu) {
     const out = [];
-    for (const [kind, [group, word, per]] of Object.entries(KINDS)) {
+    for (const kind of ['cc', 'qe', 'e']) {
       const points = [];
       for (const set of D.data) if (set.nu === nu && set.kind === kind) for (const r of set.points) {
         const k = set.given === 'ratio' ? r[0] : 1, times = v => v === null ? null : v * k;
@@ -328,15 +301,27 @@
           given: set.given, per: set.per, target: set.target, reaction: set.reaction, ref: set.ref, note: set.note, set: set.id });
       }
       points.sort((a, b) => a.E - b.E);
-      if (points.length) out.push({ key: `measured-${kind}`, group, calc: false, kind, word: `measured: ${word}`, per: per || points[0].per, points, papers: new Set(points.map(q => q.ref.split(' · ')[0])).size });
+      if (points.length) out.push({ kind, points, papers: new Set(points.map(q => q.ref.split(' · ')[0])).size });
     }
     return out;
   }
-  const series = (nu, key) => [...calculated(nu, material(key)), ...measured(nu)];
+
+  // the measurements averaged over a spectrum that can be drawn for a neutrino in a material, as cross sections for one
+  // nucleon of it: at(E) is {s, up, dn} for an energy between lo and hi. One given as a cross section is the same over its range,
+  // one divided by the energy grows with it, and one given as so many times the prediction follows the layer it is of
+  function averaged(nu, key) {
+    const mat = material(key), all = nucleons(mat);
+    return D.averaged.filter(m => m.nus.includes(nu)).map(m => {
+      const each = (m.per === 'nucleon' ? all : unit(mat, a => m.per === 'electron' ? a.z : a.sym === m.per ? 1 : 0)) / all;
+      const shape = E => m.given === 'times' ? layers(nu, key, E)[m.layer] : each * (m.given === 'ratio' ? E : 1);
+      const lo = m.E[0], hi = m.E.at(-1);
+      return { ...m, each, lo, hi, mid: Math.sqrt(lo * hi), at: E => { const k = shape(E); return { s: m.value * k, up: m.up * k, dn: m.dn * k }; } };
+    }).filter(m => m.each > 0);
+  }
 
   return { data: D, constants: C, NUS, LABEL, anti, flavour, integral, electron, muon, muonThreshold, resonance, resonanceToMuon, resonanceAt,
-    quasi, quasiThreshold, helm, coherent, capture, captureThreshold, genie, genieIn, GENIE, CC, NC, deep, material, heavy, inside, unit, nucleons,
-    shares, forOne, calculated, measured, series, TOP, BOTTOM };
+    quasi, quasiThreshold, helm, coherent, capture, captureThreshold, genie, genieIn, GENIE, CC, NC, deep, material, unit, nucleons,
+    shares, forOne, layers, measured, averaged, TOP, BOTTOM };
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = make;

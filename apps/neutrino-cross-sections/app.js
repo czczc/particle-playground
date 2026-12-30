@@ -1,506 +1,420 @@
 /* Neutrino Cross Sections: the page. What is worked out is core.js (window.NXS); this file asks, draws and writes.
-   The chart is every cross section of the neutrino chosen against its energy: curves for what is calculated or
-   predicted, points for what was measured. The dark panel above it is a hundred interactions of that neutrino at
-   one energy in the material chosen, each drawn as the kind it is, in the shares the cross sections give. */
-(function () {
+   Two views of the same numbers, each for one nucleon of a material:
+     the section   the processes of one neutrino in one material as layers over the energy, charged current upwards
+                   and neutral current downwards, with the measured points, and the shares at one energy as a core
+     the ratio     two of them, each a neutrino and a material, one over the other and divided
+   The first neutrino, its material and the energy are the same in both. */
+(() => {
   'use strict';
-  const X = window.NXS, C = X.constants, $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
-  // what a neutrino can hit, in a fixed order, each with its colour (style.css) and its words
-  const GROUPS = [['electron', 1, 'electron'], ['nucleus', 2, 'coherent'], ['quasi', 3, 'quasi-elastic'],
-    ['res', 4, 'resonance'], ['deep', 5, 'deep inelastic'], ['neutral', 6, 'neutral current'], ['all', 0, 'total charged current']];
-  const COLOUR = Object.fromEntries(GROUPS.map(g => [g[0], g[1]]));
-  const MARK = { cc: 'circle', qe: 'up', e: 'diamond' };
-  const SUB = { nue: ['ν', 'e'], nuebar: ['ν̄', 'e'], numu: ['ν', 'μ'], numubar: ['ν̄', 'μ'] };
-  const PER = { electron: 'electron', nucleus: 'nucleus', nucleon: 'nucleon', neutron: 'neutron', proton: 'proton' };
-  // roughly where the neutrinos of each source are, GeV, and the row of the chart's head each is written in
-  const SOURCES = [['the Sun', 1e-4, 1.88e-2, 0], ['reactors', 1.8e-3, 8e-3, 1], ['supernovae', 5e-3, 5e-2, 2], ['accelerator beams', 0.2, 300, 0],
-    ['the atmosphere', 0.1, 1e5, 1], ['the LHC', 100, 5e3, 2], ['cosmic, at IceCube', 1e4, 1e7, 0]];
-  const WITHIN = 1.1;           // a measurement counts as "at" the crosshair within this factor of it, or with the crosshair in its bin
-  const LISTED = 600;
-  const L = 70, R = 16, T = 50, B = 44;
-  const state = { nu: 'numu', material: 'argon', groups: new Set(GROUPS.map(g => g[0])), per: false, ylog: true, zoom: null, at: { E: 2.5, key: 'g-cc', q: null } };
-  let all = [];                 // every series of the neutrino in the material
-  let drawn = null;             // what the chart shows now
+  const X = window.NXS, C = X.constants, NUS = X.NUS, $ = s => document.querySelector(s), INK = '#1d2a33';
+  const ANTI = { nue: 'nuebar', numu: 'numubar', nutau: 'nutaubar', nuebar: 'nue', numubar: 'numu', nutaubar: 'nutau' };
+  const MATS = X.data.materials.map(m => m.key);
 
   // ---- words and numbers ----
 
-  const el = (tag, attrs = {}, ...kids) => {
-    const node = attrs.svg ? document.createElementNS(NS, tag) : document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) if (k !== 'svg' && v !== null && v !== false && v !== undefined) node.setAttribute(k, v);
-    node.append(...kids);
-    return node;
+  const flavour = nu => ({ e: 'e', mu: 'μ', tau: 'τ' })[X.flavour(nu)], letter = nu => X.anti(nu) ? 'ν̄' : 'ν';
+  const htmlNu = nu => `<span class="nu">${letter(nu)}<sub>${flavour(nu)}</sub></span>`;
+  const svgNu = nu => `${letter(nu)}<tspan dy="3" font-size=".75em">${flavour(nu)}</tspan><tspan dy="-3">\u200b</tspan>`;
+  const spoken = nu => `${{ e: 'electron', mu: 'muon', tau: 'tau' }[X.flavour(nu)]} ${X.anti(nu) ? 'antineutrino' : 'neutrino'}`;
+  const matName = key => X.material(key).name.replace('plastic ', '');
+  const escape = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const raised = n => String(n).replace(/\d/g, d => '⁰¹²³⁴⁵⁶⁷⁸⁹'[d]).replace('-', '⁻');
+  function num(v, digits = 2) {
+    if (!(v > 0)) return '0';
+    const [m, e] = v.toExponential(digits).split('e');
+    return `${m} × 10${raised(+e)}`;
+  }
+  function energy(E, digits = 2) {
+    const [v, unit] = E < 1 ? [E * 1e3, 'MeV'] : E < 1e3 ? [E, 'GeV'] : E < 1e6 ? [E / 1e3, 'TeV'] : E < 1e9 ? [E / 1e6, 'PeV'] : [E / 1e9, 'EeV'];
+    return `${v >= 99.5 ? Math.round(v) : +v.toPrecision(digits)} ${unit}`;
+  }
+
+  // ---- drawing ----
+
+  const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => Math.min(b, Math.max(a, a * (b / a) ** (i / n))));
+  const decades = (a, b) => { const out = []; for (let k = Math.ceil(Math.log10(a) - 1e-9); k <= Math.log10(b) + 1e-9; k++) out.push(10 ** k); return out; };
+  // a line through the points given, broken where there is none
+  function line(points) {
+    let d = '', pen = false;
+    for (const p of points) { if (!p) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`; pen = true; }
+    return d;
+  }
+  // round steps for an axis up to `top`: at most five
+  const round = top => { const s = 10 ** Math.floor(Math.log10(top)); return [s / 5, s / 2, s, s * 2, s * 5].find(v => top / v <= 5) || s * 5; };
+  // one of a few to choose: radio buttons
+  function choice(where, name, items, on) {
+    $(where).innerHTML = items.map(([v, html, say]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}"${v === on ? ' checked' : ''}${say ? ` aria-label="${say}"` : ''}><span>${html}</span></label>`).join('');
+  }
+  // the pointer over a chart, and the arrow keys with the chart in focus
+  function drive(svg, move, step) {
+    const at = e => { const r = svg.getBoundingClientRect(); move(e.clientX - r.left, e.clientY - r.top); };
+    svg.addEventListener('pointermove', at);
+    svg.addEventListener('pointerdown', at);
+    svg.addEventListener('keydown', e => {
+      const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (k) { e.preventDefault(); step(k * (e.shiftKey ? 5 : 1)); }
+    });
+  }
+  // what a screen reader hears of a reading, once the energy has rested
+  let talk = 0;
+  const say = text => { clearTimeout(talk); talk = setTimeout(() => { $('#say').textContent = text; }, 700); };
+
+  // ---- what is chosen ----
+
+  const state = { view: 'strata', nu: 'numu', mat: 'argon', range: 'gev', E: 2.5, points: 'cc', whole: false, nu2: 'numubar', mat2: 'argon', process: 'cc' };
+  let hot = null;                       // the measured point under the pointer
+
+  // the measured points of a neutrino as σ/E in 10⁻³⁸ cm²/GeV: all charged current, or the quasi-elastic ones, which
+  // are for one neutron or proton, as so many for one nucleon of the material
+  function measured(nu, kind, mat) {
+    const set = X.measured(nu).find(s => s.kind === kind);
+    if (!set) return [];
+    const m = X.material(mat), k = kind === 'qe' ? X.unit(m, a => X.anti(nu) ? a.z : a.a - a.z) / X.nucleons(m) : 1;
+    return set.points.map(p => { const f = 1e38 * k / p.E; return { E: p.E, v: p.s * f, up: p.up * f, dn: p.dn * f, ref: p.ref.split(' · ')[0] }; });
+  }
+  const dots = (points, x, y, ink) => points.map(p => `<path d="M${x(p.E).toFixed(1)} ${y(p.v + p.up).toFixed(1)}V${y(Math.max(0, p.v - p.dn)).toFixed(1)}" stroke="${ink}" opacity=".6"/><circle cx="${x(p.E).toFixed(1)}" cy="${y(p.v).toFixed(1)}" r="3.3" fill="#fff" stroke="${ink}" stroke-width="1.4"/>`).join('');
+  // a measurement averaged over a spectrum: a bar over its energies and a diamond with the error in the middle, `place`
+  // giving the height of a cross section at an energy. One of an experiment has its name
+  function bars(list, x, place) {
+    const named = new Set(), at = [];
+    let g = '';
+    for (const m of list) {
+      const X0 = x(m.mid), y = E => place(m, m.at(E).s, E), Y = y(m.mid), who = m.ref.split(/,/)[0];
+      const ends = `M${X0.toFixed(1)} ${place(m, m.at(m.mid).s + m.at(m.mid).up, m.mid).toFixed(1)}V${place(m, Math.max(0, m.at(m.mid).s - m.at(m.mid).dn), m.mid).toFixed(1)}`;
+      const along = m.hi > m.lo ? line(steps(m.lo, m.hi, 24).map(E => [x(E), y(E)])) : '';
+      g += `<path d="${along}${ends}" fill="none" stroke="#fff" stroke-width="5"/><path d="${along}${ends}" fill="none" stroke="${INK}" stroke-width="2.2"/><path d="M${X0} ${Y - 6}l6 6l-6 6l-6 -6z" fill="#fff" stroke="${INK}" stroke-width="1.8"/>`;
+      if (!named.has(who)) g += `<text class="halo strong" x="${X0 + 10}" y="${Y - 8}">${escape(who)}</text>`;
+      named.add(who);
+      at.push({ E: m.mid, y: Y, m });
+    }
+    return [g, at];
+  }
+  const spread = m => `${m.hi > m.lo ? `average, ${energy(m.lo)} to ${energy(m.hi)}` : `average, mean energy ${energy(m.mid, 3)}`}`;
+  function nearest(points, x, y, px, py) {
+    let best = null, d = 10;
+    for (const p of points) { const q = Math.hypot(x(p.E) - px, (p.y ?? y(p.v)) - py); if (q < d) { d = q; best = p; } }
+    return best;
+  }
+
+  // an average as the paper gives it, with its error
+  function value(m) {
+    const error = v => m.up === m.dn ? ` ± ${v(m.up)}` : ` + ${v(m.up)} − ${v(m.dn)}`;
+    if (m.given === 'times') return `${m.value.toFixed(2)}${error(v => v.toFixed(2))} times the prediction`;
+    const e = Math.floor(Math.log10(m.value)), show = v => (v / 10 ** e).toFixed(1);
+    return `(${show(m.value)}${error(show)}) × 10${raised(e)} cm²${m.given === 'ratio' ? '/GeV' : ''} for one ${{ C: 'carbon nucleus', Ar: 'argon nucleus' }[m.per] || m.per}`;
+  }
+
+  // ---- the section ----
+
+  const NAMES = { qe: 'Quasi-elastic', mec: 'Two nucleons (2p2h)', res: 'Resonance', dis: 'Deep inelastic', coh: 'Coherent π, charm', ncel: 'NC elastic', ncin: 'NC inelastic', e: 'Electron', gl: 'Glashow resonance', nuc: 'Whole nucleus' };
+  const layerName = k => k === 'low' ? (X.anti(state.nu) ? 'On hydrogen' : 'On argon (MARLEY)') : NAMES[k];
+  // x: energies in GeV; up and down: the layers from the axis outwards; per: divided by the energy
+  const RANGES = {
+    mev: { name: 'MeV', x: [1e-3, 0.0999], up: ['low', 'e'], down: ['nuc'], scale: 1e42, per: false, axis: 'σ per nucleon, 10⁻⁴² cm²', start: 0.03 },
+    gev: { name: 'GeV', x: [0.1, 350], up: ['qe', 'mec', 'res', 'coh', 'dis'], down: ['ncel', 'ncin'], scale: 1e38, per: true, axis: 'σ/E per nucleon, 10⁻³⁸ cm²/GeV', start: 2.5 },
+    tev: { name: 'TeV to EeV', x: [100, 1e10], up: ['dis', 'e', 'gl'], down: ['ncin'], scale: 1e38, per: true, axis: 'σ/E per nucleon, 10⁻³⁸ cm²/GeV', start: 1e4 },
   };
-  const g = (tag, attrs, ...kids) => el(tag, { ...attrs, svg: true }, ...kids);
-  const sup = n => String(n).replace(/[-0-9]/g, c => '⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(c)]);
-  function fig(x, n = 3) {
-    if (x === null || !Number.isFinite(x)) return '–';
-    if (x === 0) return '0';
-    const a = Math.abs(x);
-    if (a >= 1e5 || a < 1e-3) { const [m, e] = x.toExponential(n - 1).split('e'); return `${+m}×10${sup(+e)}`; }
-    return String(+x.toPrecision(n));
-  }
-  const tick = v => fig(v, 2).replace(/^1×/, '');           // on an axis, a power of ten without the 1 before it
-  const grouped = (x, n = 3) => (+x.toPrecision(n)).toLocaleString('en-US');
-  // an energy in GeV, in the unit that reads best
-  function energy(v, n = 3) {
-    const [div, unit] = v >= 1e9 ? [1e9, 'EeV'] : v >= 1e6 ? [1e6, 'PeV'] : v >= 1e3 ? [1e3, 'TeV'] : v >= 1 ? [1, 'GeV'] : v >= 1e-3 ? [1e-3, 'MeV'] : [1e-6, 'keV'];
-    return `${+(v / div).toPrecision(n)} ${unit}`;
-  }
-  const label = nu => X.LABEL[nu];
-  const list = words => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
-  const mat = () => X.material(state.material);
-  const one = (s, q) => { const per = q.per || s.per; return per === 'nucleus' ? `nucleus of ${s.atom.sym}-${s.atom.a}` : PER[per] + (s.of ? ` in ${s.of}` : ''); };
-  // a cross section in cm² with its errors, all with one power of ten
-  function sigma(q, k = 1) {
-    const v = q.s * k;
-    if (!(q.up > 0 || q.dn > 0)) return q.pc ? `${fig(v, 3)} +${fig(q.pc[0], 2)}% −${fig(q.pc[1], 2)}%` : fig(v, 4);
-    const e = Math.floor(Math.log10(v)), f = 10 ** e, least = Math.min(...[q.up, q.dn].filter(x => x > 0)) * k / f;
-    const places = Math.min(6, Math.max(0, 1 - Math.floor(Math.log10(least)))), w = x => (x * k / f).toFixed(places);
-    return `(${w(q.s)}${w(q.up) === w(q.dn) ? ` ± ${w(q.up)}` : ` +${w(q.up)} −${w(q.dn)}`})×10${sup(e)}`;
-  }
-  // ---- marks ----
+  // the engraving of each layer: a tile's width and height, and what is on it
+  const TILES = {
+    qe: [14, 12, '<circle cx="3" cy="3" r="1" fill="#8a6a10"/><circle cx="10" cy="8" r="1" fill="#8a6a10"/>'],
+    mec: [26, 16, '<path d="M0 .5H26M0 8.5H26M6 0V8M19 8V16" stroke="#a65a22" stroke-width=".9"/>'],
+    res: [22, 12, '<path d="M2 3H12M13 9H21" stroke="#8e3548" stroke-width="1.1"/>'],
+    dis: [60, 14, '<path d="M0 7Q15 2 30 7T60 7" stroke="#3f7596" stroke-width=".9" fill="none"/>'],
+    coh: [8, 8, ''], gl: [8, 8, ''],
+    e: [9, 9, '<path d="M0 9L9 0" stroke="#256657" stroke-width=".9"/>'],
+    ncel: [16, 16, '<path d="M4 2V8M1 5H7" stroke="#66735a" stroke-width=".9"/>'],
+    ncin: [22, 22, '<path d="M5 2V8M2 5H8M16 13V19M13 16H19" stroke="#4b5c50" stroke-width=".9"/>'],
+    nuc: [16, 16, '<circle cx="8" cy="8" r="3" fill="none" stroke="#867a63" stroke-width=".9"/>'],
+  };
+  TILES.low = TILES.qe;
+  const tiles = id => `<defs>${Object.entries(TILES).map(([k, [w, h, on]]) => `<pattern id="${id}-${k}" width="${w}" height="${h}" patternUnits="userSpaceOnUse"><rect width="${w}" height="${h}" fill="var(--${k})"/>${on}</pattern>`).join('')}</defs>`;
+  const reading = { };                  // the scales of what is drawn
 
-  function shape(name, x, y, r) {
-    const f = v => v.toFixed(1);
-    switch (name) {
-      case 'circle': return `M${f(x - r)} ${f(y)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
-      case 'up': return `M${f(x)} ${f(y - 1.25 * r)}L${f(x + 1.15 * r)} ${f(y + 0.85 * r)}L${f(x - 1.15 * r)} ${f(y + 0.85 * r)}Z`;
-      default: return `M${f(x)} ${f(y - 1.35 * r)}L${f(x + 1.35 * r)} ${f(y)}L${f(x)} ${f(y + 1.35 * r)}L${f(x - 1.35 * r)} ${f(y)}Z`;
-    }
-  }
-  const lineClass = s => `curve ${s.key === 'muon' || s.key === 'resonance' ? s.key : s.table ? 'table' : s.source === 'genie' ? (s.key === 'g-mec' ? 'model two' : 'model') : ''} c${COLOUR[s.group]}`;
-  const sample = s => s.calc
-    ? g('svg', { class: 'line', viewBox: '0 0 30 16', 'aria-hidden': 'true' }, g('line', { class: lineClass(s), x1: 1, x2: 29, y1: 8, y2: 8 }))
-    : g('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, g('path', { class: `marks c${COLOUR[s.group]} f${COLOUR[s.group]}`, d: shape(MARK[s.kind], 8, 8, 4.6), 'stroke-width': 1.5 }));
-  const shown = () => all.filter(s => state.groups.has(s.group));
+  function drawSection() {
+    const svg = $('#section'), W = svg.clientWidth, H = svg.clientHeight, r = RANGES[state.range];
+    if (!W) return;
+    const L = W < 600 ? 40 : 62, T = 34, B = 34, n = state.range === 'tev' ? 500 : 260;
+    const Es = steps(...r.x, n), at = Es.map(E => X.layers(state.nu, state.mat, E));
+    const x = E => L + (W - L) * Math.log(E / r.x[0]) / Math.log(r.x[1] / r.x[0]);
+    const value = (k, i) => at[i][k] * r.scale / (r.per ? Es[i] : 1), sum = (keys, i) => keys.reduce((s, k) => s + value(k, i), 0);
+    const down = state.range === 'mev' && !state.whole ? [] : r.down;
+    const points = r.per ? measured(state.nu, state.range === 'gev' ? state.points : 'cc', state.mat).filter(p => p.E >= r.x[0] && p.E <= r.x[1]) : [];
+    // the averages of the layers drawn, each on top of the layers its own stands on
+    const under = (m, E) => { const i = r.up.indexOf(m.layer); return i > 0 ? r.up.slice(0, i).reduce((s, k) => s + X.layers(state.nu, state.mat, E)[k], 0) : 0; };
+    const shown = (m, s, E) => (s + under(m, E)) * r.scale / (r.per ? E : 1);
+    const means = state.range === 'gev' && state.points === 'qe' ? [] : X.averaged(state.nu, state.mat).filter(m => m.mid >= r.x[0] && m.mid <= r.x[1] && (m.layer !== 'nuc' || down.includes('nuc')));
+    // room for the points above the layers, and for the names of thin layers below the axis
+    const top = 1.1 * Math.max(...Es.map((_, i) => sum(r.up, i)), ...points.map(p => p.v * 1.05), ...means.filter(m => m.layer !== 'nuc').map(m => 1.05 * Math.max(...[m.lo, m.mid, m.hi].map(E => shown(m, m.at(E).s, E))))) || 1;
+    const low = down.length ? Math.max(1.12 * Math.max(...Es.map((_, i) => sum(down, i)), ...means.filter(m => m.layer === 'nuc').map(m => shown(m, m.at(m.mid).s + m.at(m.mid).up, m.mid))), top * 0.16) : 0;
+    const k = (H - T - B) / (top + low), zero = T + top * k, y = v => zero - v * k;
 
-  // ---- axes ----
-
-  const scale = (log, lo, hi) => log
-    ? { f: v => Math.log(v / lo) / Math.log(hi / lo), inv: f => lo * (hi / lo) ** f }
-    : { f: v => (v - lo) / (hi - lo), inv: f => lo + f * (hi - lo) };
-  const step125 = raw => { const p = 10 ** Math.floor(Math.log10(raw)), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; };
-  function linearTicks(lo, hi, about = 6) {
-    const step = step125((hi - lo) / about), out = [];
-    for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(12));
-    return out;
-  }
-  function ticks(lo, hi, log, room) {
-    if (!log) return linearTicks(lo, hi, room);
-    const out = [], decades = Math.log10(hi / lo), every = Math.max(1, Math.ceil(decades / room));
-    for (let e = Math.floor(Math.log10(lo) - 1e-9); 10 ** e <= hi * 1.0001; e++)
-      for (const m of decades <= 3.01 ? [1, 2, 5] : [1]) { const v = +(10 ** e * m).toPrecision(12); if (v >= lo * 0.9999 && v <= hi * 1.0001 && (decades <= 3.01 || e % every === 0)) out.push(v); }
-    return out.length >= 2 ? out : linearTicks(lo, hi, room);
-  }
-  function bounds(lo, hi, log) {
-    if (!(hi > lo)) return log ? [lo / 1.3, hi * 1.3] : [lo - Math.abs(lo) * 0.2 - 1e-60, hi + Math.abs(hi) * 0.2 + 1e-60];
-    if (log) { const pad = (hi / lo) ** 0.05; return [lo / pad, hi * pad]; }
-    const pad = (hi - lo) * 0.05;
-    return [lo - pad, hi + pad];
-  }
-
-  // ---- the chart ----
-
-  const svg = $('#plot');
-  const up = (s, E) => state.per ? s / E : s;           // what is drawn up the chart
-  function draw() {
-    const visible = shown();
-    const W = Math.max(320, Math.round(svg.parentElement.clientWidth)), H = Math.round(Math.min(540, Math.max(340, W * 0.56)));
-    svg.replaceChildren();
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    $('#legend').replaceChildren();
-    $('#whole').hidden = !state.zoom;
-    drawn = null;
-    const unit = state.per ? 'cm²/GeV' : 'cm²';
-    $('#caption').textContent = visible.length ? `Cross sections of ${label(state.nu)} ${state.per ? 'divided by its energy, in cm²/GeV' : 'in cm²'} against energy. Solid curves are calculated here. Broken curves are from GENIE or a published table. Points are measured` : 'Tick a process to draw it.';
-    if (!visible.length) { read(); numbers(); return; }
-
-    const full = [X.BOTTOM, X.TOP], x = state.zoom || full, sx = scale(true, x[0], x[1]);
-    const px = v => L + (W - L - R) * sx.f(v);
-    // each curve at every other pixel across, and where it begins, ends and peaks
-    const N = Math.round((W - L - R) / 2);
-    for (const s of visible.filter(s => s.calc)) {
-      const at = new Set([s.from, s.to, s.peak].filter(v => v >= x[0] && v <= x[1]));
-      for (let i = 0; i <= N; i++) at.add(sx.inv(i / N));
-      s.line = [...at].sort((a, b) => a - b).map(E => s.at(E)).filter(Boolean);
-    }
-    const inside = visible.filter(s => !s.calc).flatMap(s => s.points.filter(q => q.E >= x[0] && q.E <= x[1]).map(q => ({ q, s })));
-    // a curve that starts at a threshold falls without end as it nears it: the chart keeps what is within 10⁴ of its top
-    const kept = s => { const top = Math.max(...s.line.map(q => up(q.s, q.E))); return s.from > X.BOTTOM && state.ylog ? s.line.filter(q => up(q.s, q.E) > top / 1e4) : s.line; };
-    const values = [...visible.filter(s => s.calc).flatMap(s => kept(s).map(q => [up(q.s, q.E), up(q.s, q.E)])),
-      ...inside.map(({ q }) => [up(Math.max(q.s - q.dn, q.s / 2), q.E), up(Math.min(q.s + q.up, q.s * 2), q.E)])];
-    if (!values.length) { $('#caption').textContent += '. Nothing in this range.'; read(); numbers(); return; }
-    const y = bounds(Math.min(...values.map(v => v[0])), Math.max(...values.map(v => v[1])), state.ylog);
-    if (!state.ylog) y[0] = 0;
-    const sy = scale(state.ylog, y[0], y[1]), py = v => H - B - (H - T - B) * sy.f(v);
-    for (const i of inside) { i.X = px(i.q.E); i.Y = py(up(i.q.s, i.q.E)); }
-    drawn = { list: visible, x, y, full, sx, sy, px, py, points: inside, W, H };
-
-    const grid = g('g', {}), text = g('g', { 'aria-hidden': 'true' });
-    for (const v of ticks(y[0], y[1], state.ylog, 7)) {
-      grid.append(g('line', { class: 'grid', x1: L, x2: W - R, y1: py(v), y2: py(v) }));
-      text.append(g('text', { x: L - 8, y: py(v) + 4, 'text-anchor': 'end' }, tick(v)));
-    }
-    let last = -Infinity;
-    for (const v of ticks(x[0], x[1], true, W / 95)) {
-      grid.append(g('line', { class: 'grid', x1: px(v), x2: px(v), y1: T, y2: H - B }));
-      const words = energy(v), half = words.length * 3.6;
-      if (px(v) - half < last + 8) continue;               // a label that would run into the one before is left out
-      last = px(v) + half;
-      text.append(g('text', { x: px(v), y: H - B + 18, 'text-anchor': px(v) > W - R - 24 ? 'end' : px(v) < L + 16 ? 'start' : 'middle' }, words));
-    }
-    text.append(g('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle' }, 'neutrino energy'));
-    text.append(g('text', { x: 12, y: (T + H - B) / 2, 'text-anchor': 'middle', transform: `rotate(-90 12 ${(T + H - B) / 2})` }, `cross section${state.per ? ' ÷ energy' : ''}, ${unit}`));
-    // along the top: roughly where each source's neutrinos are
-    const head = g('g', { 'aria-hidden': 'true' });
-    for (const [name, lo, hi, row] of SOURCES) {
-      const a = Math.max(px(Math.max(lo, x[0])), L), b = Math.min(px(Math.min(hi, x[1])), W - R), top = 4 + row * 14;
-      if (!(b - a > 3) || lo > x[1] || hi < x[0]) continue;
-      head.append(g('rect', { class: 'source', x: a, y: top, width: b - a, height: 11, rx: 2 }));
-      if (b - a > name.length * 6.2 + 6) head.append(g('text', { class: 'where', x: (a + b) / 2, y: top + 9, 'text-anchor': 'middle' }, name));
-    }
-    svg.append(g('defs', {}, g('clipPath', { id: 'inside' }, g('rect', { x: L, y: T, width: W - L - R, height: H - T - B }))),
-      head, grid, g('rect', { class: 'frame', x: L, y: T, width: W - L - R, height: H - T - B }), text);
-
-    const plot = g('g', { 'clip-path': 'url(#inside)' }), tags = [];
-    const r = W < 520 ? 2.4 : 3;
-    for (const s of visible) {
-      if (s.calc) {
-        if (!s.line.length) continue;
-        const d = s.line.map((q, i) => `${i ? 'L' : 'M'}${px(q.E).toFixed(1)} ${py(up(q.s, q.E)).toFixed(1)}`).join('');
-        plot.append(g('path', { class: lineClass(s), d }));
-        // its name beside it: at its peak, or where it leaves the chart on the right
-        const end = s.peak && s.peak >= x[0] && s.peak <= x[1] ? s.at(s.peak) : s.line.at(-1);
-        tags.push({ x: px(end.E), y: py(up(end.s, end.E)), words: s.word.replace(' → anything', '') + (s.source === 'genie' ? ' (GENIE)' : '') });
-        $('#legend').append(el('li', {}, sample(s), el('span', {}, s.word, ' ', el('small', {}, s.table ? 'from a published table' : `${s.source === 'genie' ? 'GENIE, ' : s.source === 'marley' ? 'MARLEY’s strengths, ' : ''}for one ${one(s, {})}`))));
-        continue;
+    const clear = means.filter(m => shown(m, m.at(m.mid).s, m.mid) * k > 4), [marks, spots] = bars(clear, x, (m, s, E) => y((m.layer === 'nuc' ? -1 : 1) * shown(m, s, E)));
+    let g = `${tiles('t')}<clipPath id="t-clip"><rect x="${L}" y="${T - 4}" width="${W - L}" height="${H - B - T + 4}"/></clipPath>`;
+    const names = [];
+    // what a layer's name keeps clear of: the points, and the averages with their names
+    const taken = [...points.map(p => [x(p.E) - 5, x(p.E) + 5, y(p.v)]), ...spots.map(p => [x(p.E) - 8, x(p.E) + 100, p.y])];
+    function stack(keys, sign) {
+      let base = Es.map(() => 0);
+      for (const key of keys) {
+        const edge = base.map((b, i) => b + value(key, i));
+        if (edge.some((v, i) => (v - base[i]) * k > 0.4)) {
+          const outer = Es.map((E, i) => [x(E), y(sign * edge[i])]), inner = Es.map((E, i) => [x(E), y(sign * base[i])]).reverse();
+          g += `<path d="${line(outer)}${line(inner).replace('M', 'L')}Z" fill="url(#t-${key})" stroke="${INK}" stroke-width="${sign > 0 ? 1 : 0.8}" stroke-linejoin="round"/>`;
+          // its name where the layer is thick over the whole width of the name
+          const half = layerName(key).length * 3.8 + 6, reach = Math.ceil(half / (W - L) * n);
+          let best = -1, room = 20;
+          for (let i = reach; i <= n - reach; i++) {
+            if (x(Es[i]) > W - half - 10) break;
+            let floor = 0, roof = Infinity;
+            for (const j of [i - reach, i - (reach >> 1), i, i + (reach >> 1), i + reach]) { floor = Math.max(floor, base[j]); roof = Math.min(roof, edge[j]); }
+            if ((roof - floor) * k <= room) continue;
+            const Y = y(sign * (base[i] + edge[i]) / 2);
+            if (sign > 0 && taken.some(([a, b, c]) => a < x(Es[i]) + half && b > x(Es[i]) - half && Math.abs(c - Y) < 26)) continue;
+            room = (roof - floor) * k; best = i;
+          }
+          if (best >= 0) names.push([x(Es[best]), y(sign * (base[best] + edge[best]) / 2) + 6, layerName(key)]);
+        }
+        base = edge;
       }
-      const bars = [], marks = [];
-      for (const q of s.points) {
-        if (q.E < x[0] || q.E > x[1]) continue;
-        const X0 = px(q.E), Y0 = py(up(q.s, q.E)), top = py(Math.min(y[1], up(q.s + q.up, q.E))), low = py(Math.max(y[0], up(Math.max(q.s - q.dn, 0), q.E), state.ylog ? y[0] : 0));
-        if (low - top > 1) bars.push(`M${X0.toFixed(1)} ${top.toFixed(1)}V${low.toFixed(1)}`);
-        // its bin, across; one that starts at zero is drawn from a tenth of the point's energy
-        if (q.hi > q.lo) { const a = px(Math.max(x[0], q.lo || q.E / 10)), b = px(Math.min(x[1], q.hi)); if (b - a > 2 * r) bars.push(`M${a.toFixed(1)} ${Y0.toFixed(1)}H${b.toFixed(1)}`); }
-        marks.push(shape(MARK[s.kind], X0, Y0, r));
-      }
-      const k = COLOUR[s.group];
-      if (bars.length) plot.append(g('path', { class: `bars c${k}`, d: bars.join('') }));
-      if (marks.length) plot.append(g('path', { class: `marks c${k} f${k}`, d: marks.join('') }));
-      $('#legend').append(el('li', {}, sample(s), el('span', {}, s.word, ' ', el('small', {}, `${s.points.length} point${s.points.length > 1 ? 's' : ''} of ${s.papers} paper${s.papers > 1 ? 's' : ''}`))));
     }
-    // the names, kept inside the frame and off one another
-    const names = g('g', { 'aria-hidden': 'true' });
-    tags.sort((a, b) => a.y - b.y);
-    const set = [];
-    const crowded = Math.log10(x[1] / x[0]) > 7;         // GENIE's curves, close together, are named only once the chart is looked at closer
-    for (const t of W < 520 ? [] : tags.filter(t => !(crowded && t.words.endsWith('(GENIE)')))) {           // a narrow chart has no room for them: the legend says which is which
-      const wide = t.words.length * 6.9, tx = Math.min(t.x - 6, W - R - 4);
-      if (tx - wide < L + 2) continue;
-      const free = ty => ty > T + 10 && ty < H - B - 3 && !set.some(o => Math.abs(o.y - ty) < 12 && o.x - o.wide < tx && tx - wide < o.x);
-      const ty = [t.y - 7, t.y + 15, t.y - 19, t.y + 27].find(free);
-      if (ty === undefined) continue;
-      set.push({ x: tx, y: ty, wide });
-      names.append(g('text', { class: 'tag', x: tx, y: ty, 'text-anchor': 'end' }, t.words));
+    const step = round(top + low), ticks = [];
+    for (let v = Math.ceil(-low / step) * step; v <= top; v += step) {
+      const Y = y(v);
+      if (Y < T - 4 || Y > H - B + 4) continue;
+      g += `<path d="M${L} ${Y}H${W}" stroke="#fff"/>`;
+      ticks.push(`<text class="soft" x="${L - 8}" y="${Y + 4}" text-anchor="end">${+Math.abs(v).toPrecision(3)}</text>`);
     }
-    svg.append(plot, names, g('rect', { class: 'zoom', id: 'band', y: T, height: H - T - B, visibility: 'hidden' }),
-      g('line', { class: 'cross', id: 'cross', y1: T, y2: H - B, visibility: 'hidden' }), g('circle', { class: 'picked', id: 'picked', r: r + 4, visibility: 'hidden' }));
-    state.at.E = Math.min(x[1], Math.max(x[0], state.at.E));
-    read();
-    numbers();
+    stack(r.up, 1);
+    if (down.length) stack(down, -1);
+    g += `<path d="M${L} ${zero}H${W}" stroke="${INK}" stroke-width="2"/>${dots(points, x, y, INK)}`;
+    g += `<g clip-path="url(#t-clip)">${marks}</g>`;
+    g += `<rect y="${H - B}" width="${W}" height="${B}" fill="#fff"/><rect width="${L}" height="${H}" fill="#fff"/>${ticks.join('')}`;
+    for (const E of decades(...r.x)) {
+      if (state.range === 'tev' && W < 700 && Math.round(Math.log10(E)) % 2) continue;
+      const end = x(E) > W - 40;
+      g += `<path d="M${x(E)} ${H - B}v6" stroke="${INK}"/><text x="${end ? W - 6 : x(E)}" y="${H - 11}" text-anchor="${end ? 'end' : 'middle'}">${energy(E)}</text>`;
+    }
+    for (const [a, b, t] of names) g += `<text class="name" x="${a}" y="${b}" text-anchor="middle">${t}</text>`;
+    g += `<text x="${L + 10}" y="20">${r.axis}</text>`;
+    const count = (n, what) => n ? `${n} ${what}${n > 1 ? 's' : ''}` : '';
+    const note = [state.range === 'mev' && !at[n].low ? 'No charged current is calculated here' : '', [count(points.length, 'measured point'), count(clear.length, 'average')].filter(Boolean).join(' and ')
+      || 'No measurements'].filter(Boolean).join('. ');
+    if (W > 560) g += `<text class="soft" x="${W - 12}" y="20" text-anchor="end">${note}</text>`;
+    if (down.length) g += `<text class="halo" x="${L + 10}" y="${H - B - 9}">Neutral current, downwards</text>`;
+    svg.innerHTML = `${g}<g id="bore"></g>`;
+    Object.assign(reading, { x, y, L, W, H, T, B, r, points: [...points, ...spots] });
+
+    $('#whole').hidden = state.range !== 'mev';
+    $('#whole').setAttribute('aria-pressed', state.whole);
+    $('#whole').textContent = `${state.whole ? 'Hide' : 'Show'} coherent scattering`;
+    $('#points').hidden = state.range !== 'gev' || X.measured(state.nu).filter(s => s.kind !== 'e').length < 2;
+    readSection();
   }
 
-  // ---- the reading at the crosshair ----
+  function readSection() {
+    const { x, y, W, H, T, B } = reading, E = state.E, at = X.layers(state.nu, state.mat, E), X0 = x(E);
+    const pipe = `M${X0 - 7} ${T - 4}V${H - B}M${X0 + 7} ${T - 4}V${H - B}`;
+    let g = `<path d="${pipe}" stroke="#fff" stroke-width="3" opacity=".8"/><path d="${pipe}" stroke="#c8321f" stroke-width="1.4"/><path d="M${X0 - 11} ${T - 4}h22l-11 9z" fill="#c8321f"/>`;
+    if (hot) {
+      const left = X0 > W / 2, Y = hot.y ?? y(hot.v), tx = X0 + (left ? -14 : 14), ty = Math.max(T + 14, Y - (hot.m ? 42 : 26)), a = left ? 'end' : 'start';
+      const words = hot.m ? [hot.m.ref.split(' · ')[0], hot.m.reaction, `${spread(hot.m)}. ${value(hot.m)}`] : [hot.ref, `${hot.v.toFixed(2)} at ${energy(hot.E)}`];
+      g += `<circle cx="${X0}" cy="${Y}" r="6" fill="#c8321f" stroke="#fff" stroke-width="2"/>${words.map((t, i) => `<text class="halo${i ? '' : ' strong'}" x="${tx}" y="${ty + 16 * i}" text-anchor="${a}">${escape(t)}</text>`).join('')}`;
+    }
+    $('#bore').innerHTML = g;
+    $('#at').textContent = energy(E);
+    $('#total').innerHTML = `${htmlNu(state.nu)} in ${matName(state.mat)}. ${num(at.all)} cm² per nucleon. One interaction in a kiloton needs ${at.fluence < 1e4 ? +at.fluence.toPrecision(2) : num(at.fluence, 1)} neutrinos per cm².`;
 
-  // of every series drawn: a curve where the crosshair is, and of the measurements the one nearest in energy among
-  // those within 10% of the crosshair or with it in their bin
-  function readings() {
-    if (!drawn) return [];
-    const E = state.at.E, got = [];
-    for (const s of drawn.list) {
-      if (s.calc) { const q = s.at(E); if (q) got.push({ s, q: s.table ? { ...q, pc: [q.up, q.dn], up: 0, dn: 0 } : q }); continue; }
-      if (state.at.key === s.key && state.at.q) { got.push({ s, q: state.at.q }); continue; }
-      let best = null, far = Infinity;
-      for (const q of s.points) {
-        const d = Math.abs(Math.log(q.E / E));
-        if ((d <= Math.log(WITHIN) || q.lo <= E && E <= q.hi) && d < far) { far = d; best = q; }
-      }
-      if (best) got.push({ s, q: best });
+    // the core: the same layers from top to bottom, each as thick as its share, named beside it
+    const svg = $('#core'), w = svg.clientWidth, h = svg.clientHeight, wide = 74, head = 12, tall = h - 26, rows = [];
+    let c = tiles('c'), from = head;
+    for (const k of ['dis', 'coh', 'res', 'mec', 'qe', 'low', 'gl', 'e', 'nuc', 'ncel', 'ncin']) {
+      const share = at[k] / at.all;
+      if (share < 5e-4) continue;
+      c += `<rect x="1" y="${from}" width="${wide}" height="${share * tall}" fill="url(#c-${k})" stroke="${INK}" stroke-width=".9"/>`;
+      rows.push({ k, share, mid: from + share * tall / 2 });
+      from += share * tall;
     }
-    return got;
+    rows.forEach((r, i) => { r.y = Math.max(r.mid, i ? rows[i - 1].y + 19 : head + 6); });
+    for (let i = rows.length - 1, limit = h - 10; i >= 0; i--) { rows[i].y = Math.min(rows[i].y, limit); limit = rows[i].y - 19; }
+    c += `<ellipse cx="${wide / 2 + 1}" cy="${head}" rx="${wide / 2}" ry="8" fill="#fff" stroke="${INK}"/><path d="M1 ${from}a${wide / 2} 8 0 0 0 ${wide} 0" fill="#fff" stroke="${INK}"/>`;
+    for (const r of rows) c += `<path d="M${wide + 1} ${r.mid}L${wide + 14} ${r.y}h6" fill="none" stroke="${INK}" stroke-width=".8"/><text x="${wide + 24}" y="${r.y + 4.5}">${layerName(r.k)}</text><text class="strong" x="${w - 2}" y="${r.y + 4.5}" text-anchor="end">${percent(r.share)}</text>`;
+    svg.innerHTML = c;
+    say(`${energy(E)}. ${rows.map(r => `${layerName(r.k)} ${percent(r.share)}`).join(', ')}`);
   }
-  let saying = 0;
-  function read() {
-    const head = $('#read').tHead, body = $('#read').tBodies[0], cross = $('#cross'), ring = $('#picked');
-    head.replaceChildren(); body.replaceChildren();
-    hundred();
-    if (!drawn) { $('#at').textContent = 'Nothing is drawn.'; return; }
-    const got = readings(), E = state.at.E;
-    // the one picked: the series named, or where that does not reach this energy the first there of a short list
-    const pick = got.find(r => r.s.key === state.at.key) || ['g-cc', 'capture', 'quasi', 'deep', 'coherent'].map(key => got.find(r => r.s.key === key)).find(Boolean) || got[0];
-    const inView = E >= drawn.x[0] && E <= drawn.x[1];
-    cross.setAttribute('x1', drawn.px(E)); cross.setAttribute('x2', drawn.px(E)); cross.setAttribute('visibility', inView ? 'visible' : 'hidden');
-    if (pick) { ring.setAttribute('cx', drawn.px(pick.q.E)); ring.setAttribute('cy', drawn.py(up(pick.q.s, pick.q.E))); }
-    ring.setAttribute('visibility', pick && inView ? 'visible' : 'hidden');
-    const said = pick ? `${pick.s.calc ? '' : 'Measured, '}${pick.q.reaction || pick.s.word} at ${energy(pick.q.E, 4)}: ${sigma(pick.q)} cm² for one ${one(pick.s, pick.q)}${pick.q.target ? ` of ${pick.q.target}` : ''}`
-      : `No curve reaches ${energy(E, 4)}.`;
-    $('#at').textContent = said;
-    clearTimeout(saying);
-    saying = setTimeout(() => { $('#say').textContent = said; }, 700);          // read out once the crosshair has come to rest
-    head.append(el('tr', {}, ...['What happens', 'Energy', 'Cross section, cm²', '÷ energy, cm²/GeV', 'From'].map(h => el('th', { scope: 'col' }, h))));
-    for (const { s, q } of got) {
-      const bin = q.hi > q.lo ? (q.lo ? `, bin ${energy(q.lo)} to ${energy(q.hi)}` : `, bin up to ${energy(q.hi)}`) : '';
-      body.append(el('tr', { class: s === pick?.s ? 'picked' : null },
-        el('th', { scope: 'row' }, sample(s), q.reaction || s.word, el('small', {}, `${s.calc ? '' : 'measured, '}for one ${one(s, q)}${q.target ? ` of ${q.target}` : ''}`)),
-        el('td', {}, energy(q.E, 4) + bin),
-        el('td', {}, sigma(q)),
-        el('td', {}, sigma(q, 1 / q.E)),
-        el('td', { class: 'words' }, (q.ref || s.ref) + (q.given === 'ratio' ? '. Given divided by the energy' : '') + (q.note ? `. ${q.note}` : ''))));
-    }
+  const percent = f => f < 0.01 ? '<1%' : `${Math.round(f * 100)}%`;
+
+  // ---- the ratio ----
+
+  const PROCESSES = { cc: ['Charged current', a => a.cc], qe: ['QE and 2p2h', a => a.qe + a.mec], res: ['Resonance', a => a.res], dis: ['Deep inelastic', a => a.dis], nc: ['Neutral current', a => a.nc], e: ['Electron', a => a.e], nuc: ['Whole nucleus', a => a.nuc] };
+  const READY = [[['nue', 'argon'], ['numu', 'argon']], [['numubar', 'argon'], ['numu', 'argon']], [['nutau', 'argon'], ['numu', 'argon']], [['numu', 'argon'], ['numu', 'scintillator']], [['nue', 'argon'], ['nue', 'water']], [['numubar', 'water'], ['numu', 'water']]];
+  const one = () => [state.nu, state.mat], two = () => [state.nu2, state.mat2];
+  const everywhere = k => k === 'e' || k === 'nuc';        // known below GENIE's range too
+  const over = (pair, E, k = state.process) => PROCESSES[k][1](X.layers(...pair, E)) / E * 1e38;
+  function ratio(E, k = state.process) {                   // none where either is next to nothing
+    const a = over(one(), E, k), b = over(two(), E, k), least = everywhere(k) ? 1e-12 : 0.003;
+    return a > least && b > least ? a / b : NaN;
   }
 
-  // ---- a hundred interactions: what a neutrino of this energy does in the material when it does something ----
-
-  // each kind of interaction X.shares can give, in the order they are drawn: its colour (a GROUP's; 0 is ink), what
-  // it is in words for the neutrino chosen, and what its mark is made of
-  const lep = () => ({ nue: 'e⁻', nuebar: 'e⁺', numu: 'μ⁻', numubar: 'μ⁺' }[state.nu]);
-  const KINDS = [
-    ['electron', 1, () => `${label(state.nu)} e⁻ → ${label(state.nu)} e⁻, a recoiling electron`, ['shower0'], 'off an electron'],
-    ['muon', 1, () => 'νμ e⁻ → μ⁻ νe', ['track0'], 'νμ e⁻ → μ⁻ νe'],
-    ['resonance', 1, () => 'ν̄e e⁻ → W⁻ → hadrons, μ or τ: a W made', ['burst'], 'a W made'],
-    ['coherent', 2, () => 'coherent scattering, a recoiling nucleus', ['dot'], 'coherent scattering'],
-    ['free', 3, () => `${label(state.nu)} p → ${lep()} n on hydrogen`, ['lepton', 'blip'], 'on hydrogen'],
-    ['capture', 3, () => 'νe ⁴⁰Ar → e⁻ ⁴⁰K*', ['lepton', 'blip', 'blip2'], 'νe ⁴⁰Ar → e⁻ ⁴⁰K*'],
-    ['ccqe', 3, () => `quasi-elastic with ${X.anti(state.nu) ? `${label(state.nu)} p → ${lep()} n` : `${label(state.nu)} n → ${lep()} p`}`, () => X.anti(state.nu) ? ['lepton'] : ['lepton', 'stub'], 'quasi-elastic'],
-    ['ccmec', 3, () => `${lep()} and two nucleons (2p2h)`, ['lepton', 'stub', 'stub2'], 'two nucleons (2p2h)'],
-    ['ccres', 4, () => `${lep()} and a resonance, usually with a pion`, ['lepton', 'stub', 'pion'], 'resonance production'],
-    ['ccdis', 5, () => `${lep()} and a broken-up nucleon`, ['lepton', 'spray'], 'deep inelastic'],
-    ['ccother', 0, () => `${lep()} with coherent pion, charm or hyperon production`, ['lepton', 'pion'], 'rarer charged current'],
-    ['ncel', 6, () => 'neutral-current elastic, a recoiling nucleon', ['stub'], 'neutral current, elastic'],
-    ['ncother', 6, () => 'other neutral current, with pions or a broken-up nucleon', ['spray'], 'other neutral current'],
-  ];
-  const FROM = { here: 'calculated here', marley: 'calculated here from MARLEY\'s strengths', genie: 'GENIE', table: 'published table' };
-  // the mark of one interaction in a cell w by h, the neutrino coming in from the left: a path for its lines and one
-  // for its dots. `r` gives numbers between 0 and 1, so that no two marks are quite alike
-  function mark(parts, x, y, w, h, r) {
-    const cx = x + w * 0.2, cy = y + h * 0.5, long = w * 0.72, lines = [], thick = [], dots = [];
-    const ray = (deg, from, to) => { const a = deg * Math.PI / 180; return `M${(cx + from * Math.cos(a)).toFixed(1)} ${(cy - from * Math.sin(a)).toFixed(1)}L${(cx + to * Math.cos(a)).toFixed(1)} ${(cy - to * Math.sin(a)).toFixed(1)}`; };
-    const disc = (px, py, rad) => `M${(px - rad).toFixed(1)} ${py.toFixed(1)}a${rad} ${rad} 0 1 0 ${2 * rad} 0a${rad} ${rad} 0 1 0 ${-2 * rad} 0Z`;
-    const electronLike = X.flavour(state.nu) === 'e', tilt = (r() - 0.5) * 24;
-    const shower = deg => { for (const d of [-9, 0, 9]) lines.push(ray(deg + d, d ? long * 0.12 : 0, long * (d ? 0.42 : 0.5) * (0.85 + 0.3 * r()))); };
-    for (const part of parts) switch (part) {
-      case 'lepton': electronLike ? shower(18 + tilt) : lines.push(ray(14 + tilt, 0, long)); break;
-      case 'shower0': shower(tilt / 6); break;
-      case 'track0': lines.push(ray(tilt / 6, 0, long)); break;
-      case 'stub': thick.push(ray(-38 + tilt, 0, long * 0.2)); break;
-      case 'stub2': thick.push(ray(-80 - tilt, 0, long * 0.16)); break;
-      case 'pion': { const a = -18 + tilt * 0.6, bend = long * 0.3, rad = a * Math.PI / 180; lines.push(ray(a, 0, bend) + `l${(long * 0.2 * Math.cos(rad - 0.6)).toFixed(1)} ${(-long * 0.2 * Math.sin(rad - 0.6)).toFixed(1)}`); break; }
-      case 'spray': for (const d of [-52, -30, -12, 8]) lines.push(ray(d + tilt * 0.5, 0, long * (0.25 + 0.3 * r()))); thick.push(ray(-70 + tilt, 0, long * 0.14)); break;
-      case 'burst': for (let d = 0; d < 360; d += 40) lines.push(ray(d + tilt, long * 0.05, long * (0.2 + 0.16 * r()))); break;
-      case 'blip': dots.push(disc(cx + long * (0.45 + 0.2 * r()), cy + h * (0.1 + 0.2 * r()), 1.5)); break;
-      case 'blip2': dots.push(disc(cx + long * (0.2 + 0.2 * r()), cy - h * (0.12 + 0.2 * r()), 1.5)); break;
-      case 'dot': dots.push(disc(cx + long * 0.3, cy, 1.9)); break;
+  function drawRatio() {
+    const above = $('#both'), below = $('#ratio'), W = above.clientWidth, H = above.clientHeight, h = below.clientHeight;
+    if (!W) return;
+    const L = 44, R = 6, T = 26, range = everywhere(state.process) ? [1e-3, 350] : RANGES.gev.x;
+    state.E = Math.min(range[1], Math.max(range[0], state.E));
+    const x = E => L + (W - L - R) * Math.log(E / range[0]) / Math.log(range[1] / range[0]);
+    const Es = steps(...range, 240), A = Es.map(E => over(one(), E)), B = Es.map(E => over(two(), E)), same = state.nu === state.nu2;
+    const inside = nu => state.process === 'cc' ? measured(nu, 'cc', state.mat).filter(p => p.E >= range[0] && p.E <= range[1]) : [];
+    const pa = inside(state.nu), pb = same ? [] : inside(state.nu2);
+    const means = pair => state.process === 'cc' ? X.averaged(...pair).filter(m => m.layer === 'cc' && m.mid >= range[0] && m.mid <= range[1]) : [], both = [...means(one()), ...(same ? [] : means(two()))];
+    const top = 1.12 * Math.max(...A, ...B, ...pa.map(p => p.v), ...pb.map(p => p.v), ...both.map(m => Math.max(m.at(m.mid).s / m.mid, m.at(m.hi).s / m.hi) * 1.05e38), 1e-9), y = v => H - 8 - (H - 8 - T) * v / top;
+    let g = '';
+    for (let v = 0, s = round(top); v <= top; v += s) g += `<path d="M${L} ${y(v)}H${W - R}" stroke="#dfe5e9"/><text x="${L - 7}" y="${y(v) + 4}" text-anchor="end">${+v.toPrecision(2)}</text>`;
+    const area = (V, ink) => `<path d="${line(Es.map((E, i) => [x(E), y(V[i])]))}L${W - R} ${y(0)}L${L} ${y(0)}Z" fill="${ink}" opacity=".88" style="mix-blend-mode:multiply"/>`;
+    g += area(A, '#6fb9ff') + area(B, '#ff8fab') + dots(pa, x, y, same ? INK : '#0f5fa3') + dots(pb, x, y, '#b81f4d');
+    const [marks, spots] = bars(both, x, (m, s, E) => y(s / E * 1e38));
+    g += `<clipPath id="b-clip"><rect x="${L}" y="${T}" width="${W - L}" height="${H - T}"/></clipPath><g clip-path="url(#b-clip)">${marks}</g>`;
+    g += `<text x="${L + 6}" y="16">σ/E per nucleon, 10⁻³⁸ cm²/GeV</text><text class="strong" x="${W - 8}" y="16" text-anchor="end">${PROCESSES[state.process][0]}</text>`;
+    // each ink's name where it stands alone
+    for (const [V, U, pair, ink] of [[A, B, one(), '#0a3f70'], [B, A, two(), '#7d0f31']]) {
+      let best = -1, room = 26;
+      V.forEach((v, i) => { const d = y(U[i]) - y(v); if (d > room && x(Es[i]) > L + 70 && x(Es[i]) < W - 90) { room = d; best = i; } });
+      if (best >= 0) g += `<text class="strong halo" style="fill:${ink}" x="${x(Es[best])}" y="${(y(V[best]) + y(U[best])) / 2 + 5}" text-anchor="middle">${svgNu(pair[0])} ${matName(pair[1])}</text>`;
     }
-    if (!parts.includes('dot') && !parts.includes('shower0') && !parts.includes('track0')) dots.push(disc(cx, cy, 1.3));          // where it happened
-    return { lines: lines.join(''), thick: thick.join(''), dots: dots.join('') };
-  }
-  function glyph(r) {           // one mark by itself, for the table
-    const d = mark(r.parts, 0, 0, 40, 22, () => 0.5);
-    return g('svg', { class: `glyph k${r.colour}`, viewBox: '0 0 40 22', 'aria-hidden': 'true' }, g('path', { class: 'trace', d: d.lines }), g('path', { class: 'trace thick', d: d.thick }), g('path', { class: 'spot', d: d.dots }));
-  }
-  const screen = $('#hundred');
-  function hundred() {
-    const m = mat(), l = label(state.nu), E = state.at.E, got = X.shares(state.nu, m, E), body = $('#ledger').tBodies[0], head = $('#ledger').tHead, foot = $('#ledger').tFoot;
-    const rows = KINDS.map(([key, colour, words, parts, short]) => ({ key, colour, short, words: words(), parts: typeof parts === 'function' ? parts() : parts, ...got.rows.find(r => r.key === key) })).filter(r => r.s > 0);
-    // a hundred, shared out: each kind its whole number of hundredths, and the ones left over to the largest remainders
-    for (const r of rows) r.n = Math.floor(r.share * 100);
-    const left = 100 - rows.reduce((sum, r) => sum + r.n, 0);
-    for (const r of [...rows].sort((a, b) => (b.share * 100 - b.n) - (a.share * 100 - a.n)).slice(0, left)) r.n++;
+    above.innerHTML = `${g}<g id="both-at"></g>`;
 
-    const W = Math.max(300, Math.round(screen.parentElement.clientWidth)), cols = W >= 640 ? 20 : 10, pad = 12, top = cols === 20 ? 38 : 56, w = (W - 2 * pad) / cols, h = Math.min(46, w * 0.92), H = Math.round(top + (100 / cols) * h + pad);
-    screen.replaceChildren();
-    screen.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    const wires = g('g', { 'aria-hidden': 'true' });
-    for (let k = 0; k <= 100 / cols; k++) wires.append(g('line', { class: 'wire', x1: pad, x2: W - pad, y1: top + k * h, y2: top + k * h }));
-    wires.append(g('text', { class: 'stamp', x: pad, y: 25 }, '100 INTERACTIONS'),
-      g('text', { class: 'where', x: cols === 20 ? W - pad : pad, y: cols === 20 ? 24 : 45, 'text-anchor': cols === 20 ? 'end' : 'start' }, `${l} · ${energy(E, 3)} · ${m.name.replace('plastic ', '').toUpperCase()}`));          // on a narrow screen, under the stamp
-    screen.append(wires);
-    let seed = 20261224, i = 0;
-    const random = () => (seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296;
-    for (const r of rows) {
-      const lines = [], thick = [], dots = [];
-      for (let k = 0; k < r.n; k++, i++) { const d = mark(r.parts, pad + (i % cols) * w, top + Math.floor(i / cols) * h, w, h, random); lines.push(d.lines); thick.push(d.thick); dots.push(d.dots); }
-      if (!r.n) continue;
-      screen.append(g('g', { class: `k${r.colour}`, 'aria-hidden': 'true' }, g('path', { class: 'trace', d: lines.join('') }), g('path', { class: 'trace thick', d: thick.join('') }), g('path', { class: 'spot', d: dots.join('') })));
-    }
-
-    const per = v => fig(v / got.nucleons, 3), share = v => v >= 0.9995 ? '100%' : v < 0.0005 ? '<0.1%' : `${(v * 100).toFixed(1)}%`;
-    head.replaceChildren(el('tr', {}, ...['Process', 'Of 100', 'Share', 'Per nucleon, cm²', 'From'].map(t => el('th', { scope: 'col' }, t))));
-    body.replaceChildren(...rows.map(r => el('tr', {},
-      el('th', { scope: 'row' }, glyph(r), r.words), el('td', {}, String(r.n)), el('td', {}, share(r.share)), el('td', {}, per(r.s)), el('td', { class: 'words' }, FROM[r.from]))));
-    foot.replaceChildren(el('tr', {}, el('th', { scope: 'row' }, 'Total'), el('td', {}, '100'), el('td', {}, '100%'), el('td', {}, per(got.total)), el('td', { class: 'words' }, '')));
-    const most = [...rows].sort((a, b) => b.share - a.share).slice(0, 3).filter(r => r.n).map(r => `${r.short} (${r.n})`);
-    const needs = X.forOne(m, got.total);
-    $('#hundred-cap').textContent = `In ${m.name} at ${energy(E, 3)}, the main ${l} processes are ${list(most)}. `
-      + `One interaction in a kiloton takes ${needs >= 1 ? `${needs >= 100 ? grouped(needs, 2) : fig(needs, 2)} ${l} per cm²` : `one ${l} per ${fig(1 / needs, 2)} cm²`}.`;
-    $('#hundred-note').textContent = E < X.GENIE.from
-      ? `Below ${energy(X.GENIE.from)} the bound nucleons are left out, except for νe on argon. The shares shown are upper limits, except in hydrogen.`
-      : E > X.GENIE.to ? `Above ${energy(X.GENIE.to, 3)} the shares are for isoscalar nucleons from the published table.` : `From ${energy(X.GENIE.from)} to ${energy(X.GENIE.to, 3)} interactions on nuclei are GENIE predictions (tune ${X.data.genie.tune}).`;
-    const slider = $('#energy'), f = Math.log(E / X.BOTTOM) / Math.log(X.TOP / X.BOTTOM);
-    if (document.activeElement !== slider || Math.abs(slider.value / 1000 - f) > 0.0006) slider.value = Math.round(f * 1000);
-    slider.setAttribute('aria-valuetext', energy(E, 3));
-    $('#energy-out').textContent = energy(E, 3);
+    // the ratio of the process chosen, bold, and of the others, thin
+    const keys = everywhere(state.process) ? [state.process] : ['cc', 'qe', 'res', 'dis', 'nc'], bold = Es.map(E => ratio(E));
+    // the scale is for where the first cross section is a tenth of its highest or more
+    const most = Math.max(...A) / 10, seen = bold.filter((v, i) => isFinite(v) && A[i] > most), roof = Math.min(8, Math.max(1.25, 1.08 * Math.max(...seen, 0)));
+    const foot = h - 24, z = v => foot - (foot - 12) * v / roof, curve = V => line(V.map((v, i) => isFinite(v) && v < roof * 1.5 ? [x(Es[i]), z(v)] : null));
+    g = `<defs><clipPath id="r-clip"><rect x="${L}" y="8" width="${W - L - R}" height="${foot - 8}"/></clipPath></defs>`;
+    for (let v = 0, s = roof > 4 ? 2 : roof > 2.2 ? 1 : roof > 1.6 ? 0.5 : 0.25; v <= roof; v += s) g += `<path d="M${L} ${z(v)}H${W - R}" stroke="${v === 1 ? INK : '#dfe5e9'}"/><text x="${L - 7}" y="${z(v) + 4}" text-anchor="end">${+v.toFixed(2)}</text>`;
+    for (const E of decades(...range)) g += `<path d="M${x(E)} ${foot}v5" stroke="${INK}"/><text x="${x(E)}" y="${h - 6}" text-anchor="middle">${energy(E)}</text>`;
+    g += '<g clip-path="url(#r-clip)">';
+    const known = bold.map((v, i) => [x(Es[i]), v]).filter(p => isFinite(p[1]));
+    if (known.length) for (const [ink, pick] of [['#6fb9ff', v => Math.max(v, 1)], ['#ff8fab', v => Math.min(v, 1)]])
+      g += `<path d="${line(known.map(([a, v]) => [a, z(pick(Math.min(v, roof)))]))}L${known.at(-1)[0]} ${z(1)}L${known[0][0]} ${z(1)}Z" fill="${ink}" opacity=".45"/>`;
+    for (const k of keys) if (k !== state.process) g += `<path d="${curve(Es.map(E => ratio(E, k)))}" fill="none" stroke="#7f8b94" stroke-width="1.2"/>`;
+    g += `<path d="${curve(bold)}" fill="none" stroke="${INK}" stroke-width="3.2"/></g>`;
+    below.innerHTML = `${g}<g id="ratio-at"></g>`;
+    Object.assign(reading, { x, y, z, L, R, T, W, H, foot, roof, range, points: [...pa, ...pb, ...spots] });
+    readRatio();
   }
 
-  // ---- what is in view, as a table ----
-
-  function numbers() {
-    const box = $('.numbers'), head = $('#numbers').tHead, body = $('#numbers').tBodies[0];
-    head.replaceChildren(); body.replaceChildren();
-    box.hidden = !drawn;
-    if (!drawn) return;
-    const [lo, hi] = drawn.x, rows = [];
-    // the curves at round energies: 1, 2 and 5 in each decade, or 1 alone where more than six decades are in view
-    const steps = Math.log10(hi / lo) > 6 ? [1] : [1, 2, 5];
-    for (const s of drawn.list.filter(s => s.calc)) for (let e = Math.floor(Math.log10(lo)); 10 ** e <= hi; e++) for (const k of steps) {
-      const q = s.at(+(k * 10 ** e).toPrecision(3));
-      if (q && q.E >= lo && q.E <= hi) rows.push({ s, q });
+  function readRatio() {
+    const { x, y, z, T, W, H, foot, roof } = reading, E = state.E, X0 = x(E), q = ratio(E), rod = `stroke="${INK}" stroke-width="1.2"`;
+    let g = `<path d="M${X0} ${T}V${H}" ${rod}/>`;
+    for (const [pair, ink] of [[one(), '#0f5fa3'], [two(), '#b81f4d']]) g += `<circle cx="${X0}" cy="${y(over(pair, E))}" r="5" fill="${ink}" stroke="#fff" stroke-width="1.6"/>`;
+    if (hot) {
+      const left = X0 > W / 2, Y = hot.y ?? y(hot.v), words = hot.m ? [hot.m.ref.split(' · ')[0], `${spread(hot.m)}. ${value(hot.m)}`] : [`${hot.ref}, ${hot.v.toFixed(2)}`];
+      g += `<circle cx="${X0}" cy="${Y}" r="7" fill="none" stroke="${INK}" stroke-width="2.4"/>${words.map((t, i) => `<text class="halo" x="${X0 + (left ? -12 : 12)}" y="${Math.max(T + 14, Y - 10 - 16 * (words.length - 1)) + 16 * i}" text-anchor="${left ? 'end' : 'start'}">${escape(t)}</text>`).join('')}`;
     }
-    const curves = rows.length;
-    rows.push(...drawn.points);
-    $('#numbers-note').textContent = `${curves} value${curves === 1 ? '' : 's'} from the curves and ${drawn.points.length} measured point${drawn.points.length === 1 ? '' : 's'} in view${rows.length > LISTED ? `. The ${LISTED} of lowest energy are listed` : ''}.`;
-    if (!box.open) return;
-    head.append(el('tr', {}, ...['What happens', 'For one', 'Energy, GeV', 'Cross section, cm²', '+', '−', 'From'].map(h => el('th', { scope: 'col' }, h))));
-    for (const { q, s } of rows.sort((a, b) => a.q.E - b.q.E).slice(0, LISTED)) {
-      const pc = s.table ? [q.s * q.up / 100, q.s * q.dn / 100] : [q.up, q.dn];
-      body.append(el('tr', {}, el('th', { scope: 'row' }, (s.calc ? '' : 'measured: ') + (q.reaction || s.word)), el('td', {}, one(s, q)), el('td', {}, fig(q.E, 5)),
-        el('td', {}, fig(q.s, 4)), el('td', {}, pc[0] ? fig(pc[0], 2) : '–'), el('td', {}, pc[1] ? fig(pc[1], 2) : '–'), el('td', { class: 'words' }, q.ref || s.ref)));
+    $('#both-at').innerHTML = g;
+    $('#ratio-at').innerHTML = `<path d="M${X0} 0V${foot}" ${rod}/>${isFinite(q) && q <= roof ? `<circle cx="${X0}" cy="${z(q)}" r="6" fill="${INK}" stroke="#fff" stroke-width="2"/>` : ''}`;
+    const show = v => !isFinite(v) ? '' : v >= 100 ? Math.round(v) : v.toFixed(v >= 10 ? 1 : 2), small = v => v < 5e-5 ? '0' : v.toFixed(v < 1e-3 ? 4 : v < 0.1 ? 3 : 2);
+    $('#q').textContent = show(q) || 'none';
+    const named = ([nu, mat]) => `${htmlNu(nu)} in ${matName(mat)}`;
+    $('#q-of').innerHTML = `<strong class="first">${named(one())}</strong> over <strong class="second">${named(two())}</strong> at ${energy(E)}, per nucleon`;
+    for (const [k] of Object.entries(PROCESSES)) {
+      const cells = $(`#row-${k}`).cells;
+      $(`#row-${k}`).className = k === state.process ? 'on' : '';
+      cells[0].firstChild.setAttribute('aria-pressed', k === state.process);
+      cells[1].textContent = small(over(one(), E, k));
+      cells[2].textContent = small(over(two(), E, k));
+      cells[3].textContent = show(ratio(E, k));
     }
+    say(`${energy(E)}. ${PROCESSES[state.process][0]}, ratio ${show(q) || 'none'}`);
   }
-  $('.numbers').addEventListener('toggle', numbers);
 
-  // ---- the controls ----
+  // ---- choosing ----
 
-  function choose() {           // a neutrino or a material was picked: its series, and the page again
-    all = X.series(state.nu, state.material);
-    state.at.q = null;
-    const n = all.filter(s => !s.calc).reduce((sum, s) => sum + s.points.length, 0), m = mat(), k = X.inside(m);
-    $('#nu-note').textContent = n ? `${n} measured points for ${label(state.nu)}.` : `No measurements for ${label(state.nu)}.`;
-    $('#material-note').textContent = `${m.density} g/cm³: ${fig(k.electrons, 3)} electrons and ${fig(k.nucleons, 3)} nucleons in a cubic centimetre${k.free ? `, ${fig(k.free, 3)} of them the protons of hydrogen` : ''}.`;
+  const strata = () => state.view === 'strata', draw = () => strata() ? drawSection() : drawRatio(), read = () => strata() ? readSection() : readRatio();
+  // everything that shows a choice, set to the choice
+  function show() {
+    hot = null;
+    for (const [name, v] of Object.entries({ view: state.view, nu: state.nu, mat: state.mat, range: state.range, points: state.points, one: state.nu, two: state.nu2 })) $(`#${name}-${v}`).checked = true;
+    $('#m1').value = state.mat; $('#m2').value = state.mat2;
+    $('#v-strata').hidden = !strata(); $('#v-compare').hidden = strata();
+    document.querySelectorAll('#ready button').forEach((b, i) => b.setAttribute('aria-pressed', String(READY[i]) === String([one(), two()])));
+    if (!strata() && state.E < 4 && !everywhere(state.process) && [state.nu, state.nu2].some(nu => X.flavour(nu) === 'tau')) state.E = 10;     // above the τ's threshold
     draw();
   }
-  const radio = (name, value, words, on) => { const box = el('input', { type: 'radio', name, value }); box.checked = on; return [box, el('label', {}, box, ...words)]; };
-  $('#nus').replaceChildren(...X.NUS.map(nu => {
-    const [box, lab] = radio('nu', nu, [el('span', {}, SUB[nu][0], el('sub', {}, SUB[nu][1]))], nu === state.nu);
-    box.addEventListener('change', () => { state.nu = nu; choose(); });
-    return lab;
-  }));
-  $('#materials').replaceChildren(...X.data.materials.map(m => {
-    const [box, lab] = radio('material', m.key, [m.name], m.key === state.material);
-    box.addEventListener('change', () => { state.material = m.key; choose(); });
-    return lab;
-  }));
-  $('#groups').replaceChildren(...GROUPS.map(([key, colour, words]) => {
-    const box = el('input', { type: 'checkbox', value: key });
-    box.checked = true;
-    box.addEventListener('change', () => { box.checked ? state.groups.add(key) : state.groups.delete(key); state.at.q = null; draw(); });
-    return el('label', {}, box, el('i', { style: `--c: var(${colour ? `--s${colour}` : '--ink'})` }), words);
-  }));
-  for (const form of [$('#ask'), $('#chart-ask')]) form.addEventListener('submit', e => e.preventDefault());
-  for (const key of ['per', 'ylog']) $(`#${key}`).addEventListener('change', e => { state[key] = e.target.checked; draw(); });
-  // the energy, by hand: a thousand steps from one end of the page's range to the other, each 3.7% further
-  $('#energy').addEventListener('input', e => {
-    const E = X.BOTTOM * (X.TOP / X.BOTTOM) ** (e.target.value / 1000);
-    state.at = { E, key: state.at.key, q: null };
-    if (state.zoom && (E < state.zoom[0] || E > state.zoom[1])) { state.zoom = null; draw(); } else read();
-  });
-
-  // ---- reading the chart, and looking closer ----
-
-  const place = e => { const box = svg.getBoundingClientRect(), k = drawn.W / box.width; return [(e.clientX - box.left) * k, (e.clientY - box.top) * k]; };
-  const fraction = e => Math.min(1, Math.max(0, (place(e)[0] - L) / (drawn.W - L - R)));
-  function point(e) {           // the crosshair goes to the pointer: onto a measured point within reach, else onto the curve nearest up or down
-    const [mx, my] = place(e), E = drawn.sx.inv(Math.min(1, Math.max(0, (mx - L) / (drawn.W - L - R))));
-    let best = null, far = 14 ** 2;
-    for (const i of drawn.points) { const d = (i.X - mx) ** 2 + (i.Y - my) ** 2; if (d < far) { far = d; best = i; } }
-    if (best) { state.at = { E: best.q.E, key: best.s.key, q: best.q }; return read(); }
-    let key = state.at.key, off = Infinity;
-    for (const s of drawn.list.filter(s => s.calc)) { const q = s.at(E); if (!q) continue; const d = Math.abs(drawn.py(up(q.s, E)) - my); if (d < off) { off = d; key = s.key; } }
-    state.at = { E, key, q: null };
+  function moveTo(E) {
+    const x = strata() ? reading.r.x : reading.range;
+    state.E = Math.min(x[1], Math.max(x[0], E));
     read();
   }
-  function zoom(to) {           // to: [lo, hi] in GeV, or null for the whole range
-    if (!drawn) return;
-    const [a, b] = drawn.full;
-    state.zoom = to && to[1] > to[0] * 1.02 && (to[0] > a * 1.0000001 || to[1] < b * 0.9999999) ? [Math.max(a, to[0]), Math.min(b, to[1])] : null;
+  const energyAt = px => { const x = strata() ? reading.r.x : reading.range, left = reading.L; return x[0] * (x[1] / x[0]) ** ((px - left) / (reading.W - left - (strata() ? 0 : reading.R))); };
+  const follow = withPoints => (px, py) => { hot = withPoints ? nearest(reading.points, reading.x, reading.y, px, py) : null; moveTo(hot ? hot.E : energyAt(px)); };
+  const nudge = k => { hot = null; moveTo(state.E * 1.05 ** k); };
+
+  const neutrinos = NUS.map(nu => [nu, htmlNu(nu), spoken(nu)]);
+  choice('#views', 'view', [['strata', 'Processes'], ['compare', 'Compare two']], state.view);
+  choice('#nus', 'nu', neutrinos, state.nu);
+  choice('#mats', 'mat', MATS.map(m => [m, matName(m)]), state.mat);
+  choice('#ranges', 'range', Object.entries(RANGES).map(([k, r]) => [k, r.name]), state.range);
+  choice('#points', 'points', [['cc', 'Charged current points'], ['qe', 'Quasi-elastic points']], state.points);
+  choice('#n1', 'one', neutrinos, state.nu);
+  choice('#n2', 'two', neutrinos, state.nu2);
+  for (const id of ['#m1', '#m2']) $(id).innerHTML = MATS.map(m => `<option value="${m}">${matName(m)}</option>`).join('');
+  $('#ready').innerHTML = READY.map(([[n1, m1], [n2, m2]], i) => `<button type="button" data-i="${i}">${m1 === m2 ? `${htmlNu(n1)} / ${htmlNu(n2)}${m1 === 'argon' ? '' : ` in ${matName(m1)}`}` : `${htmlNu(n1)} ${matName(m1).replace('liquid ', '')} / ${matName(m2)}`}</button>`).join('');
+  $('#ledger').innerHTML = `<thead><tr><th scope="col">σ/E, 10⁻³⁸</th><th scope="col" class="first">1st</th><th scope="col" class="second">2nd</th><th scope="col">Ratio</th></tr></thead><tbody>${Object.entries(PROCESSES).map(([k, [name]]) => `<tr id="row-${k}"><th scope="row"><button type="button" data-k="${k}">${name}</button></th><td></td><td></td><td></td></tr>`).join('')}</tbody>`;
+
+  $('#page').addEventListener('change', e => choose(e.target));
+  $('#views').addEventListener('change', e => choose(e.target));
+  function choose({ name, id, value }) {
+    if (name === 'view') { state.view = value; if (value === 'compare') state.E = Math.min(350, Math.max(0.1, state.E)); else { const r = RANGES[state.range]; if (state.E < r.x[0] || state.E > r.x[1]) state.E = r.start; } }
+    if (name === 'nu' || name === 'one') state.nu = value;
+    if (name === 'mat' || id === 'm1') state.mat = value;
+    if (name === 'range') { state.range = value; state.E = RANGES[value].start; }
+    if (name === 'points') state.points = value;
+    if (name === 'two') state.nu2 = value;
+    if (id === 'm2') state.mat2 = value;
+    if (X.measured(state.nu).every(s => s.kind !== state.points)) state.points = 'cc';
+    if (name === 'nu' && state.nu === state.nu2 && state.mat === state.mat2) state.nu2 = ANTI[state.nu];
+    show();
+  }
+  $('#whole').addEventListener('click', () => { state.whole = !state.whole; draw(); });
+  $('#swap').addEventListener('click', () => { [state.nu, state.mat, state.nu2, state.mat2] = [...two(), ...one()]; show(); });
+  $('#ready').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    [[state.nu, state.mat], [state.nu2, state.mat2]] = READY[b.dataset.i];
+    show();
+  });
+  $('#ledger').addEventListener('click', e => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    state.process = b.dataset.k;
+    if (!everywhere(state.process)) state.E = Math.max(state.E, 0.1);
+    hot = null;
     draw();
-  }
-  function around(factor) {     // closer (factor below 1) or wider, about the crosshair
-    const s = drawn.sx, c = s.f(state.at.E);
-    zoom([s.inv(-c * (factor - 1)), s.inv(1 + (1 - c) * (factor - 1))]);
-  }
-  let drag = null;
-  svg.addEventListener('pointerdown', e => {
-    if (!drawn || e.button) return;
-    svg.setPointerCapture(e.pointerId);
-    drag = fraction(e);
-    point(e);
   });
-  svg.addEventListener('pointermove', e => {
-    if (!drawn) return;
-    if (drag === null) return point(e);
-    const f = fraction(e), band = $('#band'), a = Math.min(drag, f), b = Math.max(drag, f), wide = drawn.W - L - R;
-    band.setAttribute('x', L + wide * a); band.setAttribute('width', wide * (b - a)); band.setAttribute('visibility', b - a > 0.015 ? 'visible' : 'hidden');
-  });
-  const release = e => {
-    if (drag === null || !drawn) { drag = null; return; }
-    const f = e.type === 'pointerup' ? fraction(e) : drag, a = Math.min(drag, f), b = Math.max(drag, f);
-    drag = null;
-    $('#band')?.setAttribute('visibility', 'hidden');
-    if (b - a > 0.015) zoom([drawn.sx.inv(a), drawn.sx.inv(b)]);
-  };
-  svg.addEventListener('pointerup', release);
-  svg.addEventListener('pointercancel', release);
-  svg.addEventListener('dblclick', () => zoom(null));
-  $('#whole').addEventListener('click', () => { zoom(null); svg.focus(); });
-  svg.addEventListener('keydown', e => {
-    if (!drawn) return;
-    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key], turn = { ArrowUp: -1, ArrowDown: 1 }[e.key];
-    if (step) {               // a fortieth of the chart's width, a tenth with shift
-      const f = Math.min(1, Math.max(0, drawn.sx.f(state.at.E) + step * (e.shiftKey ? 0.1 : 0.025)));
-      state.at = { E: drawn.sx.inv(f), key: state.at.key, q: null };
-    } else if (turn) {        // the next thing drawn at this energy, in the order of the table
-      const got = readings(), now = got.findIndex(r => r.s.key === state.at.key);
-      if (!got.length) return;
-      const next = got[(now + turn + got.length) % got.length];
-      state.at = { E: state.at.E, key: next.s.key, q: next.s.calc ? null : next.q };
-    } else if (e.key === 'Home') state.at = { E: drawn.x[0], key: state.at.key, q: null };
-    else if (e.key === 'End') state.at = { E: drawn.x[1], key: state.at.key, q: null };
-    else if (e.key === '+' || e.key === '=') { e.preventDefault(); return around(0.5); }
-    else if (e.key === '-' || e.key === '_') { e.preventDefault(); return around(2); }
-    else if (e.key === '0') { e.preventDefault(); return zoom(null); }
-    else return;
-    e.preventDefault();
-    read();
-  });
+  drive($('#section'), follow(true), nudge);
+  drive($('#both'), follow(true), nudge);
+  drive($('#ratio'), follow(false), nudge);
 
-  // the chart and the panel are drawn to the width they have
-  let wide = 0;
-  new ResizeObserver(() => { const w = svg.parentElement.clientWidth; if (w && Math.abs(w - wide) > 1) { wide = w; draw(); } }).observe(svg.parentElement);
-
-  // ---- the prose's numbers, from what the page was given ----
+  // ---- the notes: numbers from what the page was given, and the measured points ----
   {
     const D = X.data, then = { ...C, GF: 1.16637e-5, Vud: 0.9746, gA: -1.270, xi: 3.706 };          // Strumia and Vissani's constants
-    const shift = (X.quasi('nuebar', 0.004) / X.quasi('nuebar', 0.004, then) - 1) * 100, ma = v => (X.quasi('numu', 1, { ...C, MA: v }) / X.quasi('numu', 1) - 1) * 100;
-    const argon = X.material('argon'), top = X.GENIE.to, e39 = v => (v * 1e39).toFixed(1);
-    const say = { resonance: energy(X.resonanceAt(), 2), gLV: C.gLV, gLA: C.gLA, GF: (C.GF * 1e5).toFixed(7), sin2: C.sin2, helm: C.helm, argon: X.heavy(argon).radius,
+    const shift = (X.quasi('nuebar', 0.004) / X.quasi('nuebar', 0.004, then) - 1) * 100, top = X.GENIE.to, argon = X.material('argon'), e39 = v => (v * 1e39).toFixed(1);
+    const cc = nu => X.genieIn(argon, nu, X.CC, top), pc = v => `${Math.abs(v * 100).toFixed(0)}%`, table = nu => pc(cc(nu) / X.nucleons(argon) / X.deep(nu, 'cc', top).s - 1);
+    const words = { resonance: energy(X.resonanceAt()), gLV: C.gLV, gLA: C.gLA, GF: (C.GF * 1e5).toFixed(7), sin2: C.sin2, helm: C.helm, argon: argon.atoms[0].radius,
       MV2: C.MV2, xi: C.xi.toFixed(4), gA: C.gA.toFixed(4), MA: C.MA, Vud: C.Vud, points: D.points, papers: new Set(D.data.map(s => s.ref.split(' · ')[0])).size,
-      shift: `${Math.abs(shift).toFixed(1)}% ${shift > 0 ? 'higher' : 'lower'}`, axial: `${(-ma(0.9)).toFixed(0)}% lower or ${ma(1.1).toFixed(0)}% higher`,
-      tune: D.genie.tune, release: D.genie.release, genieTo: energy(top, 3), levels: D.marley.levels.length, capAt: energy(X.captureThreshold(), 3),
-      seamM: e39(X.capture(X.GENIE.from)), seamG: e39(X.genieIn(argon, 'nue', X.CC, X.GENIE.from)),
-      join: `${((X.genieIn(argon, 'numu', X.CC, top) / X.nucleons(argon) / X.deep('numu', 'cc', top).s - 1) * 100).toFixed(0)}%` };
-    for (const span of document.querySelectorAll('[data-say]')) span.textContent = String(say[span.dataset.say]).replace('-', '−');
+      shift: `${Math.abs(shift).toFixed(1)}% ${shift > 0 ? 'higher' : 'lower'}`, tune: D.genie.tune, release: D.genie.release, genieTo: energy(top), levels: D.marley.levels.length,
+      capAt: energy(X.captureThreshold(), 3), seamM: e39(X.capture(X.GENIE.from)), seamG: e39(X.genieIn(argon, 'nue', X.CC, X.GENIE.from)),
+      tau: pc(1 - cc('nutau') / cc('numu')), taubar: pc(1 - cc('nutaubar') / cc('numubar')), join: table('numu'), joinbar: table('numubar') };
+    for (const span of document.querySelectorAll('[data-say]')) span.textContent = String(words[span.dataset.say]).replace('-', '−');
+    $('#numbers').innerHTML = `<caption>The measured points</caption><thead><tr>${['Energy', 'Reaction', 'σ, cm²', 'Error, cm²', 'For one', 'Paper'].map(t => `<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${NUS.flatMap(nu => X.measured(nu).flatMap(s => s.points)).map(p =>
+      `<tr><td>${energy(p.E, 3)}</td><td>${escape(p.reaction)}</td><td>${num(p.s)}</td><td>${p.up === p.dn ? `± ${num(p.up, 1)}` : `+ ${num(p.up, 1)}, − ${num(p.dn, 1)}`}</td><td>${escape(p.per)}</td><td>${escape(p.ref)}</td></tr>`).join('')}</tbody>`;
+    $('#averages').innerHTML = `<caption>Averages over a spectrum</caption><thead><tr>${['Energy', 'Reaction', 'Value', 'Paper'].map(t => `<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${D.averaged.map(m =>
+      `<tr><td>${m.E.length > 1 ? `${energy(m.E[0])} to ${energy(m.E[1])}` : `${energy(m.E[0], 3)} mean`}</td><td>${escape(m.reaction)}</td><td>${value(m)}</td><td>${escape(m.ref)}</td></tr>`).join('')}</tbody>`;
   }
-  $('#result').hidden = false;
-  choose();
+
+  // ---- drawn to the width there is, and again when the type has come ----
+  $('#page').hidden = false;
+  show();
+  const sizes = new ResizeObserver(() => draw());
+  sizes.observe($('#section'));
+  sizes.observe($('#both'));
+  document.fonts.ready.then(draw);
 })();
