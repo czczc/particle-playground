@@ -30,10 +30,9 @@ main { inline-size: min(100% - 2rem, 68rem); margin-inline: auto; padding-block-
 a { color: var(--mark); }
 sup { line-height: 0; }
 
-.mast { padding-block: 0.25rem 1rem; }
-h1 { font: 400 clamp(2.6rem, 9vw, 5rem)/0.95 var(--stencil); letter-spacing: 0.02em; text-transform: uppercase; margin: 0.15rem 0 0.6rem; }
+h1 { font: 400 1.75rem/1.1 var(--stencil); letter-spacing: 0.02em; text-transform: uppercase; }
 h2 { font: 700 1.45rem/1.2 var(--head); letter-spacing: 0.06em; text-transform: uppercase; margin: 2.4rem 0 0.6rem; padding-block-end: 0.3rem; border-block-end: 3px solid var(--ink); }
-.lede { max-inline-size: 46rem; margin: 0; font-size: 1.1rem; color: var(--muted); }
+.lede { max-inline-size: 46rem; margin: 1rem 0; font-size: 1.1rem; color: var(--muted); }
 .hint { color: var(--muted); font-size: 0.92rem; margin: 0.35rem 0; }
 .said { color: var(--bad); margin: 0.3rem 0; }
 .reading { font-family: var(--mono); font-size: 0.88rem; margin: 0.5rem 0 0.2rem; min-block-size: 1.5em; }

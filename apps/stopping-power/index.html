@@ -11,13 +11,14 @@
 <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:ital,wght@0,400;0,600;1,400&family=IBM+Plex+Sans+Condensed:wght@500;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../static/home-link.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/app-header.css">
 </head>
 <body>
+<header class="app-header">
+  <h1>Stopping Power</h1>
+  <a class="playground-home inline" href="../">Particle Playground</a>
+</header>
 <main>
-  <header class="mast">
-    <a class="playground-home inline" href="../">← Particle Playground</a>
-    <h1>Stopping Power</h1>
-  </header>
   <p id="wait" class="wait"></p>
 
   <div id="result" hidden>
@@ -169,7 +170,7 @@
     <p>Materials are from <a href="https://pdg.lbl.gov/2026/AtomicNuclearProperties/">Atomic and Nuclear Properties of Materials</a> (PDG, D. E. Groom, 2026), with density-effect parameters by Sternheimer, Berger and Seltzer, <cite>Atomic Data and Nuclear Data Tables</cite> 30, 261 (1984). Bremsstrahlung is from S. M. Seltzer's 1984 file as distributed with <a href="https://github.com/openmc-dev/openmc">OpenMC</a>. Particle masses are the PDG's 2026 values. <span id="masses"></span></p>
     </details>
   </section>
-  <a class="playground-home foot" href="../">← Particle Playground</a>
+  <a class="playground-home foot" href="../">Particle Playground</a>
 </main>
 
 <script type="module">

@@ -11,15 +11,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow:ital,wght@0,400;0,600;1,400&family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@400;500&family=Saira+Stencil+One&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="../static/home-link.css">
+<link rel="stylesheet" href="../static/app-header.css">
 </head>
 <body>
+<header class="app-header">
+  <h1>Shielding</h1>
+  <a class="playground-home inline" href="../">Particle Playground</a>
+</header>
 <main>
-  <header class="mast">
-    <a class="playground-home flow" href="../">← Particle Playground</a>
-    <h1>Shielding</h1>
-    <p class="lede">Build a wall of up to six layers between a source and a counter. The page gives the exact narrow-beam transmission and simulates photons or neutrons one at a time to include scattering.</p>
-    <p id="wait" class="hint"></p>
-  </header>
+  <p class="lede">Build a wall of up to six layers between a source and a counter. The page gives the exact narrow-beam transmission and simulates photons or neutrons one at a time to include scattering.</p>
+  <p id="wait" class="hint"></p>
 
   <div id="page" hidden>
     <figure class="placard">
@@ -142,6 +143,7 @@
     </details>
   </section>
 </main>
+<a class="playground-home foot" href="../">Particle Playground</a>
 
 <script type="module">
 import { ask, scripts } from '../static/app-data.js';

@@ -10,15 +10,16 @@
 <link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../static/home-link.css">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/app-header.css">
 </head>
 <body>
-<header>
+<header class="app-header">
   <h1>Double Beta Decay</h1>
   <div id="views" class="seg" role="group" aria-label="View">
     <button type="button" data-v="lines" aria-pressed="true">Backgrounds</button><button type="button" data-v="mass" aria-pressed="false">Neutrino mass</button>
   </div>
   <p id="lede"></p>
-  <button type="button" id="b-about">About</button>
+  <button type="button" id="b-about" class="right">About</button>
   <a class="playground-home inline" href="../">Particle Playground</a>
 </header>
 <p id="wait"></p>

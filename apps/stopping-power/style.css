@@ -25,12 +25,11 @@
 * { box-sizing: border-box; }
 html { background: var(--paper); color: var(--ink); font: 1rem/1.55 var(--text); -webkit-text-size-adjust: 100%; }
 body { margin: 0; }
-main { padding-inline: max(2vw, 1rem); }
+main { padding-inline: 24px; }
 a { color: var(--lamp); }
 code { font-family: var(--mono); font-size: 0.92em; }
 
-.mast { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.1rem; padding-block: 0.6rem 0.3rem; }
-h1 { font: 600 2rem/1.05 var(--head); margin: 0; }
+h1 { font: 600 1.75rem/1.1 var(--head); }
 h2 { font: 600 1.35rem/1.2 var(--head); margin: 0 0 0.2rem; }
 [hidden] { display: none !important; }
 .wait { margin: 1rem 0; }
@@ -39,7 +38,7 @@ h2 { font: 600 1.35rem/1.2 var(--head); margin: 0 0 0.2rem; }
 .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- one screen: the controls, and under them the film with its numbers beside the curves ---- */
-.desk { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 0 1.6rem; block-size: clamp(30rem, calc(100dvh - 11.2rem), 54rem); }
+.desk { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 1fr); gap: 0 1.6rem; block-size: clamp(30rem, calc(100dvh - 12.4rem), 54rem); }
 .pane { display: flex; flex-direction: column; min-inline-size: 0; min-block-size: 0; }
 
 /* ---- the frame of film ---- */
@@ -57,7 +56,7 @@ h2 { font: 600 1.35rem/1.2 var(--head); margin: 0 0 0.2rem; }
 .at { font-size: 0.88rem; line-height: 1.4; margin: 0.3rem 0 0.2rem; min-block-size: 1.4em; color: var(--muted); font-variant-numeric: tabular-nums; }
 
 /* ---- the console ---- */
-.console { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.7rem; padding-block-end: 0.7rem; }
+.console { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.7rem; padding-block: 0.7rem; }
 .tool { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.6rem; }
 label { display: inline-block; }
 .tool > label:not(:has(input)) { font-weight: 600; }
@@ -181,8 +180,8 @@ tbody th i.ring { background: none; border: 2px solid var(--c); }
 }
 @media (max-width: 88rem) { .console { column-gap: 1.1rem; } #material { inline-size: 11.5rem; } #beam-slide { inline-size: 7.5rem; } #field-slide { inline-size: 5.5rem; } }
 @media (max-width: 80rem) { th, td { padding-inline: 0.45rem; } #sheet { font-size: 0.85rem; } }
+@media (max-width: 45rem) { main { padding-inline: 16px; } }
 @media (max-width: 34rem) {
-  h1 { inline-size: 100%; }
   .facts { grid-template-columns: 1fr; gap: 0; }
   .facts dd { margin-block-end: 0.5rem; }
   .film { block-size: 21rem; }

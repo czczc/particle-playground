@@ -7,7 +7,7 @@
   --sky: #fbd9c4; --far: #c9657a; --near: #7c3560;
   --water: #bfe3e6; --wfar: #5a9fb5; --wnear: #2b6486;
   --sign: #fff3b8; --plate: #2b6486; --deep: #1d4b69; --grid: #dbe7ec;
-  --side: max(3vw, 1rem);
+  --side: 24px;
   --text: "Fira Sans", "Helvetica Neue", Arial, sans-serif;
 }
 * { box-sizing: border-box; min-inline-size: 0; }
@@ -22,10 +22,9 @@ button, select, input { font: inherit; color: inherit; }
 svg:focus-visible { outline-offset: -3px; }
 .visually-hidden { position: absolute !important; inline-size: 1px; block-size: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.mast { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.1rem; padding: 0.6rem var(--side) 0.3rem; }
-h1 { font-size: 1.85rem; line-height: 1.05; font-weight: 700; letter-spacing: -0.01em; margin-inline-end: auto; }
+h1 { font-weight: 700; letter-spacing: -0.01em; }
 .wait { padding: 1rem var(--side); }
-.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.2rem 1.5rem; padding: 0 var(--side) 0.5rem; }
+.controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.2rem 1.5rem; padding: 0.5rem var(--side); }
 
 /* one of a few: radio buttons drawn as words, the chosen one filled */
 .set { display: flex; flex-wrap: wrap; }
@@ -52,7 +51,7 @@ svg .halo { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoi
 
 /* ---- nucleons ---- */
 .range { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; }
-#land { block-size: clamp(25rem, calc(100dvh - 9.3rem), 46rem); cursor: crosshair; touch-action: pan-y; }
+#land { block-size: clamp(25rem, calc(100dvh - 10.5rem), 46rem); cursor: crosshair; touch-action: pan-y; }
 .range aside { padding: 0.8rem max(1.6vw, 1rem) 0.5rem 1.2rem; }
 #at { font-size: 1.8rem; line-height: 1.05; font-weight: 600; }
 #lab { margin-block: 0.2rem 0.6rem; }
@@ -68,13 +67,13 @@ table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
 #tale { font-size: 0.94rem; }
 
 /* ---- nuclei ---- */
-#plate { block-size: clamp(11rem, calc(46dvh - 5rem), 20rem); background: var(--plate); }
+#plate { block-size: clamp(11rem, calc(46dvh - 5.6rem), 20rem); background: var(--plate); }
 #plate g[role] { cursor: pointer; }
 #plate g[role]:focus-visible { outline: none; }
 #plate g[role]:focus-visible .pane { stroke: #fff; stroke-width: 2; }
 #plate text { fill: #fff; }
 #plate .name { font-size: 18px; font-weight: 700; }
-.under { display: grid; grid-template-columns: 17rem repeat(2, minmax(0, 1fr)); gap: 0 1.6rem; padding: 0.7rem var(--side) 0; block-size: clamp(19rem, calc(54dvh - 4.6rem), 28rem); }
+.under { display: grid; grid-template-columns: 17rem repeat(2, minmax(0, 1fr)); gap: 0 1.6rem; padding: 0.7rem var(--side) 0; block-size: clamp(19rem, calc(54dvh - 5.2rem), 28rem); }
 .under.slow { grid-template-columns: 17rem repeat(3, minmax(0, 1fr)); }
 .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; font-size: 1.3rem; font-weight: 600; }
 #nucleus { font-size: 1.15rem; font-weight: 600; background: #fff; border: 1.5px solid var(--ink); border-radius: 0.3rem; padding: 0.15rem 0.4rem; }
@@ -102,8 +101,8 @@ figure svg { flex: 1; min-block-size: 0; cursor: crosshair; }
 #numbers thead th { font-weight: 600; }
 
 @media (max-width: 75rem) and (min-width: 52.01rem) { .under.slow { grid-template-columns: 15rem repeat(2, minmax(0, 1fr)); block-size: auto; row-gap: 1rem; } .under.slow figure { block-size: 18rem; } .under.slow > div { grid-row: span 2; } }
+@media (max-width: 45rem) { :root { --side: 16px; } }
 @media (max-width: 52rem) {
-  h1 { inline-size: 100%; }
   .controls { flex-direction: column; align-items: start; }
   .dial { inline-size: 100%; }
   .dial output { min-inline-size: 4.6rem; }

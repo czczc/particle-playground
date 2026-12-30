@@ -1,0 +1,11 @@
+/* The header of the apps that have a plain one: the name at the left edge, what to look at beside it, tools and the way
+   back to the site at the right end, one height and a line below. An app keeps its own type, colours and buttons.
+     <header class="app-header"><h1>…</h1> … <a class="playground-home inline" href="../">Particle Playground</a></header>
+   The first thing of the right-hand group has the class "right". Apps that are pictures of something (a chalkboard, a
+   playbill, a pin board, a night sky) keep their own. Loaded after the app's style.css. In pixels, as the apps' own text
+   sizes differ. */
+.app-header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-block-size: 58px; margin: 0; padding: 6px 24px; border: 0; border-block-end: 2px solid; }
+.app-header h1 { font-size: 28px; line-height: 1.1; margin: 0; padding: 0; white-space: nowrap; }
+.app-header :is(.right, .playground-home) { margin-inline-start: auto; }
+.app-header .right ~ .playground-home { margin-inline-start: 0; }
+@media (max-width: 45rem) { .app-header { padding-inline: 16px; } }

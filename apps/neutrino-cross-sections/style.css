@@ -8,7 +8,7 @@
   --qe: #f2c94c; --mec: #ef9a5b; --res: #d9788b; --dis: #7fb0cf; --coh: #8d79b8; --low: #f2c94c; --e: #4f9d8b; --gl: #c8321f;
   --ncel: #a9b59a; --ncin: #7f9184; --nuc: #c3b8a5;
   --one: #0f5fa3; --two: #b81f4d;                   /* the two inks */
-  --side: max(3vw, 1rem);
+  --side: 24px;
   --text: Barlow, "Helvetica Neue", Arial, sans-serif; --name: "Barlow Condensed", "Arial Narrow", sans-serif;
 }
 * { box-sizing: border-box; min-inline-size: 0; }
@@ -23,10 +23,9 @@ button, select { font: inherit; color: inherit; cursor: pointer; }
 svg:focus-visible { outline-offset: -2px; }
 .visually-hidden { position: absolute !important; inline-size: 1px; block-size: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-.mast { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 1.1rem; padding: 0.6rem var(--side) 0.2rem; }
-h1 { font: 700 2.1rem/1.05 var(--name); margin-inline-end: auto; }
+h1 { font: 700 1.75rem/1.1 var(--name); }
 .wait { padding: 1rem var(--side); }
-.controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; padding: 0 var(--side) 0.35rem; }
+.controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; padding: 0.35rem var(--side); }
 
 /* one of a few: radio buttons drawn as words, the chosen one underlined */
 .set { display: flex; flex-wrap: wrap; align-items: center; }
@@ -50,7 +49,7 @@ svg .halo { paint-order: stroke; stroke: #fff; stroke-width: 3.5px; stroke-linej
 /* ---- the section and its core ---- */
 .ground { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; background: var(--sky); }
 .land { position: relative; }
-#section { block-size: clamp(24rem, calc(100dvh - 9.5rem), 46rem); }
+#section { block-size: clamp(24rem, calc(100dvh - 10.5rem), 46rem); }
 .tools { position: absolute; inset-block-start: 1.9rem; inset-inline-end: 0.7rem; display: flex; }
 .tools button { background: #fff; border: 1.5px solid var(--ink); border-radius: 0.2rem; padding: 0.15rem 0.6rem; font-weight: 500; font-size: 0.9rem; min-block-size: 1.8rem; }
 .set.small { background: #ffffffc0; font-size: 0.9rem; }
@@ -74,7 +73,7 @@ aside { background: #fff; }
 .side option { color: #000; background: #fff; }
 #swap { border: 0; background: var(--ink); color: #fff; font-weight: 600; padding: 0.4rem 1rem; }
 #swap:focus-visible { outline-color: #fff; outline-offset: -4px; }
-.bench { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; gap: 1.5rem; padding-inline: var(--side); block-size: clamp(32rem, calc(100dvh - 8.4rem), 52rem); }
+.bench { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; gap: 1.5rem; padding-inline: var(--side); block-size: clamp(32rem, calc(100dvh - 9rem), 52rem); }
 .plots { display: grid; grid-template-rows: auto minmax(0, 1.25fr) minmax(0, 1fr); padding-block: 0.5rem 0.2rem; }
 .plots svg { block-size: 100%; }
 .ready { display: flex; flex-wrap: wrap; gap: 0.3rem; padding-block-end: 0.4rem; }
@@ -109,8 +108,8 @@ table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .scroll table :is(th, td) { padding: 0.2rem 0.6rem; text-align: start; white-space: nowrap; border-block-start: 1px solid var(--rule); font-weight: 400; }
 .scroll table thead th { font-weight: 600; }
 
+@media (max-width: 45rem) { :root { --side: 16px; } }
 @media (max-width: 52rem) {
-  h1 { inline-size: 100%; }
   .controls { flex-direction: column; }
   .ground, .pair { grid-template-columns: 1fr; }
   #section { block-size: 26rem; }

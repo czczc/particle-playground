@@ -871,3 +871,12 @@ def test_double_beta_decay_has_the_reviews_measurements_and_the_natural_lines():
     # the pages that lead there
     links = lambda path: client.get(path).json()["links"]["Double Beta Decay"]
     assert links("/api/nuclide/Ge-76") == "/double-beta/#i=76Ge" and links("/api/nuclide/U-238") is links("/api/nuclide/Cs-137") is None and links("/api/particle/S001") == "/double-beta/#v=mass"
+
+
+def test_the_plain_headers_are_one():
+    """The apps with a plain header have the shared one, the name first and the way back to the site last."""
+    for folder in ("chart-of-nuclides", "nuclide-trends", "double-beta", "neutrino-cross-sections", "hadron-cross-sections", "stopping-power", "shielding"):
+        page = client.get(f"/{folder}/").text
+        header = re.search(r'<header class="app-header.*?</header>', page, re.S)[0]
+        assert re.match(r"<header[^>]*>\s*<h1>", header) and header.rstrip().endswith('<a class="playground-home inline" href="../">Particle Playground</a>\n</header>'), folder
+        assert page.index("style.css") < page.index("app-header.css") and page.count("playground-home foot") == 1, folder
