@@ -880,3 +880,15 @@ def test_the_plain_headers_are_one():
         header = re.search(r'<header class="app-header.*?</header>', page, re.S)[0]
         assert re.match(r"<header[^>]*>\s*<h1>", header) and header.rstrip().endswith('<a class="playground-home inline" href="../">Particle Playground</a>\n</header>'), folder
         assert page.index("style.css") < page.index("app-header.css") and page.count("playground-home foot") == 1, folder
+
+
+def test_long_sections_stand_side_by_side_or_fold():
+    page = client.get("/nuclide/Ar-40").text
+    pair = page[page.index('<div class="xs-pair">'):]
+    assert pair.index('<figure class="xs"') < pair.index('class="xs-table"') < pair.index("</section>")       # the plot, and the reactions beside it
+    many = client.get("/nuclide/Cf-252").text
+    decays = many[many.index('id="decays"'):many.index('id="endf-decay"')]
+    assert decays.count("<details>") == decays.count("</details>") > 100 and "<article" not in decays
+    few = client.get("/nuclide/Bi-214").text
+    assert "<details>\n    <summary>β" not in few and '<div class="flow">' in few
+    assert client.get("/particle/S010").text.count('class="axis"') == 2                                         # a scale above each of the two columns

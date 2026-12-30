@@ -36,9 +36,9 @@
   <div class="order" role="group" aria-label="Order of the modes" hidden>
     <button type="button" aria-pressed="true">Largest first</button><button type="button" aria-pressed="false">As in the Review</button>
   </div>
-  {% set many = x.decays|length > 60 %}{% if many %}<div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="decays">{% endif %}
-  <ol class="modes">
-    {% if listed.marked %}<li class="axis" aria-hidden="true"><span></span><span class="scale">{% for power, at in listed.ticks %}<b style="left: {{ at }}%">{% if power %}10<sup>−{{ -power }}</sup>{% else %}1{% endif %}</b>{% endfor %}</span><span></span></li>{% endif %}
+  {% set many = x.decays|length > 60 %}{% set two = 12 <= x.decays|length <= 60 %}{% if many %}<div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="decays">{% endif %}
+  {% if listed.marked %}<div class="axes{% if two %} two{% endif %}" aria-hidden="true">{% for _ in range(2 if two else 1) %}<div class="axis"><span></span><span class="scale">{% for power, at in listed.ticks %}<b style="left: {{ at }}%">{% if power %}10<sup>−{{ -power }}</sup>{% else %}1{% endif %}</b>{% endfor %}</span><span></span></div>{% endfor %}</div>{% endif %}
+  <ol class="modes{% if two %} two{% endif %}">
     {% for d in listed.modes %}
     <li data-order="{{ d.order }}" class="indent-{{ d.indent }}"><span class="mode">{{ d.description|pdgname }}</span>
       <span class="scale" aria-hidden="true">{% if listed.marked %}{% for _, at in listed.ticks %}<s style="left: {{ at }}%"></s>{% endfor %}{% endif %}
@@ -89,10 +89,12 @@
 {% if x.properties %}
 <section aria-labelledby="properties">
   <h2 id="properties">Summary Table values</h2>
+  {% set long = x.properties|length > 60 %}{% if long %}<div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="properties">{% endif %}
   <dl class="pairs wide">
     {% for p in x.properties %}<div><dt>{{ p.description|pdgname }}</dt><dd>{{ p.value|replace("--", "–")|errors }}</dd></div>
     {% endfor %}
   </dl>
+  {% if long %}</div>{% endif %}
   <p class="source">Review of Particle Physics, 2026 edition, in the PDG's own wording.</p>
 </section>
 {% endif %}

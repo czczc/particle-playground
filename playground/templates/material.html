@@ -22,9 +22,9 @@
   </ul>{% endblock %}
 {% block contents %}
     <li><a href="#made">Composition</a> <span>{{ x.parts|length }}</span></li>
+    {%- if x.neutrons %}<li><a href="#neutrons">Neutrons</a></li>{% endif %}
     <li><a href="#charged">Charged particles</a></li>
     {%- if x.photons %}<li><a href="#photons">Photons</a></li>{% endif %}
-    {%- if x.neutrons %}<li><a href="#neutrons">Neutrons</a></li>{% endif %}
     {%- if recipe %}<li><a href="#recipe">Recipe</a></li>{% endif %}
 {% endblock %}
 {% block data %}
@@ -36,6 +36,8 @@
 <script type="application/json" id="drawn">{"figure": "distances", "x0": {{ (x.x0 / x.density)|tojson }}, "curves": {{ x.curves|tojson }}}</script>
 <script type="module" src="{{ root }}/static/matter.js"></script>
 
+<div class="sides">
+<div>
 <section aria-labelledby="made">
   <h2 id="made">Composition</h2>
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-made">
@@ -51,6 +53,25 @@
   </div>
 </section>
 
+{% if x.neutrons %}
+<section aria-labelledby="neutrons">
+  <h2 id="neutrons">Neutrons</h2>
+  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-neutrons">
+  <table>
+    <caption id="c-neutrons">Mean free path to any collision and to absorption</caption>
+    <thead><tr><th>Energy</th><th>Mean free path</th><th>To absorption</th><th>Absorbed per collision, %</th></tr></thead>
+    <tbody>
+    {% for n in x.neutrons %}
+    <tr><th>{{ n.energy }}</th><td class="num">{{ n.free }}</td><td class="num">{{ n.absorbed }}</td><td class="num">{{ n.share }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  <p>Thermal neutrons are absorbed by {% for a in x.absorbers %}<a href="{{ root }}/nuclide/{{ a.slug }}">{{ a.name|nuclide }}</a> ({{ a.share }}%){% if not loop.last %}, {% endif %}{% endfor %}.</p>
+  <p class="source">From ENDF/B-VIII.1 at 293.6 K (Lib81), with natural isotopes.</p>
+</section>
+{% endif %}
+</div>
 <section aria-labelledby="charged">
   <h2 id="charged">Charged particles</h2>
   <dl class="pairs wide">
@@ -72,6 +93,7 @@
   {% if recipe %}<p class="source">All values are calculated here from the recipe. The mean excitation energy is {% if recipe.i %}the one given{% else %}from Bragg’s rule as ICRU Report 37 extends it{% endif %}, and the density effect follows Sternheimer and Peierls. Muons and protons have no radiative loss here, so muon ranges end at 1 GeV. For materials that the PDG lists, minimum ionization and ranges made this way agree with its tables within about 3%.</p>
   {% else %}<p class="source">Density, excitation energy, minimum ionization{% if x.muon_critical %}, muon ranges and the muon's critical energy{% endif %} are from the PDG. The radiation length (Tsai's formula), the electron's critical energy (Rossi's definition), the Molière radius and the other ranges are calculated here.</p>{% endif %}
 </section>
+</div>
 
 {% if x.photons %}
 <section aria-labelledby="photons">
@@ -88,25 +110,6 @@
   </table>
   </div>
   <p class="source">From ENDF/B-VIII.1 photo-atomic data.</p>
-</section>
-{% endif %}
-
-{% if x.neutrons %}
-<section aria-labelledby="neutrons">
-  <h2 id="neutrons">Neutrons</h2>
-  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-neutrons">
-  <table>
-    <caption id="c-neutrons">Mean free path to any collision and to absorption</caption>
-    <thead><tr><th>Energy</th><th>Mean free path</th><th>To absorption</th><th>Absorbed per collision, %</th></tr></thead>
-    <tbody>
-    {% for n in x.neutrons %}
-    <tr><th>{{ n.energy }}</th><td class="num">{{ n.free }}</td><td class="num">{{ n.absorbed }}</td><td class="num">{{ n.share }}</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
-  </div>
-  <p>Thermal neutrons are absorbed by {% for a in x.absorbers %}<a href="{{ root }}/nuclide/{{ a.slug }}">{{ a.name|nuclide }}</a> ({{ a.share }}%){% if not loop.last %}, {% endif %}{% endfor %}.</p>
-  <p class="source">From ENDF/B-VIII.1 at 293.6 K (Lib81), with natural isotopes.</p>
 </section>
 {% endif %}
 

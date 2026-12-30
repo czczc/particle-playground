@@ -66,7 +66,7 @@
 <section aria-labelledby="s-gammas">
   <h2 id="s-gammas">Gamma rays within 1 keV of {{ q }}</h2>
   {% if found.gammas %}
-  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-gammas">
+  <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-gammas">
   <table>
     <caption id="c-gammas">From radioactive decay (ENSDF){% if found.gammas|length == 100 %}. The strongest 100 are shown{% endif %}</caption>
     <thead><tr><th>Energy, keV</th><th>Per 100 decays by this mode</th><th>Emitted in the decay of</th><th>Mode</th><th>Half-life</th></tr></thead>
@@ -85,7 +85,7 @@
 <section aria-labelledby="s-betas">
   <h2 id="s-betas">β⁻ branches with an endpoint within 5 keV of {{ q }}</h2>
   {% if found.betas %}
-  <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-betas">
+  <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-betas">
   <table>
     <caption id="c-betas">From {{ about.endf }} decay data{% if found.betas|length == 100 %}. The strongest 100 are shown{% endif %}</caption>
     <thead><tr><th>Endpoint, keV</th><th>Per 100 decays</th><th>Kind</th><th>In the decay of</th><th>Half-life</th></tr></thead>

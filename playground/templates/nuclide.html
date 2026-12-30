@@ -102,11 +102,12 @@
 {% if x.cross_sections %}
 <section aria-labelledby="neutrons">
   <h2 id="neutrons">Neutron cross sections</h2>
-  <p class="facts">From ENDF/B-VIII.1 as processed by Los Alamos at 293.6 K (<a href="https://nucleardata.lanl.gov/ace/lib81">Lib81</a>). The curves are thinned to within 1% of the tables.</p>
+  <p class="facts">From ENDF/B-VIII.1 as processed by Los Alamos at 293.6 K (<a href="https://nucleardata.lanl.gov/ace/lib81">Lib81</a>). The curves are within 1% of the tables.</p>
   {% for t in x.cross_sections %}
   {% set k = loop.index %}
   <article class="decay">
     {% if x.cross_sections|length > 1 or t.state_number %}<h3>On the {{ t.state }}</h3>{% endif %}
+    <div class="xs-pair">
     <figure class="xs" data-curves="{{ root }}/api/lib81/{{ x.slug }}" data-state="{{ t.state_number }}" data-table="xs-{{ k }}" hidden>
       <form class="xs-range" novalidate>
         <label>From <input name="lo" inputmode="decimal" autocomplete="off" size="9" required> eV</label>
@@ -125,16 +126,16 @@
     </figure>
     <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-xs-{{ k }}">
     <table id="xs-{{ k }}" class="xs-table">
-      <caption id="c-xs-{{ k }}">The {{ t.reactions|length }} reactions of table {{ t.file }}</caption>
-      <thead><tr><th>Reaction</th><th>Energy released, MeV</th><th>Starts at</th><th>At 0.0253 eV, barns</th><th>Points kept</th></tr></thead>
+      <caption id="c-xs-{{ k }}">The {{ t.reactions|length }} reactions of table {{ t.file }} of {{ t.made }}{% if t.erratum %} (erratum of 2026-06-15){% endif %}, {{ "{:,}".format(t.points) }} energies up to {{ t.top }}</caption>
+      <thead><tr><th>Reaction</th><th>Energy released, MeV</th><th>Starts at</th><th>At 0.0253 eV, barns</th></tr></thead>
       <tbody>
       {% for r in t.reactions %}
-      <tr><th><label><input type="checkbox" value="{{ r.mt }}" data-name="{{ r.reaction }}" data-slot="{{ r.slot }}"{% if r.open %} checked{% endif %}> <span class="xs-key s{{ r.slot }}{% if not r.slot %} d{{ r.mt % 3 }}{% endif %}"></span> {{ r.reaction }}</label>{% if r.summed %} (sum of its parts){% endif %}</th><td class="num">{{ r.q }}</td><td class="num">{{ r.starts }}</td><td class="num">{{ r.thermal }}</td><td class="num">{{ "{:,}".format(r.points) }}</td></tr>
+      <tr><th><label><input type="checkbox" value="{{ r.mt }}" data-name="{{ r.reaction }}" data-slot="{{ r.slot }}"{% if r.open %} checked{% endif %}> <span class="xs-key s{{ r.slot }}{% if not r.slot %} d{{ r.mt % 3 }}{% endif %}"></span> <span>{{ r.reaction }}</span></label>{% if r.summed %} <span class="aside">sum of its parts</span>{% endif %}</th><td class="num">{{ r.q }}</td><td class="num">{{ r.starts }}</td><td class="num">{{ r.thermal }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
     </div>
-    <p class="facts">Table {{ t.file }} of {{ t.made }}{% if t.erratum %} (erratum of 2026-06-15){% endif %} has {{ "{:,}".format(t.points) }} energies up to {{ t.top }}.</p>
+    </div>
   </article>
   {% endfor %}
 </section>
@@ -144,26 +145,36 @@
 {% if x.decays %}
 <section aria-labelledby="decays">
   <h2 id="decays">Decay radiation</h2>
+  {% set folded = x.decays|length > 6 %}<div class="{{ "folds" if folded else "flow" if x.decays|length > 1 else "one" }}">
   {% for d in x.decays %}
-  <article class="decay">
+  {% if folded %}<details>
+    <summary>{{ d.mode }}{% if d.product %} to {{ d.product.name|nuclide }}{% endif %}{% if d.gammas %} <span class="aside">{{ d.n_gammas }} γ</span>{% endif %}</summary>
+  {% else %}<article class="decay">
     <h3>{{ d.mode }}{% if d.product %} to {{ nuc(d.product) }}{% endif %}</h3>
-    <p class="facts">From the {{ d.parent_energy or "?" }} keV state{% if d.parent_spin_parity %}, {{ d.parent_spin_parity|spin }}{% endif %}{% if d.half_life %}, half-life {{ d.half_life }}{% endif %}{% if d.q %}, Q = {{ d.q }} keV{% endif %}{% if d.branching %}, branching {{ d.branching }}{% endif %}.
+  {% endif %}
+    <p class="facts">{% if folded and d.product %}To {{ nuc(d.product) }}. {% endif %}From the {{ d.parent_energy or "?" }} keV state{% if d.parent_spin_parity %}, {{ d.parent_spin_parity|spin }}{% endif %}{% if d.half_life %}, half-life {{ d.half_life }}{% endif %}{% if d.q %}, Q = {{ d.q }} keV{% endif %}{% if d.branching %}, branching {{ d.branching }}{% endif %}.
       ENSDF dataset “{{ d.dsid }}”{% if d.authors %}, evaluated by {{ d.authors }}{% endif %}{% if d.citation %}, {{ d.citation }}{% endif %}.</p>
     {% if d.gammas %}
-    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-decay-{{ loop.index }}">
+    {% set k = loop.index %}{% set half = (d.gammas|length + 1) // 2 if x.decays|length == 1 and d.gammas|length > 6 else d.gammas|length %}
+    <p class="caption" id="c-decay-{{ k }}">{% if d.n_gammas > d.gammas|length %}The {{ d.gammas|length }} strongest of {{ d.n_gammas }} gamma rays{% else %}Gamma rays{% endif %}</p>
+    <div class="{{ "halves" if half < d.gammas|length else "one" }}">
+    {% for some in d.gammas|batch(half) %}
+    <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-decay-{{ k }}">
     <table>
-      <caption id="c-decay-{{ loop.index }}">{% if d.n_gammas > d.gammas|length %}The {{ d.gammas|length }} strongest of {{ d.n_gammas }} gamma rays{% else %}Gamma rays{% endif %}</caption>
       <thead><tr><th>Energy, keV</th><th>{% if d.normalized %}Per 100 decays by this mode{% else %}Relative to the strongest (100){% endif %}</th></tr></thead>
       <tbody>
-      {% for g in d.gammas %}<tr><td class="num">{{ g.energy }}</td><td class="num">{{ g.intensity }}</td></tr>{% endfor %}
+      {% for g in some %}<tr><td class="num">{{ g.energy }}</td><td class="num">{{ g.intensity }}</td></tr>{% endfor %}
       </tbody>
     </table>
+    </div>
+    {% endfor %}
     </div>
     {% else %}
     <p>No gamma rays with an intensity are listed.</p>
     {% endif %}
-  </article>
+  {% if folded %}</details>{% else %}</article>{% endif %}
   {% endfor %}
+  </div>
 </section>
 {% endif %}
 
@@ -178,6 +189,7 @@
     <p class="facts">{% if d.spin_parity %}J<sup>π</sup> = {{ d.spin_parity|spin }}, {% endif %}{% if d.stable %}stable{% else %}half-life {{ d.half_life }}{% if d.half_life_converted %} ({{ d.half_life_converted }}){% endif %}{% endif %}.
       {% if not d.stable %}Mean energy per decay in keV is {{ d.mean_energy.electrons }} for electrons and positrons, {{ d.mean_energy.photons }} for photons and {{ d.mean_energy.heavy_particles }} for heavy particles.{% endif %}
       File {{ d.file }}.</p>
+    <div class="flow">
     {% if d.modes %}
     <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-endf-modes-{{ k }}">
     <table>
@@ -204,17 +216,19 @@
     </table>
     </div>
     {% endif %}
-    {% if d.beta_branches %}
+    {% if d.beta_branches %}{% set usual = "allowed or non-unique forbidden" %}
+    {% set other = d.beta_branches|rejectattr("kind", "equalto", usual)|list %}
     <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-endf-beta-{{ k }}">
     <table>
-      <caption id="c-endf-beta-{{ k }}">{% if d.n_beta_branches > d.beta_branches|length %}The {{ d.beta_branches|length }} strongest of {{ d.n_beta_branches }} β⁻ branches{% else %}β⁻ branches{% endif %}</caption>
-      <thead><tr><th>Endpoint, keV</th><th>Per 100 decays</th><th>Kind</th></tr></thead>
+      <caption id="c-endf-beta-{{ k }}">{% if d.n_beta_branches > d.beta_branches|length %}The {{ d.beta_branches|length }} strongest of {{ d.n_beta_branches }} β⁻ branches{% else %}β⁻ branches{% endif %}{% if other|length < d.beta_branches|length %}, {{ usual }}{% if other %} unless noted{% endif %}{% endif %}</caption>
+      <thead><tr><th>Endpoint, keV</th><th>Per 100 decays</th>{% if other %}<th>Kind</th>{% endif %}</tr></thead>
       <tbody>
-      {% for b in d.beta_branches %}<tr><td class="num">{{ b.endpoint }}</td><td class="num">{{ b.per_100 }}</td><td>{{ b.kind }}</td></tr>{% endfor %}
+      {% for b in d.beta_branches %}<tr><td class="num">{{ b.endpoint }}</td><td class="num">{{ b.per_100 }}</td>{% if other %}<td>{{ b.kind if b.kind != usual }}</td>{% endif %}</tr>{% endfor %}
       </tbody>
     </table>
     </div>
     {% endif %}
+    </div>
     <details>
       <summary>Comments in the file</summary>
       <pre>{{ d.description }}</pre>
@@ -228,22 +242,24 @@
 <section aria-labelledby="fission">
   <h2 id="fission">Fission products</h2>
   <p class="facts">Neutron-induced fission yields of {{ x.name|nuclide }} from {{ x.endf.library }}. Independent yields are before any decay. Cumulative yields include decays of other products.</p>
+  <div class="sides">
   {% for f in x.endf.fission %}
   <article class="decay">
     <h3>By a neutron of {{ f.neutron_energy }}{% if f.state != "ground state" %}, on the {{ f.state }}{% endif %}</h3>
     <div class="table-wrap tall" tabindex="0" role="region" aria-labelledby="c-fission-{{ loop.index }}">
     <table>
       <caption id="c-fission-{{ loop.index }}">The {{ f.products|length }} highest cumulative yields per fission of {{ "{:,}".format(f.n_products) }} products</caption>
-      <thead><tr><th>Product</th><th>State made</th><th>Independent</th><th>Cumulative</th></tr></thead>
+      <thead><tr><th>Product</th><th>Independent</th><th>Cumulative</th></tr></thead>
       <tbody>
       {% for p in f.products %}
-      <tr><th>{{ nuc(p.product) }}</th><td>{{ p.state }}</td><td class="num">{{ p.independent }}</td><td class="num">{{ p.cumulative }}</td></tr>
+      <tr><th>{{ nuc(p.product) }}{% if p.state != "ground state" %}, {{ p.state }}{% endif %}</th><td class="num">{{ p.independent }}</td><td class="num">{{ p.cumulative }}</td></tr>
       {% endfor %}
       </tbody>
     </table>
     </div>
   </article>
   {% endfor %}
+  </div>
 </section>
 {% endif %}
 

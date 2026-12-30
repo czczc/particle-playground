@@ -99,7 +99,7 @@ function plot(figure) {
       li.append(html('span', 'xs-key ' + look(d)), html('span', '', d.name), html('b', 'num'));
       return li;
     }));
-    if (!list.length || W < 120) { scale = null; where.textContent = list.length ? '' : 'Tick a reaction in the table below to draw it.'; return; }
+    if (!list.length || W < 120) { scale = null; where.textContent = list.length ? '' : 'Tick a reaction in the table to draw it.'; return; }
     const [x0, x1] = view || whole(list);
     let top = -Infinity, low = Infinity;
     for (const { c } of list) {

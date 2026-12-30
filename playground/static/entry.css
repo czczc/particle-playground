@@ -44,7 +44,7 @@
 .elsewhere li { margin-block: 0.15rem; }
 
 /* ---- the figure ---- */
-.data { padding: 0 var(--gutter) 2.5rem 1.75rem; min-inline-size: 0; }
+.data { padding: 0 var(--gutter) 2.5rem 1.75rem; min-inline-size: 0; container: data / inline-size; }
 .data > section:first-child h2 { margin-block-start: 0.75rem; }
 .figure { margin: 0; block-size: calc(100dvh - var(--head)); min-block-size: 27rem; max-block-size: 48rem; display: flex; flex-direction: column; }
 .figure[hidden] { display: none; }
@@ -114,7 +114,8 @@
 .who .keep { margin-block: 0.6rem 0.3rem; }
 [hidden] { display: none !important; }
 /* all materials */
-.find { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; margin: 1rem 0 0; }
+.find { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.8rem; margin: 0; padding-block: 0.6rem; position: sticky; inset-block-start: 0; z-index: 2; background: var(--paper); max-inline-size: none; }
+.find ~ section h2 { scroll-margin-block-start: 4.5rem !important; }
 .find label { font-weight: 600; }
 .find input { font: inherit; min-block-size: 2.75rem; inline-size: min(20rem, 100%); padding-inline: 0.7rem; color: var(--ink); background: #fff; border: 1.5px solid var(--deep); border-radius: 0; }
 .find span { color: var(--muted); }
@@ -124,7 +125,7 @@
 .entry .data h2 { font: 700 1.7rem/1.1 var(--text); letter-spacing: -0.02em; margin: 2.1rem 0 0.75rem; scroll-margin-block-start: 0.75rem; }
 .entry .data h3 { font: 700 1.06rem/1.3 var(--text); margin: 1rem 0 0.4rem; }
 .source { color: var(--muted); font-size: 0.9rem; }
-.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1.25rem 2.25rem; align-items: start; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 1.25rem 2.25rem; align-items: start; }
 .columns h3 { margin-block-start: 0 !important; }
 .pairs { margin: 0; }
 .pairs > div { display: flex; justify-content: space-between; gap: 0.9rem; border-block-end: 1px solid var(--rule); padding-block: 0.32rem; font-size: 0.94rem; line-height: 1.35; }
@@ -143,21 +144,70 @@
 .mixing .own { outline: 2px solid var(--deep); font-weight: 700; }
 .mixing small { display: block; font-size: 0.85rem; font-weight: 400; }
 
+/* What is narrow stands side by side where the column is wide enough, so that less has to be scrolled. "sides": parts
+   beside each other. "flow": tables that share two columns evenly. "two": a long list in two columns. "xs-pair": the
+   cross-section plot with the reactions to draw at its right, together no higher than the window. */
+.entry .data :is(th, td) { padding-block: 0.3rem; }
+.entry .data thead th { white-space: normal; vertical-align: bottom; line-height: 1.25; }
+.entry .data .mixing :is(th, td) { padding-block: 0.5rem; }
+.caption { margin: 0.6rem 0 0.35rem; color: var(--muted); font-size: 0.85rem; }
+.folds { columns: 15rem; column-gap: 1.5rem; }
+.folds details { margin: 0; padding-block: 0.15rem; border-block-end: 1px solid var(--rule); }
+.folds details:not([open]) { break-inside: avoid; }
+.folds summary { inline-size: auto; }
+.folds :is(p, table) { font-size: 0.9rem; }
+.sides > * { min-inline-size: 0; }
+.halves > :nth-child(n + 2) thead { display: none; }
+.xs-table tbody th { white-space: normal; min-inline-size: 9.5rem; }
+@container data (min-width: 50rem) {
+  :is(.sides, .halves) { display: grid; grid-template-columns: repeat(auto-fit, minmax(25rem, 1fr)); gap: 0 2.25rem; align-items: start; }
+  .halves > :nth-child(n + 2) thead { display: table-header-group; }
+  .sides .tall { max-block-size: min(26rem, 60vh); }
+  .flow { columns: 2; column-gap: 2.25rem; }
+  .flow > :only-child { column-span: all; }
+  .flow > * { break-inside: avoid; margin-block-end: 0.6rem; }
+  .flow > article { margin-block-end: 1.25rem; }
+  .entry .data .flow > article h3 { margin-block-start: 0; }
+  :is(.sides, .flow, .xs-pair) :is(th, td) { padding-inline: 0.5rem; }
+  :is(.sides, .flow, .xs-pair) tbody :is(th, td):not(.num) { white-space: normal; }
+  :is(.sides, .flow, .xs-pair) table { font-size: 0.9rem; }
+  .pairs.wide dd { flex: none; max-inline-size: 60%; }
+  .xs-pair:has(> .xs:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(28rem, 1fr); gap: 0 1.5rem; }
+  .xs-pair .xs { margin: 0; min-inline-size: 0; }
+  .xs-pair .xs-plot svg { block-size: clamp(16rem, 100dvh - 18.5rem, 36rem); }
+  .xs-pair > .xs:not([hidden]) + .table-wrap { block-size: 0; min-block-size: 100%; max-block-size: none; }
+  :is(.xs-pair, .sides .tall) :is(th, td) { padding-inline: 0.35rem; }
+  :is(.xs-pair, .sides .tall) table { font-size: 0.87rem; }
+  .xs-pair .xs-range { gap: 0.4rem 0.55rem; }
+  .xs-pair .xs-range input { inline-size: 4.9rem; }
+  .xs-pair label { display: flex; align-items: baseline; gap: 0.4rem; }
+  .xs-pair label input { flex: none; margin: 0; align-self: center; }
+  .xs-pair label .xs-key { flex: none; align-self: center; }
+  .xs-pair th > .aside { display: block; padding-inline-start: 3.1rem; }
+}
+.axes .axis:nth-child(2) { display: none; }
+@container data (min-width: 55rem) {
+  .modes.two { columns: 2; column-gap: 2.25rem; }
+  .modes.two li { break-inside: avoid; }
+  .axes.two { display: grid; grid-template-columns: 1fr 1fr; column-gap: 2.25rem; }
+  .axes.two .axis:nth-child(2) { display: grid; }
+}
+
 .bar { text-decoration: overline; text-decoration-thickness: 1px; }
 .ss { display: inline-flex; flex-direction: column; vertical-align: middle; font-size: 0.68em; }
 .ss :is(sup, sub) { font-size: 1em; line-height: 1; vertical-align: baseline; }
 sub { font-size: 0.72em; line-height: 0; }
 
 .modes { list-style: none; margin: 0; padding: 0; }
-.modes li { display: grid; grid-template-columns: minmax(9rem, 1.1fr) minmax(4rem, 1.6fr) minmax(9.5rem, 0.9fr); column-gap: 1rem; align-items: center; border-block-end: 1px solid var(--rule); padding-block: 0.32rem; line-height: 1.35; }
+:is(.modes li, .axis) { display: grid; grid-template-columns: minmax(9rem, 1.1fr) minmax(4rem, 1.6fr) minmax(9.5rem, 0.9fr); column-gap: 1rem; align-items: center; border-block-end: 1px solid var(--rule); padding-block: 0.32rem; line-height: 1.35; }
 .modes .value { font-size: 0.94rem; font-variant-numeric: tabular-nums; }
 .scale { position: relative; block-size: 1rem; margin-inline: 0.5rem; }
 .scale s { position: absolute; inset-block: -0.35rem; inline-size: 1px; background: var(--rule); }
 .scale i { position: absolute; inset-block-start: 2px; inline-size: 13px; block-size: 13px; margin-inline-start: -6.5px; border-radius: 50%; background: var(--feed); }
 .scale .span { margin: 0; border-radius: 7px; min-inline-size: 6px; opacity: 0.75; }
 .scale .limit { inline-size: 0; block-size: 0; margin-inline-start: -11px; border: 6px solid transparent; border-inline-end: 11px solid var(--feed); border-radius: 0; background: none; opacity: 0.7; }
-.table-wrap .axis { position: sticky; inset-block-start: 0; z-index: 1; background: var(--paper); }
-.modes .axis { padding: 0; font-size: 0.82rem; color: var(--muted); }
+.table-wrap .axes { position: sticky; inset-block-start: 0; z-index: 1; background: var(--paper); }
+.axes .axis { padding: 0; font-size: 0.82rem; color: var(--muted); }
 .axis b { position: absolute; translate: -50% 0; font-weight: 400; }
 .as-listed .indent-1 .mode { padding-inline-start: 1.2em; } .as-listed .indent-2 .mode { padding-inline-start: 2.4em; }
 .as-listed .indent-3 .mode { padding-inline-start: 3.6em; } .as-listed .indent-4 .mode { padding-inline-start: 4.8em; } .as-listed .indent-5 .mode { padding-inline-start: 6em; }
@@ -178,8 +228,8 @@ sub { font-size: 0.72em; line-height: 0; }
   .drawing .into { font-size: 0.875rem; }
 }
 @media not (min-width: 37.5rem) {
-  .modes li { grid-template-columns: minmax(0, 1fr) auto; }
-  .modes .scale { grid-row: 2; grid-column: 1 / -1; margin-block-start: 0.2rem; }
+  :is(.modes li, .axis) { grid-template-columns: minmax(0, 1fr) auto; }
+  :is(.modes, .axis) .scale { grid-row: 2; grid-column: 1 / -1; margin-block-start: 0.2rem; }
   .scale s { inset-block: 0; }
   .pairs > div { flex-wrap: wrap; }
 }

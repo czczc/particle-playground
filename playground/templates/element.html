@@ -46,6 +46,16 @@
 </section>
 {% endif %}
 
+{% macro compounds() %}
+<section aria-labelledby="compounds">
+  <h2 id="compounds">Compounds and mixtures</h2>
+  <ul class="chips">
+    {% for m in x.compounds %}<li><a href="{{ root }}/material/{{ m.name|urlencode }}">{{ m.title|sentence }}</a></li>{% endfor %}
+  </ul>
+</section>
+{% endmacro %}
+{% set few = 0 < x.compounds|length <= 12 %}
+<div class="sides">
 {% if x.radioactive %}
 <section aria-labelledby="radioactive">
   <h2 id="radioactive">Radioisotopes</h2>
@@ -63,7 +73,8 @@
   <p class="source">Half-lives are from NuDat 3 and γ lines from ENSDF.</p>
 </section>
 {% endif %}
-
+{% if x.forms or few %}
+<div>
 {% if x.forms %}
 <section aria-labelledby="forms">
   <h2 id="forms">As a material</h2>
@@ -81,12 +92,9 @@
 </section>
 {% endif %}
 
-{% if x.compounds %}
-<section aria-labelledby="compounds">
-  <h2 id="compounds">Compounds and mixtures</h2>
-  <ul class="chips">
-    {% for m in x.compounds %}<li><a href="{{ root }}/material/{{ m.name|urlencode }}">{{ m.title|sentence }}</a></li>{% endfor %}
-  </ul>
-</section>
+{% if few %}{{ compounds() }}{% endif %}
+</div>
 {% endif %}
+</div>
+{% if x.compounds and not few %}{{ compounds() }}{% endif %}
 {% endblock %}
