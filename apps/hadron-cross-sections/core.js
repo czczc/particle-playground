@@ -1,8 +1,9 @@
 /* Hadron Cross Sections: what the page works out from the measured points (window.HXS in the page, module.exports
-   under node). Nothing here changes a measurement: it groups them, changes the variable they are drawn against,
-   finds the one nearest a place, and turns a cross section into an area and a mean free path. Apart from the
-   measurements, and kept apart from them, it calculates the total and the inelastic cross section of a beam on a
-   nucleus (glauber, calculated). */
+   under node). Nothing here changes a measurement: it groups them, changes the variable they are drawn against and
+   turns a cross section into a mean free path. Apart from the measurements, and kept apart from them, it works out a
+   running mean through them (ridge), the total and the inelastic cross section of a beam on a nucleus (glauber) with
+   how opaque the nucleus is at each distance from its centre (veil), and how likely a pion is to interact in argon
+   while it slows down (slowing). */
 (function (root) {
   'use strict';
   function make(D) {
@@ -120,25 +121,12 @@
       at(p) { const nucleon = protons * on[0].at(p) + (1 - protons) * on[1].at(p); return { nucleon, ...optical(sym, nucleon) }; },
     };
   }
-  // The calculation as series like the measured ones, a point at each round momentum; `calc` marks them, and at(p)
-  // gives the point at any momentum in range.
-  const ROUND = [5, 6, 7, 8, 10, 12, 15, 20, 25, 30, 40, 50, 60, 70, 80, 100, 120, 150, 200, 250, 300, 400, 500, 600, 700, 800, 1000];
-  function calculated(sym) {
-    const out = [];
-    for (const beam of BEAMS) {
-      const G = glauber(beam, sym);
-      if (!G) continue;
-      for (const kind of ['total', 'inelastic']) {
-        const at = p => p >= G.from && p <= G.to ? { p, lo: p, hi: p, s: G.at(p)[kind], up: 0, dn: 0, stat: null, syst: null, ref: 'Calculated here', note: null, source: 'calculated', given: 'p' } : null;
-        out.push({ beam, kind, word: `calculated ${kind}`, key: `${beam}|${kind}|calculated`, calc: true, at, points: ROUND.map(at).filter(Boolean) });
-      }
-    }
-    return out;
-  }
+  // how opaque a nucleus is to a beam with `mb` on a nucleon: the chance of an inelastic collision at each distance b
+  // (fm) from its centre, [[b, 1 − exp(−sN T(b))], ...]
+  const veil = (sym, mb) => { const T = thickness(target(sym)); return mids.map((b, i) => [b, 1 - Math.exp(-mb / 10 * T[i])]); };
 
-  // ---- a cross section as a size ----
-  const area = mb => mb / 10;                                   // fm²: a millibarn is a tenth of a square femtometre
-  const radius = mb => Math.sqrt(area(mb) / Math.PI);           // fm, of the disc with that area
+  // ---- a cross section as a length ----
+
   // how far, in cm, a particle goes on average between such collisions in the target's material; null where the
   // target has none here
   function free(sym, mb) {
@@ -146,17 +134,60 @@
     return t && t.density ? t.weight / (NA * t.density * mb * MB) : null;
   }
 
-  // the point of a series nearest x (in the variable `to` gives), if it is within the factor `within` of it
-  function near(points, to, x, within) {
-    let best = null, far = Math.log(within);
-    for (const q of points) {
-      const d = Math.abs(Math.log(to(q.p) / x));
-      if (d <= far) { far = d; best = q; }
-    }
-    return best;
+  // ---- a running mean through measured points ----
+
+  // The mean at each of `at` of points {x, s, up, dn}, in the order of x: the straight line through the points around
+  // it, each weighted by its error (3% of the value besides) and by a Gaussian of its distance, whose width is a share
+  // of the distance to the sixth nearest point and at least `least`. NaN beyond the points, and where the two points on
+  // either side are further apart than gap(x): where nothing was measured there is no mean.
+  function ridge(points, at, least, gap) {
+    if (points.length < 4) return at.map(() => NaN);
+    const w = points.map(p => 1 / (Math.max(p.up, p.dn) ** 2 + (0.03 * p.s) ** 2)), last = points.at(-1).x;
+    return at.map(x => {
+      if (x < points[0].x || x > last) return NaN;
+      const next = points.findIndex(p => p.x >= x);
+      if (next > 0 && points[next].x - points[next - 1].x > gap(x)) return NaN;
+      const far = points.map(p => Math.abs(p.x - x)).sort((a, b) => a - b), h = Math.max(least, 0.55 * far[Math.min(5, far.length - 1)]);
+      let n = 0, nx = 0, nxx = 0, ns = 0, nxs = 0;
+      points.forEach((p, i) => {
+        const d = p.x - x, z = d / h;
+        if (Math.abs(z) > 3.5) return;
+        const k = w[i] * Math.exp(-z * z / 2);
+        n += k; nx += k * d; nxx += k * d * d; ns += k * p.s; nxs += k * d * p.s;
+      });
+      const det = n * nxx - nx * nx;
+      return Math.max(0, det > 1e-12 * n * nxx ? (ns * nxx - nx * nxs) / det : ns / n);
+    });
   }
 
-  return { data: D, KINDS, BEAMS, beams: D.beams, nucleons: D.nucleons, target, targetsOf, series, across, kinetic, momentum, rootS, momentumAt, fit, optical, glauber, calculated, area, radius, free, near };
+  // ---- a slow pion in argon ----
+
+  // The chance that a π⁻ scatters or interacts in liquid argon while it slows down to the lowest energy LArIAT measured
+  // its total hadronic cross section at. `loss` gives its mean energy loss in MeV cm²/g at a kinetic energy in MeV.
+  // LArIAT's bins, the two beam tunes averaged by their errors where both have one: [{T (MeV), cm, chance, error}],
+  // at the edges of the bins, the error taken as common to all of them.
+  function slowing(loss) {
+    const ar = target('Ar'), m = D.beams['pi-'].mass, bins = new Map();
+    for (const s of series('Ar')) if (s.beam === 'pi-' && s.kind === 'total') for (const q of s.points) {
+      const lo = Math.round(1000 * kinetic(q.lo, m)), hi = Math.round(1000 * kinetic(q.hi, m)), e = (q.up + q.dn) / 2;
+      if (!bins.has(lo)) bins.set(lo, { lo, hi, w: 0, s: 0 });
+      const b = bins.get(lo);
+      b.w += 1 / e ** 2; b.s += q.s / e ** 2;
+    }
+    const list = [...bins.values()].sort((a, b) => a.lo - b.lo), out = [{ T: list[0].lo, cm: 0, chance: 0, error: 0 }], per = NA * ar.density / ar.weight * MB;
+    let cm = 0, met = 0, off = 0;
+    for (const b of list) {
+      const step = (b.hi - b.lo) / 20;
+      for (let i = 0; i < 20; i++) {
+        const dx = step / (loss(b.lo + (i + 0.5) * step) * ar.density);
+        cm += dx; met += per * b.s / b.w * dx; off += per / Math.sqrt(b.w) * dx;
+      }
+      out.push({ T: b.hi, cm, chance: 1 - Math.exp(-met), error: off * Math.exp(-met) });
+    }
+    return out;
+  }
+
+  return { data: D, KINDS, BEAMS, beams: D.beams, nucleons: D.nucleons, target, targetsOf, series, across, kinetic, momentum, rootS, momentumAt, fit, optical, glauber, veil, free, ridge, slowing };
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = make;

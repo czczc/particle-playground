@@ -27,7 +27,7 @@ console.log('what there is');
   const by = {};
   for (const s of D.data) by[s.source] = (by[s.source] || 0) + s.points.length;
   ok(D.data.length === 229 && D.points === 6204 && D.targets.length === 29, `${D.data.length} sets, ${D.points} points, ${D.targets.length} targets`);
-  ok(X.targetsOf().flatMap(t => X.series(t.sym)).every(s => !s.calc && s.points.every(q => q.source !== 'calculated')), 'no calculated value is among the measured series');
+  ok(X.targetsOf().flatMap(t => X.series(t.sym)).every(s => s.points.every(q => ['pdg', 'hepdata', 'paper'].includes(q.source))), 'no calculated value is among the measured series');
   ok(by.pdg === 5403 && by.hepdata === 779 && by.paper === 22, `${by.pdg} points of the PDG's files, ${by.hepdata} of HEPData, ${by.paper} of the two papers`);
   let wrong = 0, unsorted = 0, n = 0;
   for (const t of D.targets) for (const s of X.series(t.sym)) {
@@ -95,7 +95,6 @@ console.log('the PDG’s fit of 2016');
 
 console.log('a cross section as a size');
 {
-  ok(near(2 * X.radius(205), 5.109, 1e-3) && X.area(1000) === 100, `205 mb is a disc ${(2 * X.radius(205)).toFixed(2)} fm across; a barn is ${X.area(1000)} fm²`);
   ok(near(Math.PI * 0.8407 ** 2 * 10, 22.2, 2e-3), `a disc with the radius of the proton's charge, 0.8407 fm, is ${(Math.PI * 0.8407 ** 2 * 10).toFixed(1)} mb`);
   const h = X.target('p'), ar = X.target('Ar');
   ok(h.material === 'hydrogen_liquid' && h.density === 0.0708 && near(X.free('p', 205), 1.008 / (6.02214076e23 * 0.0708 * 205e-27), 1e-12) && near(X.free('p', 205), 115.3, 1e-3),
@@ -184,11 +183,8 @@ console.log('what is calculated on a nucleus');
   const pim = X.glauber('pi-', 'Ar').at(20), mean = (18 * X.fit('pi-', 'p').at(20) + (Ar.weight - 18) * X.fit('pi+', 'p').at(20)) / Ar.weight;
   ok(near(pim.nucleon, mean, 1e-12) && near(X.glauber('n', 'Pb').at(100).nucleon, (82 * X.fit('n', 'p').at(100) + (Pb.weight - 82) * X.fit('p', 'p').at(100)) / Pb.weight, 1e-12),
     'a π⁻ on a neutron is taken as a π⁺ on a proton, and a neutron on a neutron as a proton on a proton');
-  const calc = X.calculated('Ar');
-  ok(G.from === 5 && G.to === 1000 && calc.length === 14 && calc.every(s => s.calc && s.points.length === 27 && s.points[0].p === 5 && s.points.at(-1).p === 1000 && s.points.every(q => q.source === 'calculated' && q.up === 0))
-    && calc[8].key === 'p|total|calculated' && near(calc[9].at(20).s, g.inelastic, 1e-12) && calc[9].at(4.9) === null && calc[9].at(1001) === null,
-    `from ${G.from} to ${G.to} GeV/c, for seven beams: ${calc.length} curves on argon of ${calc[0].points.length} points each, marked as calculated`);
-  ok(X.glauber('Lambda', 'C') === null && X.glauber('Sigma-', 'C') === null && X.glauber('p', 'p') === null && X.glauber('p', 'd') === null && X.calculated('p').length === 0 && X.calculated('d').length === 0,
+  ok(G.from === 5 && G.to === 1000 && X.BEAMS.filter(b => X.glauber(b, 'Ar')).length === 7, `from ${G.from} to ${G.to} GeV/c, for seven beams`);
+  ok(X.glauber('Lambda', 'C') === null && X.glauber('Sigma-', 'C') === null && X.glauber('p', 'p') === null && X.glauber('p', 'd') === null,
     'none for Λ or Σ⁻, which the fit does not have on both nucleons, and none on a nucleon or the deuteron');
 
   // against what was measured between 5 GeV/c and 1 TeV/c: for each measured set the mean of measured / calculated, weighted by the errors
@@ -228,10 +224,32 @@ console.log('what is calculated on a nucleus');
     `between ${G.from} GeV/c and √s = 5 GeV, measured / fit on a nucleon (points good to 5%): ${off.map(([who, r, n]) => `${who} ${r.toFixed(3)} (${n})`).join(', ')}`);
 }
 
-console.log('the nearest point');
+console.log('how opaque a nucleus is');
 {
-  const s = one('p', 'pi+', 'total'), q = X.near(s.points, p => p, 0.2774, 1.1);
-  ok(q && near(q.p, 0.2774, 2e-3) && X.near(s.points, p => p, 5e4, 1.1) === null, `near 277.4 MeV/c: ${q.s} mb at ${q.p} GeV/c; within 10% of 50 TeV/c there is none`);
+  const sum = sym => X.veil(sym, 39.06).reduce((a, [b, c]) => a + 2 * Math.PI * b * 0.1 * c, 0) * 10, pb = X.veil('Pb', 39), kaon = X.veil('C', X.glauber('K+', 'C').at(20).nucleon)[0][1], anti = X.veil('C', X.glauber('pbar', 'C').at(20).nucleon)[0][1];
+  ok(near(sum('Ar'), X.optical('Ar', 39.06).inelastic, 1e-9) && pb[0][1] > 0.999 && pb.every(([, c], i) => !i || c <= pb[i - 1][1]) && pb.at(-1)[1] < 1e-6, `summed over its area the opacity of argon is its inelastic cross section, ${sum('Ar').toFixed(1)} mb; lead is black in the middle and lets all through far out`);
+  // the oscillator density in closed form: along the axis 5 A / (9 π a²) nucleons per fm², with a² = 6 r²/13 of the measured radius
+  const axis = 5 * 12.011 / (9 * Math.PI * 6 / 13 * X.target('C').radius ** 2), through = beam => 1 - Math.exp(-X.glauber(beam, 'C').at(20).nucleon / 10 * axis);
+  ok(near(kaon, through('K+'), 1e-3) && near(anti, through('pbar'), 1e-3), `as the closed form has it, through the middle of carbon at 20 GeV/c ${(100 * kaon).toFixed(1)}% of K⁺ and ${(100 * anti).toFixed(1)}% of p̄ interact`);
+}
+
+console.log('the ridges');
+{
+  const flat = Array.from({ length: 40 }, (_, i) => ({ x: i / 10, s: 3 + i / 5, up: 0.1, dn: 0.1 })), at = [0, 1.23, 3.9];
+  ok(X.ridge(flat, at, 0.01, () => 1).every((v, i) => near(v, 3 + 2 * at[i], 1e-9)) && X.ridge(flat, [-0.1, 4], 0.01, () => 1).every(Number.isNaN) && X.ridge(flat.filter(p => p.x < 1 || p.x > 2), [1.5], 0.01, () => 0.5).every(Number.isNaN),
+    'the running mean of points on a line is the line; there is none beyond the points or in a gap');
+  const w = X.across('w', 'pi+', 'p'), get = kind => X.series('p').find(s => s.beam === 'pi+' && s.kind === kind).points.map(p => ({ ...p, x: w.to(p.p) })), mean = (kind, x) => X.ridge(get(kind), [x], 0.003, () => 0.075)[0];
+  ok(near(mean('total', 1.215), 197, 0.02) && Number.isNaN(mean('elastic', 1.215)) && near(mean('elastic', 1.3) / mean('total', 1.3), 1, 0.06), `π⁺p at the Δ(1232): ${mean('total', 1.215).toFixed(0)} mb, with no elastic mean where nothing was measured; at 1.3 GeV elastic / total is ${(mean('elastic', 1.3) / mean('total', 1.3)).toFixed(3)}`);
+}
+
+console.log('a slow pion in argon');
+{
+  const S = require('../../stopping-power/core.js')(await get('/api/stopping-power/materials')), loss = S.losses(S.particle('pi'), S.find('argon_liquid')), P = X.slowing(T => loss(T).total), at = T => P.find(d => d.T === T);
+  ok(P.length === 13 && P[0].T === 100 && P.at(-1).T === 700 && P.every((d, i) => !i || (d.chance > P[i - 1].chance && d.cm > P[i - 1].cm)), 'from LArIAT’s lowest energy, 100 MeV, to its highest, 700 MeV, in twelve bins');
+  ok(near(at(200).chance, 0.74, 5e-3) && near(at(200).error, 0.017, 0.05) && near(at(200).cm, 43.7, 5e-3), `a π⁻ of 200 MeV: ${(100 * at(200).chance).toFixed(1)} ± ${(100 * at(200).error).toFixed(1)}% scatter or interact in the ${at(200).cm.toFixed(1)} cm before 100 MeV`);
+  const range = S.ranger(S.particle('pi'), S.find('argon_liquid'));
+  ok(near(at(200).cm, (range.range(200) - range.range(100)) / 1.396, 1e-3), 'the length is the difference of Stopping Power’s ranges');
+  ok(near(at(150).chance, 1 - Math.exp(-6.02214076e23 * 1.396 / 39.948 * 1460e-27 * at(150).cm), 1e-9), 'the first bin by hand, 1460 mb');
 }
 
 console.log(bad ? `${bad} check${bad > 1 ? 's' : ''} FAILED` : 'all checks passed');

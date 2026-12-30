@@ -1,474 +1,373 @@
 /* Hadron Cross Sections: the page. What is worked out is core.js (window.HXS); this file asks, draws and writes.
-   The chart is every measured point of the beams and the target chosen, and on a nucleus the cross sections
-   core.js calculates, as dashed curves. The wall above it paints, for the measurements nearest the chart's
-   crosshair, each cross section as a disc of that area, and a calculated one as a dotted ring. */
-(function () {
+   Two views:
+     nucleons   a beam and its partner on a proton, neutron or deuteron, one upwards and one downwards from a common
+                axis: the elastic part before the total, as ridges through the measured points
+     nuclei     a beam on the nuclei from helium to uranium: how opaque each is, its cross section against the mass
+                number and the momentum, and for argon how likely a slow pion is to interact */
+(() => {
   'use strict';
-  const X = window.HXS, $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
-  // a colour for each beam, in a fixed order (style.css has them); the neutron is the ink
-  const COLOUR = { 'pi+': 1, 'pi-': 2, 'K+': 3, 'K-': 4, p: 5, pbar: 6, n: 0, Lambda: 7, 'Sigma-': 8 };
-  // marks for each thing counted, [shape, hollow]: where a target has it under several of the papers' words, or
-  // several channels, they take the marks in turn
-  const MARKS = { total: [['circle', false], ['square', false]], elastic: [['circle', true]], inelastic: [['up', false], ['down', false], ['diamond', false]],
-    part: [['diamond', true], ['square', true], ['down', true], ['cross', true]] };
-  const KIND = { total: 'total', elastic: 'elastic', inelastic: 'inelastic', part: 'one channel of the inelastic' };
-  const LIQUID = { hydrogen_liquid: 'liquid hydrogen', deuterium_liquid: 'liquid deuterium', helium_liquid: 'liquid helium', oxygen_liquid: 'liquid oxygen', argon_liquid: 'liquid argon', carbon_graphite_C: 'graphite' };
-  const AXIS = { p: ['beam momentum', 'GeV/c'], T: ['kinetic energy', 'GeV'], w: ['centre-of-mass energy √s', 'GeV'] };
-  const WITHIN = 1.1;           // a measurement counts as "at" the crosshair within this factor of it
-  const LISTED = 600;           // rows of the table of points at most
-  const L = 58, R = 14, T = 12, B = 44;
-  const state = { target: 'p', want: new Set(['pi+', 'pi-']), asked: new Set(['pi+', 'pi-']), kinds: new Set(X.KINDS), fit: true, axis: 'p', xlog: true, ylog: true, zoom: null, pick: null };
-  let drawn = null;             // what the chart shows now: {list, x, y, full, sx, sy, px, py, points, W, H}
+  const X = window.HXS, $ = s => document.querySelector(s), INK = '#2a2140';
 
   // ---- words and numbers ----
 
-  const el = (tag, attrs = {}, ...kids) => {
-    const node = attrs.svg ? document.createElementNS(NS, tag) : document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) if (k !== 'svg' && v !== null && v !== false && v !== undefined) node.setAttribute(k, v);
-    node.append(...kids);
-    return node;
-  };
-  const g = (tag, attrs, ...kids) => el(tag, { ...attrs, svg: true }, ...kids);
-  const sup = n => String(n).replace(/[-0-9]/g, c => '⁻⁰¹²³⁴⁵⁶⁷⁸⁹'['-0123456789'.indexOf(c)]);
-  function fig(x, n = 4) {
-    if (x === null || !Number.isFinite(x)) return '–';
-    if (x === 0) return '0';
-    const a = Math.abs(x);
-    if (a >= 1e5 || a < 1e-3) { const [m, e] = x.toExponential(n - 1).split('e'); return `${+m}×10${sup(+e)}`; }
-    return String(+x.toPrecision(n));
-  }
-  // a momentum or an energy in GeV, in the unit that reads best
-  function gev(v, per = '', n = 4) {
-    const [div, unit] = v >= 1e6 ? [1, 'GeV'] : v >= 1e3 ? [1e3, 'TeV'] : v >= 1 ? [1, 'GeV'] : [1e-3, 'MeV'];
-    return `${fig(v / div, n)} ${unit}${per}`;
-  }
-  const length = cm => cm >= 1e5 ? `${fig(cm / 1e5, 3)} km` : cm >= 100 ? `${fig(cm / 100, 3)} m` : `${fig(cm, 3)} cm`;
-  const millibarn = mb => mb >= 1000 ? `${fig(mb / 1000, 4)} b` : `${fig(mb, 4)} mb`;
   const label = beam => X.beams[beam].label;
-  const named = s => `${label(s.beam)} ${s.word}`;
-  const list = words => words.length < 2 ? words.join('') : `${words.slice(0, -1).join(', ')} and ${words.at(-1)}`;
-  const target = () => X.target(state.target);
-  const nucleon = () => state.target in X.nucleons;
-  const onWhat = () => { const t = target(); return t.z && state.target !== 'p' && state.target !== 'd' ? `${t.name}` : `a ${t.name}`; };
-  const stuff = () => { const t = target(); return t.material ? LIQUID[t.material] || t.name : null; };
-  // a measurement with its errors, all to the decimals that give the smallest error two figures
-  function measured(q) {
-    const parts = q.stat && q.syst ? [[...q.stat, ' (stat)'], [...q.syst, ' (syst)']] : [[q.up, q.dn, '']];
-    const least = Math.min(...parts.flatMap(e => [e[0], e[1]]).filter(e => e > 0));
-    if (!Number.isFinite(least)) return fig(q.s, 4);
-    const places = Math.min(8, Math.max(0, 1 - Math.floor(Math.log10(least)))), f = v => v.toFixed(places);
-    return f(q.s) + parts.map(([up, dn, what]) => (f(up) === f(dn) ? ` ± ${f(up)}` : ` +${f(up)} −${f(dn)}`) + what).join('');
+  const escape = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const barns = v => v >= 1000 ? `${(v / 1000).toPrecision(3)} b` : `${v >= 100 ? Math.round(v) : +v.toPrecision(3)} mb`;
+  const energy = (E, digits = 3) => { const [v, unit] = E < 1 ? [E * 1e3, 'MeV'] : E < 1e3 ? [E, 'GeV'] : E < 1e6 ? [E / 1e3, 'TeV'] : [E / 1e6, 'PeV']; return `${+v.toPrecision(digits)} ${unit}`; };
+  const errors = p => p.up === p.dn ? `± ${+p.up.toPrecision(2)}` : `+ ${+p.up.toPrecision(2)} − ${+p.dn.toPrecision(2)}`;
+  // a reference short enough for a chart: before its address in HEPData or on arXiv
+  const paper = p => p.ref.split(' · ')[0];
+
+  // ---- drawing ----
+
+  const evenly = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+  const steps = (a, b, n) => evenly(Math.log(a), Math.log(b), n).map(Math.exp).map(v => Math.min(b, Math.max(a, v)));
+  const round = (top, most = 5) => { const s = 10 ** Math.floor(Math.log10(top)); return [s / 5, s / 2, s, s * 2, s * 5].find(v => top / v <= most) || s * 5; };
+  function line(points) {                // broken where a point is null
+    let d = '', pen = false;
+    for (const p of points) { if (!p) { pen = false; continue; } d += `${pen ? 'L' : 'M'}${p[0].toFixed(1)} ${p[1].toFixed(1)}`; pen = true; }
+    return d;
   }
-
-  // ---- marks ----
-
-  function shape(name, x, y, r) {
-    const f = v => v.toFixed(1);
-    switch (name) {
-      case 'circle': return `M${f(x - r)} ${f(y)}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`;
-      case 'up': return `M${f(x)} ${f(y - 1.25 * r)}L${f(x + 1.15 * r)} ${f(y + 0.85 * r)}L${f(x - 1.15 * r)} ${f(y + 0.85 * r)}Z`;
-      case 'down': return `M${f(x)} ${f(y + 1.25 * r)}L${f(x + 1.15 * r)} ${f(y - 0.85 * r)}L${f(x - 1.15 * r)} ${f(y - 0.85 * r)}Z`;
-      case 'diamond': return `M${f(x)} ${f(y - 1.35 * r)}L${f(x + 1.35 * r)} ${f(y)}L${f(x)} ${f(y + 1.35 * r)}L${f(x - 1.35 * r)} ${f(y)}Z`;
-      case 'square': return `M${f(x - r)} ${f(y - r)}h${2 * r}v${2 * r}h${-2 * r}Z`;
-      default: return `M${f(x - r)} ${f(y - r)}L${f(x + r)} ${f(y + r)}M${f(x - r)} ${f(y + r)}L${f(x + r)} ${f(y - r)}`;
-    }
+  function choice(where, name, items, on) {
+    $(where).innerHTML = items.map(([v, html]) => `<label><input type="radio" name="${name}" id="${name}-${v}" value="${v}"${v === on ? ' checked' : ''}><span>${html}</span></label>`).join('');
   }
-  // how a series looks: its beam's colour, and the mark of what it counts
-  // a calculated one is a dashed line instead, long dashes for the total and dots for the inelastic
-  function look(s, all) {
-    if (s.calc) return { colour: COLOUR[s.beam], line: s.kind };
-    const words = [...new Set(all.filter(a => a.kind === s.kind && !a.calc).map(a => a.word))], marks = MARKS[s.kind];
-    const [mark, hollow] = marks[words.indexOf(s.word) % marks.length];
-    return { colour: COLOUR[s.beam], mark, hollow };
-  }
-  const sample = k => k.line
-    ? g('svg', { class: 'line', viewBox: '0 0 30 16', 'aria-hidden': 'true' }, g('line', { class: `calc ${k.line} c${k.colour}`, x1: 1, x2: 29, y1: 8, y2: 8 }))
-    : g('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' },
-      g('path', { class: `marks c${k.colour} ${k.hollow ? 'hollow' : `f${k.colour}`}`, d: shape(k.mark, 8, 8, 4.6), 'stroke-width': 1.5 }));
-
-  // ---- what is shown ----
-
-  let all = [];                 // every series of the target: the measured ones, then on a nucleus the calculated ones
-  const shown = () => all.filter(s => beams().has(s.beam) && state.kinds.has(s.kind) && (!s.calc || state.fit));
-  function beams() {            // the beams ticked that the target has; all it has, if none of those ticked is among them
-    const has = new Set(all.map(s => s.beam)), mine = [...state.want].filter(b => has.has(b));
-    return new Set(mine.length || state.want.size === 0 ? mine : has);
-  }
-
-  // ---- axes ----
-
-  const step125 = raw => { const p = 10 ** Math.floor(Math.log10(raw)), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; };
-  const scale = (log, lo, hi) => log
-    ? { f: v => Math.log(v / lo) / Math.log(hi / lo), inv: f => lo * (hi / lo) ** f }
-    : { f: v => (v - lo) / (hi - lo), inv: f => lo + f * (hi - lo) };
-  function linearTicks(lo, hi, about = 6) {
-    const step = step125((hi - lo) / about), out = [];
-    for (let v = Math.ceil(lo / step - 1e-9) * step; v <= hi + step * 1e-9; v += step) out.push(Math.abs(v) < step * 1e-9 ? 0 : +v.toPrecision(12));
-    return out;
-  }
-  function ticks(lo, hi, log, room) {
-    if (!log) return linearTicks(lo, hi, room);
-    const out = [], decades = Math.log10(hi / lo), every = Math.max(1, Math.ceil(decades / room));
-    for (let e = Math.floor(Math.log10(lo) - 1e-9); 10 ** e <= hi * 1.0001; e++)
-      for (const m of decades <= 3.01 ? [1, 2, 5] : [1]) { const v = +(10 ** e * m).toPrecision(12); if (v >= lo * 0.9999 && v <= hi * 1.0001 && (decades <= 3.01 || e % every === 0)) out.push(v); }
-    return out.length >= 2 ? out : linearTicks(lo, hi, room);
-  }
-  function bounds(lo, hi, log) {            // a little room around what is drawn
-    if (!(hi > lo)) return log ? [lo / 1.3, hi * 1.3] : [lo - Math.abs(lo) * 0.2 - 1e-9, hi + Math.abs(hi) * 0.2 + 1e-9];
-    if (log) { const pad = (hi / lo) ** 0.04; return [lo / pad, hi * pad]; }
-    const pad = (hi - lo) * 0.04;
-    return [lo - pad, hi + pad];
-  }
-
-  // ---- the chart ----
-
-  const svg = $('#plot');
-  function draw() {
-    const visible = shown(), [what, unit] = AXIS[state.axis];
-    const W = Math.max(320, Math.round(svg.parentElement.clientWidth)), H = Math.round(Math.min(500, Math.max(300, W * 0.56)));
-    svg.replaceChildren();
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    $('#legend').replaceChildren();
-    $('#whole').hidden = !state.zoom;
-    drawn = null;
-    const who = [...new Set(visible.map(s => s.beam))].map(label);
-    $('#caption').textContent = visible.length ? `Cross sections of ${list(who)} on ${onWhat()} in millibarns against ${what}${visible.some(s => s.calc) ? '. Dashed curves are calculated' : ''}` : 'Tick a beam and a reaction to draw its measurements.';
-    if (!visible.length) { state.pick = null; read(); numbers(); return; }
-
-    for (const s of visible) {
-      const to = X.across(state.axis, s.beam, state.target).to;
-      s.to = to; s.look = look(s, all);
-      for (const q of s.points) { q.x = to(q.p); q.xlo = to(q.lo); q.xhi = to(q.hi); }
-    }
-    const xs = visible.flatMap(s => s.points.map(q => q.x));
-    const full = bounds(Math.min(...xs), Math.max(...xs), state.xlog);
-    if (!state.xlog) full[0] = Math.max(0, full[0]);
-    const x = state.zoom ? [Math.max(full[0], state.zoom[0]), Math.min(full[1], state.zoom[1])] : full;
-    const inside = visible.flatMap(s => s.points.filter(q => q.x >= x[0] && q.x <= x[1]).map(q => ({ q, s })));
-    if (!inside.length) { $('#caption').textContent += '. No measurement in this range.'; state.pick = null; read(); numbers(); return; }
-    // up the chart: the points and their error bars, a bar counting for no more than a factor of two from its point
-    const y = bounds(Math.min(...inside.map(i => Math.max(i.q.s - i.q.dn, i.q.s / 2))), Math.max(...inside.map(i => Math.min(i.q.s + i.q.up, i.q.s * 2))), state.ylog);
-    if (!state.ylog) y[0] = Math.max(0, y[0]);
-    const sx = scale(state.xlog, x[0], x[1]), sy = scale(state.ylog, y[0], y[1]);
-    const px = v => L + (W - L - R) * sx.f(v), py = v => H - B - (H - T - B) * sy.f(v);
-    for (const i of inside) { i.X = px(i.q.x); i.Y = py(i.q.s); }
-    inside.sort((a, b) => a.q.x - b.q.x);
-    drawn = { list: visible, x, y, full, sx, sy, px, py, points: inside, W, H };
-
-    const grid = g('g', {}), text = g('g', { 'aria-hidden': 'true' });
-    for (const v of ticks(y[0], y[1], state.ylog, 6)) {
-      grid.append(g('line', { class: 'grid', x1: L, x2: W - R, y1: py(v), y2: py(v) }));
-      text.append(g('text', { x: L - 8, y: py(v) + 4, 'text-anchor': 'end' }, fig(v, 3)));
-    }
-    let last = -Infinity;
-    for (const v of ticks(x[0], x[1], state.xlog, W / 90)) {
-      grid.append(g('line', { class: 'grid', x1: px(v), x2: px(v), y1: T, y2: H - B }));
-      const words = fig(v, 3), half = words.length * 3.6;
-      if (px(v) - half < last + 8) continue;               // a label that would run into the one before is left out
-      last = px(v) + half;
-      text.append(g('text', { x: px(v), y: H - B + 18, 'text-anchor': px(v) > W - R - 24 ? 'end' : px(v) < L + 16 ? 'start' : 'middle' }, words));
-    }
-    text.append(g('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle' }, `${what}, ${unit}`));
-    text.append(g('text', { x: 13, y: (T + H - B) / 2, 'text-anchor': 'middle', transform: `rotate(-90 13 ${(T + H - B) / 2})` }, 'cross section, mb'));
-    svg.append(g('defs', {}, g('clipPath', { id: 'inside' }, g('rect', { x: L, y: T, width: W - L - R, height: H - T - B }))),
-      grid, g('rect', { class: 'frame', x: L, y: T, width: W - L - R, height: H - T - B }), text);
-
-    const plot = g('g', { 'clip-path': 'url(#inside)' });
-    let fitted = false;
-    for (const s of visible) {
-      const F = state.fit && s.kind === 'total' && nucleon() ? X.fit(s.beam, state.target) : null;
-      if (!F) continue;
-      const a = Math.max(s.to(F.from), x[0]), b = x[1], from = X.across(state.axis, s.beam, state.target).from;
-      if (b <= a) continue;
-      const fa = sx.f(a), fb = sx.f(b), d = [];
-      for (let i = 0; i <= 120; i++) { const v = sx.inv(fa + (fb - fa) * i / 120); d.push(`${i ? 'L' : 'M'}${px(v).toFixed(1)} ${py(F.at(from(v))).toFixed(1)}`); }
-      plot.append(g('path', { class: `fit c${s.look.colour}`, d: d.join('') }));
-      fitted = true;
-    }
-    const r = W < 520 ? 2.3 : 2.8;
-    for (const s of visible) {
-      const bars = [], marks = [], k = s.look;
-      if (s.calc) {             // a curve through its points, the whole of it: the chart's frame cuts it
-        plot.append(g('path', { class: `calc ${k.line} c${k.colour}`, d: s.points.map((q, i) => `${i ? 'L' : 'M'}${px(q.x).toFixed(1)} ${py(q.s).toFixed(1)}`).join('') }));
-        continue;
-      }
-      for (const q of s.points) {
-        if (q.x < x[0] || q.x > x[1]) continue;
-        const X0 = px(q.x), Y0 = py(q.s), top = py(Math.min(y[1], q.s + q.up)), low = py(Math.max(y[0], q.s - q.dn));
-        if (low - top > 1) bars.push(`M${X0.toFixed(1)} ${top.toFixed(1)}V${low.toFixed(1)}`);
-        if (q.xhi > q.xlo) { const a = px(Math.max(x[0], q.xlo)), b = px(Math.min(x[1], q.xhi)); if (b - a > 2 * r) bars.push(`M${a.toFixed(1)} ${Y0.toFixed(1)}H${b.toFixed(1)}`); }
-        marks.push(shape(k.mark, X0, Y0, r));
-      }
-      if (bars.length) plot.append(g('path', { class: `bars c${k.colour}`, d: bars.join('') }));
-      if (marks.length) plot.append(g('path', { class: `marks c${k.colour} ${k.hollow ? 'hollow' : `f${k.colour}`}`, d: marks.join('') }));
-      $('#legend').append(el('li', {}, sample(k), named(s), el('small', {}, `${s.points.length} point${s.points.length > 1 ? 's' : ''}`)));
-    }
-    // the curves of a kind share one entry: the colour is the beam's, as on its points and beside its name above
-    for (const kind of ['total', 'inelastic']) if (visible.some(s => s.calc && s.kind === kind))
-      $('#legend').append(el('li', {}, g('svg', { class: 'line', viewBox: '0 0 30 16', 'aria-hidden': 'true' }, g('line', { class: `calc ${kind}`, stroke: 'currentColor', x1: 1, x2: 29, y1: 8, y2: 8 })), `calculated ${kind}`));
-    if (fitted) $('#legend').append(el('li', {}, g('svg', { class: 'line', viewBox: '0 0 30 16', 'aria-hidden': 'true' }, g('line', { class: 'fit', stroke: 'currentColor', x1: 1, x2: 29, y1: 8, y2: 8 })), 'PDG fit of 2016'));
-    svg.append(plot, g('rect', { class: 'band', id: 'band', y: T, height: H - T - B, visibility: 'hidden' }),
-      g('line', { class: 'cross', id: 'cross', y1: T, y2: H - B, visibility: 'hidden' }), g('circle', { class: 'picked', id: 'picked', r: r + 4, visibility: 'hidden' }));
-
-    if (!state.pick || !inside.some(i => i.q === state.pick.q)) {        // to begin with: the highest point of the first series, a measured one if there is one
-      const lead = visible.find(s => !s.calc) || visible[0], first = inside.filter(i => i.s === lead);
-      state.pick = (first.length ? first : inside).reduce((a, b) => b.q.s > a.q.s ? b : a);
-    } else state.pick = inside.find(i => i.q === state.pick.q);
-    read();
-    numbers();
-  }
-
-  // ---- the reading at the crosshair: the picked point, and beside it the nearest of each other series ----
-
-  function readings() {
-    if (!drawn || !state.pick) return [];
-    const at = state.pick.q.x;
-    // of every series drawn, its measurement nearest the crosshair; `far` where that is more than 10% away. A
-    // calculated series is worked out at the crosshair itself, and left out where that is outside its range
-    return drawn.list.map(s => {
-      if (s.calc && s !== state.pick.s) {
-        const q = s.at(X.across(state.axis, s.beam, state.target).from(at));
-        return q && { s, q: Object.assign(q, { x: at }), far: false };
-      }
-      const q = s === state.pick.s ? state.pick.q : X.near(s.points, s.to, at, Infinity);
-      return { s, q, far: Math.abs(Math.log(q.x / at)) > Math.log(WITHIN) };
-    }).filter(Boolean);
-  }
-  // where a measurement is, in the chart's own variable
-  const spot = q => state.axis === 'p' ? gev(q.x, '/c') : state.axis === 'T' ? gev(q.x) : `√s = ${gev(q.x)}`;
-  // where the crosshair is, in the chart's own variable
-  const where = () => state.axis === 'p' ? gev(state.pick.q.x, '/c') : state.axis === 'T' ? `a kinetic energy of ${gev(state.pick.q.x)}` : `√s = ${gev(state.pick.q.x)}`;
-  function read() {
-    const head = $('#read').tHead, body = $('#read').tBodies[0], cross = $('#cross'), ring = $('#picked');
-    head.replaceChildren(); body.replaceChildren();
-    $('#read-note').textContent = '';
-    if (!drawn || !state.pick) { $('#at').textContent = 'Nothing is drawn.'; wall([]); return; }
-    const pick = state.pick, got = readings(), mat = stuff();
-    cross.setAttribute('x1', pick.X); cross.setAttribute('x2', pick.X); cross.setAttribute('visibility', 'visible');
-    ring.setAttribute('cx', pick.X); ring.setAttribute('cy', pick.Y); ring.setAttribute('visibility', 'visible');
-    $('#at').textContent = `${named(pick.s)} on ${onWhat()} at ${where()}: ${measured(pick.q)} mb`;
-    head.append(el('tr', {}, ...['Beam and reaction', 'Momentum', 'Kinetic energy', nucleon() ? '√s' : null, 'Cross section, mb', 'As an area', mat ? `A collision every` : null, 'From']
-      .filter(Boolean).map(h => el('th', { scope: 'col', class: h === '√s' ? 'asis' : null }, h))));
-    for (const { s, q, far } of got) {
-      const m = X.beams[s.beam].mass, bin = q.hi > q.lo ? `, bin ${gev(q.lo, '/c')} to ${gev(q.hi, '/c')}` : '', free = X.free(state.target, q.s);
-      body.append(el('tr', { class: far ? 'far' : null },
-        el('th', { scope: 'row' }, sample(s.look), named(s)),
-        el('td', {}, gev(q.p, '/c') + bin),
-        el('td', {}, gev(X.kinetic(q.p, m))),
-        nucleon() ? el('td', {}, gev(X.rootS(q.p, m, X.nucleons[state.target]))) : '',
-        el('td', {}, measured(q)),
-        el('td', {}, `${fig(X.area(q.s), 3)} fm², ${fig(2 * X.radius(q.s), 3)} fm across`),
-        mat ? el('td', {}, `${length(free)} of ${mat}`) : '',
-        el('td', { class: 'words' }, q.ref + (q.given === 'T' ? '. Given as kinetic energy' : '') + (q.note ? `. ${q.note}` : ''))));
-    }
-    const away = got.filter(r => r.far).map(r => named(r.s));
-    if (away.length) $('#read-note').textContent = `No measurement within 10% of the crosshair for ${list(away)}. The faint row${away.length > 1 ? 's are their' : ' is its'} nearest one${away.length > 1 ? 's' : ''}.`;
-    wall(got);
-  }
-
-  // ---- the wall: each reading as a disc of its area ----
-
-  const board = $('#board');
-  function wall(got) {
-    const W = Math.max(300, Math.round(board.parentElement.clientWidth)), narrow = W < 520, rowH = narrow ? 220 : 300, pad = narrow ? 14 : 26, gap = narrow ? 14 : 30, foot = 50, top = 18;
-    board.replaceChildren();
-    if (!got.length) {
-      board.setAttribute('viewBox', `0 0 ${W} ${rowH}`);
-      board.append(g('text', { class: 'none', x: W / 2, y: rowH / 2, 'text-anchor': 'middle' }, 'Nothing to draw yet.'));
-      $('#board-cap').textContent = 'Tick a beam to draw its targets.';
-      return;
-    }
-    const by = new Map();
-    for (const r of got) { if (!by.has(r.s.beam)) by.set(r.s.beam, []); by.get(r.s.beam).push(r); }
-    const groups = [...by.values()].map(rows => rows.sort((a, b) => b.q.s - a.q.s));
-    const biggest = Math.max(...got.map(r => r.q.s)), rmax = X.radius(biggest), across = rows => 2 * X.radius(rows[0].q.s);
-    // the door: a square of a round area, the largest that is no wider than the largest disc
-    const door = [10000, 1000, 100, 10, 1].find(a => Math.sqrt(X.area(a)) <= 2 * rmax) || 1, side = Math.sqrt(X.area(door));
-    const tall = (rowH - top - foot) / (2 * rmax), column = Math.max(86, side * tall);       // the door's column also holds the scale
-    // the beams in one row, or on a narrow screen in two or three where that lets everything be drawn much larger
-    function plan(n) {
-      const per = Math.ceil(groups.length / n), lines = [];
-      for (let i = 0; i < groups.length; i += per) lines.push(groups.slice(i, i + per));
-      const room = (line, i) => W - 2 * pad - gap * line.length - (i ? 0 : column);
-      return { lines, room, k: Math.min(tall, ...lines.map((line, i) => room(line, i) / line.reduce((sum, rows) => sum + across(rows), 0))) };     // k: pixels in a femtometre
-    }
-    let best = plan(1);
-    if (narrow) for (const n of [2, 3]) { const more = groups.length >= 2 * n && plan(n); if (more && more.k > best.k * 1.3) best = more; }
-    const { lines, room, k } = best, H = rowH * lines.length;
-    board.setAttribute('viewBox', `0 0 ${W} ${H}`);
-    lines.forEach((line, i) => {
-      const base = i * rowH, mid = base + top + (rowH - top - foot) / 2;
-      const slack = (room(line, i) - line.reduce((sum, rows) => sum + across(rows), 0) * k) / (line.length + (i ? 0 : 1));
-      let x = pad + slack / 2;
-      if (!i) {           // the door, with its brace, and under it the scale
-        const d = side * k, dx = x + (column - d) / 2, dy = mid - d / 2;
-        board.append(g('path', { class: 'door', d: `M${dx} ${dy}h${d}v${d}h${-d}ZM${dx} ${dy}l${d} ${d}M${dx + d} ${dy}l${-d} ${d}` }),
-          g('text', { x: dx + d / 2, y: dy - 6 < 12 ? dy + d + 15 : dy - 6, 'text-anchor': 'middle' }, door >= 1000 ? `${door / 1000} b` : `${door} mb`));
-        const bar = [20, 10, 5, 2, 1, 0.5, 0.2, 0.1].find(f => f * k <= 44) || 0.1;
-        board.append(g('line', { class: 'bar', x1: x, x2: x + bar * k, y1: rowH - 14, y2: rowH - 14 }), g('text', { x: x + bar * k + 6, y: rowH - 10 }, `${bar} fm`));
-        x += column + gap + slack;
-      }
-      for (const rows of line) {
-        const r0 = across(rows) * k / 2, cx = x + r0;
-        // each disc in its beam's colour, as on the chart, with a pale edge; one from further off than 10% is faint, its edge broken
-        // a calculated one is a dotted ring, with nothing painted
-        for (const row of rows) {
-          const at = { cx, cy: mid, r: Math.max(0.6, X.radius(row.q.s) * k) };
-          if (row.s.calc) { board.append(g('circle', { ...at, class: 'under' }), g('circle', { ...at, class: 'ring' })); continue; }
-          if (row.far) board.append(g('circle', { ...at, class: 'pale' }));            // so that a faint disc is a tint of its own colour, not of the wall's red
-          board.append(g('circle', { ...at, class: `disc f${COLOUR[row.s.beam]}${row.far ? ' far' : ''}` }), g('circle', { ...at, class: 'under' }), g('circle', { ...at, class: `edge${row.far ? ' far' : ''}` }));
-        }
-        const top = rows.find(r => !r.s.calc) || rows[0];           // the number under a beam: its largest measured one, if it has one
-        board.append(g('text', { class: 'who', x: cx, y: base + rowH - foot + 26, 'text-anchor': 'middle' }, label(top.s.beam)),
-          g('text', { x: cx, y: base + rowH - foot + 42, 'text-anchor': 'middle' }, narrow && line.length > 3 ? '' : top.far ? `${narrow ? '' : 'at '}${spot(top.q)}` : millibarn(top.q.s)));
-        x += 2 * r0 + gap + slack;
-      }
+  function drive(svg, move, step) {
+    const at = e => { const r = svg.getBoundingClientRect(); move(e.clientX - r.left, e.clientY - r.top); };
+    svg.addEventListener('pointermove', at);
+    svg.addEventListener('pointerdown', at);
+    if (step) svg.addEventListener('keydown', e => {
+      const k = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+      if (k) { e.preventDefault(); step(k * (e.shiftKey ? 5 : 1)); }
     });
-    const said = groups.map(rows => `${label(rows[0].s.beam)}: ${rows.map(r => `${r.s.word} ${millibarn(r.q.s)}${r.far ? ` (nearest, at ${spot(r.q)})` : ''}`).join(', ')}`);
-    $('#board-cap').textContent = `On ${onWhat()} near ${where()}. ${said.join('. ')}. The square is ${door >= 1000 ? `${door / 1000} b` : `${door} mb`} with sides of ${fig(side, 3)} fm.`;
   }
-
-  // ---- the points in view, as a table ----
-
-  function numbers() {
-    const box = $('.numbers'), head = $('#numbers').tHead, body = $('#numbers').tBodies[0];
-    head.replaceChildren(); body.replaceChildren();
-    box.hidden = !drawn;
-    if (!drawn) return;
-    const n = drawn.points.length;
-    $('#numbers-note').textContent = n > LISTED ? `${n} points in view. The ${LISTED} of lowest momentum are listed.` : `${n} point${n > 1 ? 's' : ''} in view.`;
-    if (!box.open) return;
-    head.append(el('tr', {}, ...['Beam and reaction', 'Momentum, GeV/c', 'Kinetic energy, GeV', 'Cross section, mb', '+', '−', 'From'].map(h => el('th', { scope: 'col' }, h))));
-    for (const { q, s } of [...drawn.points].sort((a, b) => a.q.p - b.q.p).slice(0, LISTED))
-      body.append(el('tr', {}, el('th', { scope: 'row' }, named(s)), el('td', {}, fig(q.p, 6)), el('td', {}, fig(X.kinetic(q.p, X.beams[s.beam].mass), 6)),
-        el('td', {}, fig(q.s, 5)), el('td', {}, s.calc ? '–' : fig(q.up, 3)), el('td', {}, s.calc ? '–' : fig(q.dn, 3)), el('td', { class: 'words' }, q.ref)));
-  }
-  $('.numbers').addEventListener('toggle', numbers);
-
-  // ---- the controls ----
-
-  // the one tick for what is not a measurement: on a nucleon the PDG's fit, on a nucleus the calculation
-  function fitted() {
-    const calc = all.some(s => s.calc), G = X.data.glauber;
-    $('#fit-row').hidden = !(calc || nucleon() && shown().some(s => s.kind === 'total' && X.fit(s.beam, state.target)));
-    $('#fit-what').textContent = calc ? `calculated from ${gev(G.from, '/c')} to ${gev(G.to, '/c')}` : 'PDG fit above √s = 5 GeV';
-  }
-  function controls() {            // built again for each target: the beams and the things counted that it has
-    const t = target(), has = X.BEAMS.filter(b => all.some(s => s.beam === b)), on = beams(), mat = stuff();
-    const bare = has.filter(b => !all.some(s => s.beam === b && !s.calc));      // beams with nothing measured here
-    $('#beams').replaceChildren(...has.map(b => {
-      const box = el('input', { type: 'checkbox', value: b });
-      box.checked = on.has(b);
-      box.addEventListener('change', () => {
-        state.want = new Set([...$('#beams').querySelectorAll('input:checked')].map(i => i.value));
-        if (nucleon()) state.asked = state.want;
-        state.zoom = null; state.pick = null; fitted(); draw();
-      });
-      return el('label', {}, box, el('i', { style: `--c: var(--s${COLOUR[b]})` }), label(b));
-    }));
-    $('#beam-note').textContent = bare.length ? `No measurement here for ${list(bare.map(label))} on ${onWhat()}. Only the calculation is shown.`
-      : has.length === 1 ? `Only ${label(has[0])} has been measured here on ${onWhat()}.` : '';
-    const kinds = X.KINDS.filter(k => all.some(s => s.kind === k));
-    $('#kinds').replaceChildren(...kinds.map(k => {
-      const box = el('input', { type: 'checkbox', value: k }), words = [...new Set(all.filter(s => s.kind === k && !s.calc).map(s => s.word))].filter(w => w !== k);
-      box.checked = state.kinds.has(k);
-      box.addEventListener('change', () => { box.checked ? state.kinds.add(k) : state.kinds.delete(k); state.zoom = null; state.pick = null; fitted(); draw(); });
-      const mark = MARKS[k][0];
-      return el('label', {}, box, g('svg', { viewBox: '0 0 16 16', 'aria-hidden': 'true' }, g('path', { class: mark[1] ? 'hollow' : 'solid', d: shape(mark[0], 8, 8, 4.6) })),
-        KIND[k] + (words.length ? ` (${k === 'part' ? '' : 'the papers’ '}${list(words)})` : ''));
-    }));
-    fitted();
-    $('[name=axis][value=w]').disabled = !nucleon();
-    $('[name=axis][value=w]').parentElement.hidden = !nucleon();
-    $('#target-note').textContent = mat ? `Mean free paths are for ${mat} at ${t.density} g/cm³.`
-      : state.target === 'n' ? 'No mean free path because there is no free-neutron target.' : 'No mean free path because the PDG does not list this isotope as a material.';
-  }
-  function choose(sym) {
-    state.target = sym; state.zoom = null; state.pick = null;
-    all = X.series(sym).concat(X.calculated(sym));
-    // on a nucleus, where the measurements are few, every beam measured on it is ticked to begin with; on a nucleon, the beams last ticked there
-    state.want = nucleon() ? state.asked : new Set(all.filter(s => !s.calc).map(s => s.beam));
-    if (state.axis === 'w' && !nucleon()) { state.axis = 'p'; $('[name=axis][value=p]').checked = true; }
-    controls(); draw();
-  }
-  {
-    const menu = $('#target'), groups = [['Nucleons and the deuteron', t => t.sym in X.nucleons], ['Nuclei', t => !(t.sym in X.nucleons)]];
-    for (const [title, test] of groups)
-      menu.append(el('optgroup', { label: title }, ...X.targetsOf().filter(test).map(t => el('option', { value: t.sym }, `${t.name}${t.sym.length > 1 || t.z > 1 ? ` (${t.sym})` : ''} · ${t.beams.map(label).join(' ')}`))));
-    menu.value = state.target;
-    menu.addEventListener('change', () => choose(menu.value));
-  }
-  for (const form of [$('#ask'), $('#chart-ask')]) form.addEventListener('submit', e => e.preventDefault());
-  for (const radio of document.querySelectorAll('[name=axis]')) radio.addEventListener('change', () => { state.axis = radio.value; state.zoom = null; draw(); });
-  for (const key of ['xlog', 'ylog']) $(`#${key}`).addEventListener('change', e => { state[key] = e.target.checked; if (key === 'xlog') state.zoom = null; draw(); });
-  $('#fit').addEventListener('change', e => { state.fit = e.target.checked; if (!nucleon()) { state.zoom = null; state.pick = null; } draw(); });
-
-  // ---- reading the chart, and looking closer ----
-
-  const place = e => { const box = svg.getBoundingClientRect(), k = drawn.W / box.width; return [(e.clientX - box.left) * k, (e.clientY - box.top) * k]; };
-  const fraction = e => Math.min(1, Math.max(0, (place(e)[0] - L) / (drawn.W - L - R)));
-  function nearest(e) {         // the drawn point nearest the pointer
-    const [mx, my] = place(e);
-    let best = null, far = Infinity;
-    for (const i of drawn.points) { const d = (i.X - mx) ** 2 + (i.Y - my) ** 2; if (d < far) { far = d; best = i; } }
+  // the drawn point under the pointer: spots are {x, y, p}
+  function nearest(spots, x, y) {
+    let best = null, d = 9;
+    for (const s of spots) { const q = Math.hypot(s.x - x, s.y - y); if (q < d) { d = q; best = s; } }
     return best;
   }
-  function zoom(to) {           // to: [lo, hi] in the chart's x, or null for the whole range
-    if (!drawn) return;
-    const [a, b] = drawn.full;
-    state.zoom = to && to[1] > to[0] && (to[0] > a * 1.0000001 || to[1] < b * 0.9999999) ? [Math.max(a, to[0]), Math.min(b, to[1])] : null;
-    draw();
+  // a measured point's card on a chart, inside its width and height
+  function card(s, W, H, lines) {
+    const wide = Math.max(...lines.map(t => t.length)) * 6.9 + 18, high = 17 * lines.length + 9;
+    const x = Math.max(2, Math.min(W - wide - 2, s.x + (s.x > W / 2 ? -wide - 10 : 10))), y = Math.max(2, Math.min(H - high - 2, s.y - high - 8));
+    return `<circle cx="${s.x}" cy="${s.y}" r="6" fill="none" stroke="#b8322f" stroke-width="2.4"/><rect x="${x}" y="${y}" width="${wide}" height="${high}" rx="3" fill="#fff" stroke="${INK}"/>`
+      + lines.map((t, i) => `<text class="${i ? '' : 'strong'}" x="${x + 9}" y="${y + 18 + 17 * i}">${escape(t)}</text>`).join('');
   }
-  function around(factor) {     // closer (factor below 1) or wider, about the crosshair
-    const s = drawn.sx, c = state.pick ? s.f(state.pick.q.x) : 0.5, lo = s.inv(-c * (factor - 1)), hi = s.inv(1 + (1 - c) * (factor - 1));
-    zoom([Math.max(drawn.full[0], state.xlog || lo > drawn.full[0] ? lo : drawn.full[0]), Math.min(drawn.full[1], hi)]);
-  }
-  let drag = null;
-  svg.addEventListener('pointerdown', e => {
-    if (!drawn || e.button) return;
-    svg.setPointerCapture(e.pointerId);
-    drag = fraction(e);
-    state.pick = nearest(e); read();
-  });
-  svg.addEventListener('pointermove', e => {
-    if (!drawn) return;
-    if (drag === null) { const now = nearest(e); if (now !== state.pick) { state.pick = now; read(); } return; }
-    const f = fraction(e), band = $('#band'), a = Math.min(drag, f), b = Math.max(drag, f), wide = drawn.W - L - R;
-    band.setAttribute('x', L + wide * a); band.setAttribute('width', wide * (b - a)); band.setAttribute('visibility', b - a > 0.015 ? 'visible' : 'hidden');
-  });
-  const release = e => {
-    if (drag === null || !drawn) { drag = null; return; }
-    const f = e.type === 'pointerup' ? fraction(e) : drag, a = Math.min(drag, f), b = Math.max(drag, f);
-    drag = null;
-    $('#band')?.setAttribute('visibility', 'hidden');
-    if (b - a > 0.015) zoom([drawn.sx.inv(a), drawn.sx.inv(b)]);
+  let talk = 0;                          // what a screen reader hears, once a reading has rested
+  const say = text => { clearTimeout(talk); talk = setTimeout(() => { $('#say').textContent = text; }, 700); };
+
+  // ---- what is chosen ----
+
+  const state = { view: 'nucleons', pair: 'pi', on: 'p', range: 'low', w: 1.51, beam: 'pi-', p: 20, nucleus: 'Ar', T: 200 };
+
+  // ---- on nucleons ----
+
+  const PAIRS = { pi: ['pi+', 'pi-'], K: ['K+', 'K-'], p: ['p', 'pbar'], N: ['p', 'n'], Y: ['Lambda', 'Sigma-'] };
+  const ON = { p: 'proton', n: 'neutron', d: 'deuteron' };
+  // where the resonances stand on the ridges: a name, and √s in GeV
+  const PEAKS = {
+    'pi+': [['Δ(1232)', 1.215], ['Δ(1950)', 1.92], ['Δ(2420)', 2.42]], 'pi-': [['Δ(1232)', 1.215], ['N(1520)', 1.51], ['N(1680)', 1.68], ['N(2190)', 2.19]],
+    'K-': [['Λ(1520)', 1.5195], ['Λ(1820)', 1.82], ['Λ(2100)', 2.1]],
   };
-  svg.addEventListener('pointerup', release);
-  svg.addEventListener('pointercancel', release);
-  svg.addEventListener('dblclick', () => zoom(null));
-  $('#whole').addEventListener('click', () => { zoom(null); svg.focus(); });
-  svg.addEventListener('keydown', e => {
-    if (!drawn) return;
-    const pts = drawn.points, now = pts.indexOf(state.pick), step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
-    if (step) state.pick = pts[Math.min(pts.length - 1, Math.max(0, now + step * (e.shiftKey ? 10 : 1)))];
-    else if (e.key === 'Home') state.pick = pts[0];
-    else if (e.key === 'End') state.pick = pts.at(-1);
-    else if (e.key === '+' || e.key === '=') { e.preventDefault(); return around(0.5); }
-    else if (e.key === '-' || e.key === '_') { e.preventDefault(); return around(2); }
-    else if (e.key === '0') { e.preventDefault(); return zoom(null); }
-    else return;
-    e.preventDefault();
-    read();
-  });
-
-  // the chart and the wall are drawn to the width they have
-  let wide = 0;
-  new ResizeObserver(() => { const w = svg.parentElement.clientWidth; if (w && Math.abs(w - wide) > 1) { wide = w; draw(); } }).observe(svg.parentElement);
-
-  {
-    const F = X.data.fit;
-    $('#fit-numbers').textContent = `M = ${F.M} GeV, H = ${F.H.toFixed(4)} mb (${F.lambda} times that on a deuteron), η₁ = ${F.eta1} and η₂ = ${F.eta2}. For a pion on a proton P = ${F.rows['pi/p'][0]}, R₁ = ${F.rows['pi/p'][1]} and R₂ = ${F.rows['pi/p'][2]} mb.`;
+  const TALES = {
+    pi: 'π⁺p can only form a Δ. π⁻p also forms N resonances, and its Δ(1232) is about a third as high. Below 1.22 GeV π⁺p can only scatter elastically. The elastic ridge has a gap there because nothing was measured.',
+    K: 'K⁻p forms Λ and Σ resonances. K⁺p has none, because no three-quark baryon has strangeness +1.',
+    p: 'p̄p can annihilate at any energy. pp has almost no inelastic part below the pion threshold at 2.02 GeV.',
+    N: 'At low energy np is larger than pp. Above a few GeV they are nearly equal.',
+    Y: 'There are few measurements with hyperon beams.',
+  };
+  const measuredOn = beam => X.series(state.on).filter(s => s.beam === beam);
+  const available = pair => PAIRS[pair].some(b => measuredOn(b).length);
+  const threshold = () => Math.max(...PAIRS[state.pair].map(b => X.beams[b].mass)) + X.nucleons[state.on];
+  function span() {                      // the range of √s, GeV
+    const m = threshold();
+    return { low: { x: [m + (state.pair === 'pi' ? 0.02 : 0.01), m + (state.on === 'd' ? 2 : 1.75)], even: true }, mid: { x: [m + 1.5, 30] }, high: { x: [10, 1e5] } }[state.range];
   }
-  $('#result').hidden = false;
-  choose(state.target);
+  const RANGES = [['low', 'Resonances'], ['mid', 'To 30 GeV'], ['high', 'Colliders']];
+  let land = null;                       // what is drawn: scales, ridges, spots
+  let hot = null;                        // the spot under the pointer
+
+  // one beam: its points and ridges at the energies `ws`
+  function side(beam, r, ws) {
+    const to = X.across('w', beam, state.on), u = r.even ? w => w : Math.log, near = threshold() + 0.7;
+    const get = kind => measuredOn(beam).filter(s => s.kind === kind).flatMap(s => s.points).map(p => ({ ...p, beam, kind, w: to.to(p.p) })).filter(p => p.w >= r.x[0] * 0.98 && p.w <= r.x[1] * 1.02).map(p => ({ ...p, x: u(p.w) }));
+    const total = get('total'), elastic = get('elastic'), fit = X.fit(beam, state.on);
+    // wider gaps are bridged where the cross sections are smooth
+    const mean = points => X.ridge(points, ws.map(u), r.even ? 0.003 : 0.03, x => r.even ? (x < near ? 0.075 : 0.35) : 1.3);
+    const T = mean(total);
+    if (!r.even && fit) ws.forEach((w, i) => { const p = to.from(w); if (p > fit.from) T[i] = fit.at(p); });
+    return { beam, to, total, elastic, T, E: mean(elastic) };
+  }
+
+  function drawLand() {
+    const svg = $('#land'), W = svg.clientWidth, H = svg.clientHeight;
+    if (!W) return;
+    const r = span(), L = 50, B = 34, foot = H - B, ws = r.even ? evenly(...r.x, 420) : steps(...r.x, 300), sides = PAIRS[state.pair].map(b => side(b, r, ws));
+    const x = w => L + (W - L) * (r.even ? (w - r.x[0]) / (r.x[1] - r.x[0]) : Math.log(w / r.x[0]) / Math.log(r.x[1] / r.x[0]));
+    // room for each: its highest but for the steep rise at the threshold, where a few points may leave the picture
+    const steep = r.even ? r.x[0] + ({ pi: -1, K: 0.03 }[state.pair] ?? 0.06) : 0;
+    const need = s => { const v = s.total.filter(p => p.w > steep).map(p => p.s).sort((a, b) => a - b); return Math.max(v[Math.floor(v.length * 0.985)] || 0, ...s.T.filter((t, i) => isFinite(t) && ws[i] > steep)); };
+    const least = Math.max(...sides.map(need), 1) * 0.12, up = Math.max(need(sides[0]), least) * 1.18, down = Math.max(need(sides[1]), least) * 1.12;
+    const k = (foot - 10) / (up + down), zero = 10 + up * k, y = v => zero - v * k;
+    let g = `<defs><pattern id="ripple" width="90" height="15" patternUnits="userSpaceOnUse"><path d="M6 4H40M58 11H84" stroke="#fff" stroke-width="1.6" opacity=".45" stroke-linecap="round"/></pattern><clipPath id="view"><rect x="${L}" width="${W - L}" height="${foot}"/></clipPath></defs>
+      <rect x="${L}" width="${W - L}" height="${zero}" fill="var(--sky)"/><rect x="${L}" y="${zero}" width="${W - L}" height="${foot - zero}" fill="var(--water)"/><g clip-path="url(#view)">`;
+    const step = round(Math.max(up, down), 4), ticks = [];
+    for (let v = -Math.floor(down / step) * step; v <= up; v += step) {
+      g += `<path d="M${L} ${y(v)}H${W}" stroke="#fff" opacity=".6"/>`;
+      if (y(v) > 14) ticks.push(`<text x="${L - 7}" y="${y(v) + 4}" text-anchor="end">${+Math.abs(v).toPrecision(3)}</text>`);
+    }
+    const area = (V, sign, fill) => {
+      let out = '', run = [];
+      const end = () => { if (run.length > 1) out += `<path d="${line(run)}L${run.at(-1)[0]} ${zero}L${run[0][0]} ${zero}Z" fill="${fill}"/>`; run = []; };
+      V.forEach((v, i) => isFinite(v) ? run.push([x(ws[i]), y(sign * v)]) : end());
+      end();
+      return out;
+    };
+    const signs = [1, -1], spots = [];
+    sides.forEach((s, i) => { g += area(s.T, signs[i], i ? 'var(--wfar)' : 'var(--far)') + area(s.E, signs[i], i ? 'var(--wnear)' : 'var(--near)'); });
+    g += `<rect x="${L}" y="${zero}" width="${W - L}" height="${foot - zero}" fill="url(#ripple)"/>`;
+    sides.forEach((s, i) => { for (const p of [...s.total, ...s.elastic]) {
+      const X0 = x(p.w), Y0 = y(signs[i] * p.s);
+      if (Y0 < 0 || Y0 > foot || X0 < L) continue;
+      spots.push({ x: X0, y: Y0, p });
+      g += `<circle cx="${X0.toFixed(1)}" cy="${Y0.toFixed(1)}" r="2.3" fill="${p.kind === 'total' ? '#fff' : i ? '#9fd0e6' : '#f0b7c8'}" stroke="${INK}" stroke-width=".7"/>`;
+    } });
+    g += `<path d="M${L} ${zero}H${W}" stroke="#fff" stroke-width="3"/></g>${ticks.join('')}`;
+    // the beams' names, and the signs at the resonances where there is room
+    const corner = [46, foot - 18];
+    sides.forEach((s, i) => { g += `<text class="big" x="${W - 18}" y="${corner[i]}" text-anchor="end">${label(s.beam)}</text>`; });
+    if (state.range === 'low' && state.on === 'p') sides.forEach((s, i) => {
+      const put = [[W - 80, W, corner[i] - 20]];
+      for (const [name, w] of PEAKS[s.beam] || []) {
+        const j = ws.findIndex(v => v >= w), v = Math.max(...s.T.slice(Math.max(0, j - 5), j + 6).filter(isFinite));
+        if (!(v > 0)) continue;
+        const text = `${name} ${Math.round(v)} mb`, wide = text.length * 7.1 + 14, X0 = x(w), left = Math.min(Math.max(X0 - 12, L + 4), W - wide - 4), tip = Math.min(foot, Math.max(0, y(signs[i] * v)));
+        const top = i ? Math.min(foot - 26, tip + 22) : Math.max(4, tip - 46);
+        if (put.some(([a, b, c]) => left < b && left + wide > a && Math.abs(c - top) < 24)) continue;
+        put.push([left, left + wide, top]);
+        g += `<path d="M${X0} ${tip}V${top + 12}" stroke="${INK}" stroke-width="2"/><rect x="${left}" y="${top}" width="${wide}" height="22" rx="3" fill="var(--sign)" stroke="${INK}" stroke-width="1.3"/><text class="sign" x="${left + wide / 2}" y="${top + 15.5}" text-anchor="middle">${text}</text>`;
+      }
+    });
+    g += `<text x="${L + 10}" y="21">mb, on a ${ON[state.on]}</text>`;
+    const marks = r.even ? evenly(0, 6, 24).filter(v => v > r.x[0] + 0.03 && v < r.x[1] - 0.03 && (W > 600 || v % 0.5 === 0)) : [3, 5, 10, 30, 100, 300, 1e3, 3e3, 1e4, 3e4].filter(v => v > r.x[0] * 1.02 && v < r.x[1] * 0.97 && (W > 600 || Number.isInteger(Math.log10(v))));
+    for (const v of marks) g += `<path d="M${x(v)} ${foot}v5" stroke="${INK}"/><text x="${x(v)}" y="${H - 11}" text-anchor="middle">${energy(v)}</text>`;
+    svg.innerHTML = `${g}<g id="land-at"></g>`;
+    land = { x, y, W, H, L, foot, r, ws, sides, signs, spots };
+    $('#tale').textContent = state.range === 'high' ? 'Particle and antiparticle come together at high energy, and both rise slowly. The total follows the PDG’s fit.' : state.range === 'low' && state.on === 'p' ? TALES[state.pair] : '';
+    readLand();
+  }
+
+  function readLand() {
+    const { x, y, W, H, foot, r, ws, sides, signs } = land;
+    state.w = Math.min(r.x[1], Math.max(r.x[0], state.w));
+    const j = Math.max(0, ws.findIndex(w => w >= state.w - 1e-9)), X0 = x(state.w), rows = sides.map(s => { const t = s.T[j], e = s.E[j]; return { total: t, elastic: e, inelastic: Math.max(0, t - e) }; });
+    let g = `<path d="M${X0} 0V${foot}" stroke="${INK}" stroke-width="1.3"/>`;
+    rows.forEach((v, i) => { for (const s of [v.total, v.elastic]) if (isFinite(s) && y(signs[i] * s) > 0 && y(signs[i] * s) < foot) g += `<circle cx="${X0}" cy="${y(signs[i] * s)}" r="5" fill="${INK}" stroke="#fff" stroke-width="1.8"/>`; });
+    if (hot) { const p = hot.p; g += card(hot, W, foot, [paper(p), `${label(p.beam)} ${p.kind} ${+p.s.toPrecision(4)} ${errors(p)} mb`, `at ${energy(p.p, 4)}/c, √s ${energy(p.w, 4)}`]); }
+    $('#land-at').innerHTML = g;
+    $('#at').textContent = `√s ${energy(state.w)}`;
+    $('#lab').textContent = `Beam momentum ${energy(sides[0].to.from(state.w))}/c${X.beams[sides[0].beam].mass === X.beams[sides[1].beam].mass ? '' : ` for ${label(sides[0].beam)}`}`;
+    const show = v => isFinite(v) ? barns(v) : 'none', share = (a, b) => isFinite(a) && b > 0 ? (a / b).toFixed(2) : '';
+    $('#compare').innerHTML = `<thead><tr><td></td>${sides.map(s => `<th scope="col">${label(s.beam)}</th>`).join('')}<th scope="col">Ratio</th></tr></thead><tbody>${['total', 'elastic', 'inelastic'].map(key =>
+      `<tr><th scope="row">${key[0].toUpperCase()}${key.slice(1)}</th><td>${show(rows[0][key])}</td><td>${show(rows[1][key])}</td><td>${share(rows[0][key], rows[1][key])}</td></tr>`).join('')}</tbody>`;
+    say(`Centre-of-mass energy ${energy(state.w)}. ${sides.map((s, i) => `${label(s.beam)} total ${show(rows[i].total)}`).join(', ')}`);
+  }
+
+  // ---- on nuclei ----
+
+  const BEAMS = X.BEAMS.filter(b => X.glauber(b, 'Ar')), NUCLEI = X.data.targets.filter(t => t.radius).sort((a, b) => a.weight - b.weight), PLATE = ['He', 'C', 'O', 'Al', 'Ar', 'Fe', 'Cu', 'Sn', 'W', 'Pb', 'U'];
+  const LO = X.data.glauber.from, HI = X.data.glauber.to;
+  const worked = (sym, p = state.p) => X.glauber(state.beam, sym).at(p);
+  const pointsOf = sym => X.series(sym).filter(s => s.beam === state.beam).flatMap(s => s.points.map(p => ({ ...p, kind: s.kind, word: s.word, sym })));
+  const drawn = {};                      // the spots and size of each small chart
+
+  function drawPlate() {
+    const svg = $('#plate'), W = svg.clientWidth, H = svg.clientHeight, narrow = W < 700, REACH = 10.4;          // fm: how far out a nucleus is drawn
+    const row = NUCLEI.filter(t => PLATE.includes(t.sym) || t.sym === state.nucleus), half = row.map(t => Math.max(3.4, 1.29 * t.radius + 2.2)), all = 2 * half.reduce((a, b) => a + b, 0), columns = 4, high = H / Math.ceil(row.length / columns);
+    const k = narrow ? Math.min(W / columns / 17.6, (high - 46) / 17) : Math.min((W - 40) / all, (H - 60) / 18.6);
+    let defs = '', g = '', at = (W - k * all) / 2;
+    row.forEach((t, i) => {
+      const s = worked(t.sym), veil = X.veil(t.sym, s.nucleon), white = r => veil[Math.min(veil.length - 1, Math.floor(r / 0.1))][1], on = t.sym === state.nucleus;
+      const x = narrow ? (i % columns + 0.5) * W / columns : at + k * half[i], top = narrow ? Math.floor(i / columns) * high : 0, tall = narrow ? high : H, y = top + (tall - 44) / 2, wide = narrow ? W / columns / 2 : k * half[i];
+      at += 2 * k * half[i];
+      defs += `<radialGradient id="v-${t.sym}">${evenly(0, 1, 26).map(f => `<stop offset="${f.toFixed(3)}" stop-color="#fff" stop-opacity="${(f === 1 ? 0 : white(f * REACH)).toFixed(3)}"/>`).join('')}</radialGradient>`;
+      g += `<g role="button" tabindex="0" aria-pressed="${on}" aria-label="${t.name}, inelastic ${barns(s.inelastic)}" data-sym="${t.sym}"><rect class="pane" x="${x - wide + 1}" y="${top + 1}" width="${2 * wide - 2}" height="${tall - 2}" fill="${on ? 'var(--deep)' : 'transparent'}"/><circle cx="${x}" cy="${y}" r="${REACH * k}" fill="url(#v-${t.sym})" pointer-events="none"/>
+        <circle cx="${x}" cy="${y}" r="${Math.sqrt(s.inelastic / 10 / Math.PI) * k}" fill="none" stroke="#ffd27a" stroke-width="1.6" stroke-dasharray="4 4" pointer-events="none"/><text class="name" x="${x}" y="${top + tall - 27}" text-anchor="middle">${t.sym}</text><text x="${x}" y="${top + tall - 10}" text-anchor="middle">${barns(s.inelastic)}</text></g>`;
+    });
+    const bar = 5 * k;
+    svg.innerHTML = `<defs>${defs}</defs>${g}<path d="M14 14h${bar}M14 10v8M${14 + bar} 10v8" stroke="#fff" stroke-width="1.6"/><text x="${20 + bar}" y="19">5 fm</text>`;
+  }
+
+  function writeFacts() {
+    const t = X.target(state.nucleus), s = worked(t.sym), length = t.weight / (6.02214076e23 * s.inelastic * 1e-27), through = X.veil(t.sym, s.nucleon)[0][1];
+    $('#beam-on').textContent = `${label(state.beam)} on`;
+    const rows = [['Inelastic', barns(s.inelastic)], ['Total', barns(s.total)], ['Total on one nucleon', barns(s.nucleon)], ['Chance through the centre', through > 0.9995 ? 'over 99.9%' : `${(100 * through).toFixed(through > 0.99 ? 1 : 0)}%`], ['Interaction length', `${length.toFixed(1)} g/cm²`]];
+    if (t.density) rows.push([`At ${t.density} g/cm³`, `${(length / t.density).toPrecision(3)} cm`]);
+    $('#facts').innerHTML = `<tbody>${rows.map(([a, b]) => `<tr><th scope="row">${a}</th><td>${b}</td></tr>`).join('')}</tbody>`;
+    say(`${label(state.beam)} on ${t.name} at ${energy(state.p)}/c. Inelastic ${barns(s.inelastic)}`);
+  }
+
+  const dot = (x, y, p, up, dn) => `<path d="M${x.toFixed(1)} ${up.toFixed(1)}V${dn.toFixed(1)}" stroke="${INK}"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.6" fill="${{ total: '#a9cfdc', inelastic: '#fff', part: '#d9d3de' }[p.kind]}" stroke="${INK}" stroke-width="1.4"/>`;
+  const plain = v => v < 1000 ? String(+v.toPrecision(3)) : `${v / 1000} b`;
+
+  // inelastic cross section of all nuclei at the momentum chosen, with what was measured near it
+  function drawMass() {
+    const svg = $('#mass'), W = svg.clientWidth, H = svg.clientHeight, L = 46, B = 24, R = 12;
+    if (!W) return;
+    const all = NUCLEI.map(t => [t, worked(t.sym).inelastic]), lo = all[0][1] * 0.7, hi = all.at(-1)[1] * 1.35, spots = [];
+    const x = A => L + (W - L - R) * Math.log(A / 3.5) / Math.log(260 / 3.5), y = v => H - B - (H - B - 8) * Math.log(v / lo) / Math.log(hi / lo);
+    let g = '';
+    for (const v of [50, 100, 200, 500, 1000, 2000]) if (v > lo && v < hi) g += `<path d="M${L} ${y(v)}H${W}" stroke="var(--grid)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${plain(v)}</text>`;
+    for (const A of [4, 10, 20, 50, 100, 200]) g += `<text x="${x(A)}" y="${H - 6}" text-anchor="middle">${A}</text>`;
+    g += `<path d="${line(all.map(([t, v]) => [x(t.weight), y(v)]))}" fill="none" stroke="var(--plate)" stroke-width="2.4"/>`;
+    for (const [t] of all) for (const p of pointsOf(t.sym)) if (p.kind === 'inelastic' && p.p > state.p / 1.35 && p.p < state.p * 1.35) {
+      spots.push({ x: x(t.weight), y: y(p.s), p });
+      g += dot(x(t.weight), y(p.s), p, y(p.s + p.up), y(Math.max(lo, p.s - p.dn)));
+    }
+    const t = X.target(state.nucleus), v = worked(t.sym).inelastic, right = x(t.weight) > W - 90;
+    g += `<circle cx="${x(t.weight)}" cy="${y(v)}" r="5.5" fill="var(--mark)" stroke="#fff" stroke-width="1.5"/><text class="strong halo" x="${x(t.weight) + (right ? -10 : 9)}" y="${y(v) + (right ? 24 : 20)}" text-anchor="${right ? 'end' : 'start'}">${t.name}</text>`;
+    svg.innerHTML = `${g}<g class="hot"></g>`;
+    drawn.mass = { W, H, spots };
+    $('#mass-cap').innerHTML = `Inelastic against mass number<small>${spots.length ? 'Points within 35% in momentum' : 'Nothing measured within 35% in momentum'}</small>`;
+  }
+
+  // the cross sections of the nucleus chosen against momentum: calculated above 5 GeV/c, measured wherever it was
+  function drawMomentum() {
+    const svg = $('#mom'), W = svg.clientWidth, H = svg.clientHeight, L = 46, B = 24, R = 12;
+    if (!W) return;
+    const t = X.target(state.nucleus), points = pointsOf(t.sym), lo = 0.9 * Math.min(LO, ...points.map(p => p.p)), ps = steps(LO, HI, 60), curve = ps.map(p => worked(t.sym, p)), spots = [];
+    const hi = 1.08 * Math.max(...curve.map(c => c.total), ...points.map(p => p.s + p.up)), step = round(hi, 4), x = p => L + (W - L - R) * Math.log(p / lo) / Math.log(HI / lo), y = v => H - B - (H - B - 8) * v / hi;
+    let g = '';
+    for (let v = 0; v <= hi; v += step) g += `<path d="M${L} ${y(v)}H${W}" stroke="var(--grid)"/><text x="${L - 6}" y="${y(v) + 4}" text-anchor="end">${plain(v)}</text>`;
+    for (const p of [0.3, 1, 3, 10, 30, 100, 1000]) if (p > lo * 1.1 && ((lo > 1 && W > 300) || Number.isInteger(Math.log10(p)))) g += `<text x="${p === HI ? W : x(p)}" y="${H - 6}" text-anchor="${p === HI ? 'end' : 'middle'}">${energy(p)}</text>`;
+    for (const [kind, name] of [['total', 'Total'], ['inelastic', 'Inelastic']]) g += `<path d="${line(ps.map((p, i) => [x(p), y(curve[i][kind])]))}" fill="none" stroke="var(--plate)" stroke-width="2.4"${kind === 'total' ? ' stroke-dasharray="7 4"' : ''}/><text class="strong halo" x="${W - R}" y="${y(worked(t.sym, 200)[kind]) - 9}" text-anchor="end">${name}</text>`;
+    for (const p of points) { spots.push({ x: x(p.p), y: y(p.s), p }); g += dot(x(p.p), y(p.s), p, y(p.s + p.up), y(p.s - p.dn)); }
+    g += `<path d="M${x(state.p)} 6V${H - B}" stroke="var(--mark)" stroke-width="1.6"/>`;
+    svg.innerHTML = `${g}<g class="hot"></g>`;
+    drawn.mom = { W, H, spots };
+    $('#mom-cap').innerHTML = `Against momentum<small>${points.length ? `Calculated above 5 GeV/c, ${points.length} point${points.length > 1 ? 's' : ''} measured` : 'Calculated, with nothing measured here to test it'}</small>`;
+  }
+  function pointAt(which) {
+    const svg = $(`#${which}`);
+    svg.addEventListener('pointermove', e => {
+      const r = svg.getBoundingClientRect(), d = drawn[which], s = nearest(d.spots, e.clientX - r.left, e.clientY - r.top);
+      svg.lastElementChild.innerHTML = s ? card(s, d.W, d.H, [paper(s.p).split(' (')[0], `${X.target(s.p.sym).name}, ${s.p.word}`, `${+s.p.s.toPrecision(4)} ${errors(s.p)} mb at ${energy(s.p.p)}/c`]) : '';
+    });
+    svg.addEventListener('pointerleave', () => { svg.lastElementChild.innerHTML = ''; });
+  }
+
+  // a slow pion in argon: the energy loss is Stopping Power's, asked for the first time argon is shown
+  let slow = null;
+  async function slowPion() {
+    if (slow) return slow;
+    const root = new URL('../', location.href), answer = await fetch(new URL('api/stopping-power/materials', root));
+    if (!answer.ok) throw new Error(`${answer.status} from ${answer.url}`);
+    window.STOP_DATA = await answer.json();
+    await new Promise((ok, fail) => { const s = document.createElement('script'); s.src = new URL('stopping-power/core.js', root); s.onload = ok; s.onerror = fail; document.body.append(s); });
+    const S = window.STOP, loss = S.losses(S.particle('pi'), S.find('argon_liquid'));
+    slow = X.slowing(T => loss(T).total);
+    return slow;
+  }
+  function drawPion() {
+    const svg = $('#pion'), W = svg.clientWidth, H = svg.clientHeight, L = 44, B = 24, R = 18;
+    if (!W || !slow) return;
+    const from = slow[0].T, to = slow.at(-1).T, x = T => L + (W - L - R) * (T - from) / (to - from), y = f => H - B - (H - B - 14) * f;
+    let g = '';
+    for (const f of [0, 0.25, 0.5, 0.75, 1]) g += `<path d="M${L} ${y(f)}H${W - R}" stroke="var(--grid)"/><text x="${L - 6}" y="${y(f) + 4}" text-anchor="end">${f * 100}%</text>`;
+    for (const T of [100, 300, 500, 700]) g += `<text x="${x(T) + (T === to ? R : 0)}" y="${H - 6}" text-anchor="${T === to ? 'end' : 'middle'}">${T}${T === to ? ' MeV' : ''}</text>`;
+    g += `<path d="${line(slow.map(d => [x(d.T), y(Math.min(1, d.chance + d.error))]))}${line(slow.map(d => [x(d.T), y(d.chance - d.error)]).reverse()).replace('M', 'L')}Z" fill="var(--sky)"/><path d="${line(slow.map(d => [x(d.T), y(d.chance)]))}" fill="none" stroke="var(--far)" stroke-width="3"/>`;
+    const i = Math.max(1, slow.findIndex(d => d.T >= state.T)), a = slow[i - 1], b = slow[i], f = (state.T - a.T) / (b.T - a.T), mid = key => a[key] + f * (b[key] - a[key]), chance = mid('chance'), X0 = x(state.T), left = X0 > W * 0.6, text = `x="${X0 + (left ? -11 : 11)}" text-anchor="${left ? 'end' : 'start'}"`;
+    const words = [`${(100 * chance).toFixed(0)} ± ${Math.max(1, Math.round(100 * mid('error')))}%`, `from ${Math.round(state.T)} MeV`, `over ${Math.round(mid('cm'))} cm`], low = Math.min(H - B - 46, y(chance) + 28);
+    g += `<path d="M${X0} 8V${H - B}" stroke="${INK}" stroke-width="1.4"/><circle cx="${X0}" cy="${y(chance)}" r="5.5" fill="var(--far)" stroke="#fff" stroke-width="2"/>${words.map((t, n) => `<text class="halo${n ? '' : ' strong'}" ${text} y="${low + 17 * n}">${t}</text>`).join('')}`;
+    svg.innerHTML = g;
+  }
+  function drawNuclei() {
+    const argon = state.nucleus === 'Ar';
+    $('#p-out').textContent = `${energy(state.p)}/c`;
+    $('#slow').hidden = !(argon && slow);
+    $('#under').classList.toggle('slow', argon && Boolean(slow));
+    drawPlate(); writeFacts(); drawMass(); drawMomentum();
+    if (argon && slow) drawPion();
+    else if (argon && !slowPion.asked) { slowPion.asked = true; slowPion().then(draw, () => { slowPion.asked = false; }); }          // without it the rest stands
+  }
+
+  // ---- the measured points as a table, for what is shown ----
+
+  function writePoints() {
+    if (!$('#points').open) return;
+    const here = state.view === 'nucleons', sym = here ? state.on : state.nucleus, beams = here ? PAIRS[state.pair] : [state.beam], list = X.series(sym).filter(s => beams.includes(s.beam));
+    $('#numbers').innerHTML = `<caption>${beams.map(label).join(' and ')} on ${X.target(sym).name}</caption><thead><tr>${['Beam', 'Counted', 'Momentum', 'Cross section, mb', 'Paper'].map(t => `<th scope="col">${t}</th>`).join('')}</tr></thead><tbody>${list.flatMap(s => s.points.map(p =>
+      `<tr><td>${label(s.beam)}</td><td>${escape(s.word)}</td><td>${energy(p.p, 4)}/c</td><td>${+p.s.toPrecision(5)} ${errors(p)}</td><td>${escape(p.ref)}</td></tr>`)).join('') || '<tr><td colspan="5">None</td></tr>'}</tbody>`;
+  }
+
+  // ---- choosing ----
+
+  const nucleons = () => state.view === 'nucleons', draw = () => nucleons() ? drawLand() : drawNuclei();
+  const START = { pi: 1.51, K: 1.9, p: 2.2, N: 2.2, Y: 2.3 };
+  function show() {
+    hot = null;
+    $('#v-nucleons').hidden = !nucleons();
+    $('#v-nuclei').hidden = nucleons();
+    if (nucleons()) {
+      if (!available(state.pair)) { state.on = 'p'; $('#on-p').checked = true; }
+      const kept = state.on;
+      for (const sym of Object.keys(ON)) { state.on = sym; $(`#on-${sym}`).disabled = !available(state.pair); }
+      state.on = kept;
+    }
+    draw();
+    writePoints();
+  }
+  choice('#views', 'view', [['nucleons', 'Nucleons'], ['nuclei', 'Nuclei']], state.view);
+  choice('#pairs', 'pair', Object.entries(PAIRS).map(([k, [a, b]]) => [k, `${label(a)} and ${label(b)}`]), state.pair);
+  choice('#targets', 'on', Object.entries(ON), state.on);
+  choice('#ranges', 'range', RANGES, state.range);
+  choice('#beams', 'beam', BEAMS.map(b => [b, label(b)]), state.beam);
+  $('#nucleus').innerHTML = NUCLEI.map(t => `<option value="${t.sym}">${t.name}</option>`).join('');
+  $('#nucleus').value = state.nucleus;
+  $('#p').value = 100 * Math.log(state.p / LO) / Math.log(HI / LO);
+
+  document.addEventListener('change', e => {
+    const { name, id, value } = e.target;
+    if (id === 'nucleus') state.nucleus = value;
+    else if (name && name in state) state[name] = value;
+    else return;
+    if (['pair', 'on', 'range'].includes(name)) {
+      if (!available(state.pair)) state.on = 'p';
+      const r = span();
+      state.w = r.even ? state.on === 'd' ? (r.x[0] + r.x[1]) / 2 : START[state.pair] : Math.sqrt(r.x[0] * r.x[1]);
+    }
+    show();
+  });
+  $('#p').addEventListener('input', e => { state.p = LO * (HI / LO) ** (e.target.value / 100); drawNuclei(); });
+  const pick = e => {
+    const g = e.target.closest('[data-sym]');
+    if (!g) return;
+    state.nucleus = g.dataset.sym;
+    $('#nucleus').value = state.nucleus;
+    show();
+    $(`#plate [data-sym="${state.nucleus}"]`).focus({ preventScroll: true });
+  };
+  $('#plate').addEventListener('click', pick);
+  $('#plate').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(e); } });
+  drive($('#land'), (px, py) => {
+    const { L, W, r, spots } = land, f = (px - L) / (W - L);
+    hot = nearest(spots, px, py);
+    state.w = hot ? hot.p.w : r.even ? r.x[0] + f * (r.x[1] - r.x[0]) : r.x[0] * (r.x[1] / r.x[0]) ** f;
+    readLand();
+  }, k => { hot = null; state.w = land.r.even ? state.w + 0.01 * k : state.w * 1.03 ** k; readLand(); });
+  pointAt('mass');
+  pointAt('mom');
+  const start = T => { state.T = Math.min(slow.at(-1).T, Math.max(slow[0].T, T)); drawPion(); };
+  drive($('#pion'), px => start(slow[0].T + (slow.at(-1).T - slow[0].T) * (px - 44) / ($('#pion').clientWidth - 62)), k => start(state.T + 10 * k));
+  $('#points').addEventListener('toggle', writePoints);
+
+  const F = X.data.fit;
+  $('#fit-numbers').textContent = `M = ${F.M} GeV, H = ${F.H.toFixed(4)} mb (${F.lambda} times that on a deuteron), η₁ = ${F.eta1} and η₂ = ${F.eta2}. For a pion on a proton P = ${F.rows['pi/p'][0]}, R₁ = ${F.rows['pi/p'][1]} and R₂ = ${F.rows['pi/p'][2]} mb.`;
+
+  // ---- drawn to the width there is, and again when the type has come ----
+  $('#page').hidden = false;
+  show();
+  const sizes = new ResizeObserver(() => draw());
+  for (const id of ['#land', '#plate', '#mass']) sizes.observe($(id));
+  document.fonts.ready.then(draw);
 })();

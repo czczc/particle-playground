@@ -9,38 +9,47 @@
 > opened as a file from disk.
 
 How big a target a proton, a neutron, a deuteron or a nucleus is to a pion, a kaon, a proton, an antiproton, a
-neutron or a hyperon: every measured cross section there is here, drawn point by point with its errors, and each
-one painted as the area it is.
+neutron or a hyperon, in two views.
 
-The unit is the barn, so the page is the broad side of one. On a wall of red boards each measurement nearest the
-chart's crosshair is a disc of exactly its area in its beam's colour, the discs of one beam lying on one another like a target, beside
-a braced square of a round area (100 mb, 1 b) and a scale in femtometres. Below it the chart has every point of
-the beams and the target chosen, against beam momentum, kinetic energy or √s, and a table reads the crosshair:
-momentum, kinetic energy, √s, the cross section with its errors, its area, the mean free path in the target's
-material, and the reference.
+**Nucleons** is a mountain range and its reflection in a lake: a beam above the axis and its partner (π⁺ and π⁻, K⁺ and
+K⁻, p and p̄, p and n, Λ and Σ⁻) below it, on one scale, against √s. Every measured point is there, total and
+elastic, and through them ridges, the elastic one before the total one, so what shows between them is inelastic. Signs
+on the summits name the resonances with the height of the ridge. A table reads the two ridges and their ratio at the
+energy pointed at, and a point pointed at says whose it is.
 
-Nothing measured is fitted, averaged or interpolated by this app. Two things are drawn that are not
-measurements, and both are curves, not points: on a nucleon the PDG's own fit, and on a nucleus, from 5 GeV/c to
-1 TeV/c, a total and an inelastic cross section calculated here (below), dashed, for seven beams whether or not
-anything was measured for them there. On the wall a calculated cross section is a dotted ring with nothing painted
-in it.
+**Nuclei** is a row of photograms on one scale: each nucleus as white as the chance that the beam interacts at that
+distance from its centre, calculated from 5 GeV/c to 1 TeV/c. For the nucleus chosen there are the cross sections,
+the interaction length, the inelastic cross section against the mass number and everything measured against momentum.
+Argon has one chart more: how likely a slow π⁻ is to scatter or interact before it has slowed to 100 MeV.
+
+Nothing measured is changed, and what is not measured is drawn as a line, a ridge or a shade and never as a point:
+
+- **The ridges** (`ridge` in `core.js`) are running means: at each energy the straight line through the points around
+  it, weighted by their errors (3% of the value added in quadrature) and by a Gaussian about half as wide as the
+  distance to the sixth nearest point. Where two neighbouring points are too far apart there is no ridge: 75 MeV in √s
+  within 0.7 GeV of the threshold, 350 MeV above, a factor 3.7 on a logarithmic axis. So π⁺p has no elastic ridge
+  across the Δ(1232), where the PDG's files have no elastic point between √s = 1.1 and 1.28 GeV. Above √s = 5 GeV
+  the total is the PDG's fit.
+- **The nuclei** are calculated by Glauber's optical limit (below).
+- **The slow pion** (`slowing`): P(T) = 1 − exp(−∫ n σ(T′) dT′ / (dE/dx)), from 100 MeV up to T, with σ LArIAT's total
+  hadronic cross section of π⁻ on argon (its two beam tunes averaged where both have a bin) and dE/dx the mean loss of
+  Stopping Power, whose `core.js` and materials the page loads for it when argon is first shown. LArIAT does not count
+  elastic scattering by less than 5°. 74.0 ± 1.7% from 200 MeV, over 43.7 cm.
 
 ## What can be set
 
-- **Target**: proton, neutron, deuteron, or one of 26 nuclei from helium to uranium (⁶Li apart from lithium).
-- **Beam**: π⁺, π⁻, K⁺, K⁻, p, p̄, n, Λ, Σ⁻, those the target has measurements for, and on a nucleus the seven
-  the calculation covers. A colour each; the neutron is the ink.
-- **The fit, or the calculation**: one tick, for the PDG's fit on a nucleon and the calculation on a nucleus.
-- **What is counted**: total, elastic, inelastic (under the papers' own words: absorption, reaction, inelastic),
-  or one channel of the inelastic. A mark each.
-- **Axes**: momentum, kinetic energy or (for a nucleon or deuteron) √s; logarithmic or linear each way. Drag to look
-  closer; the arrow keys go from point to point.
+- **Nucleons**: the pair of beams, the target (proton, neutron, deuteron, where the pair has points) and the range of
+  √s: from the threshold over the resonances, to 30 GeV, and 10 GeV to 100 TeV.
+- **Nuclei**: one of the seven beams the calculation covers, its momentum, and one of 26 nuclei from helium to uranium
+  (⁶Li apart from lithium). The row shows eleven of them and the one chosen.
+- The points of what is shown, with the papers' own words for what they counted, are a table in the notes. The total
+  cross section of Σ⁻ on beryllium, carbon and copper (SELEX) is served by the API but not shown.
 
 ## Files
 
-- `index.html`, `style.css`, `app.js`: the page (SVG for the wall and the chart).
-- `core.js`: grouping the points into series, kinematics, the PDG's fit, the calculation on a nucleus, area and
-  mean free path, the nearest point. Runs under node too.
+- `index.html`, `style.css`, `app.js`: the page.
+- `core.js`: grouping the points into series, kinematics, the PDG's fit, the calculation on a nucleus, the
+  running means, the slow pion and the interaction length. Runs under node too.
 - `tools/bake.py`: reads the sources and writes the tables `hadron_xs_set`, `hadron_xs_target` and
   `hadron_xs_info`.
 - `tools/check.mjs`: the checks; it asks a running site for the measurements.
@@ -139,8 +148,7 @@ cross section on a nucleon.
 
   It is not good for helium, and no better than 10% for antiprotons and K⁺. Where nothing was measured (protons on
   argon, for one) nothing here tests it.
-- A calculated value is never among the measured points: the API serves none, and the series the page makes of
-  them are marked (`calc`) and drawn as curves.
+- A calculated value is never among the measured points: the API serves none.
 
 ## Conventions
 
@@ -151,9 +159,6 @@ cross section on a nucleon.
   record gives a total error beside a statistical one, the total. A systematic error in percent is of the value.
   Numbers worked out by the build are kept to nine figures.
 - A millibarn is 0.1 fm²; the mean free path is A / (N_A ρ σ).
-- Beside the point picked, the wall and the table show the nearest measurement of every other series drawn. One
-  further than 10% from the crosshair's momentum (or kinetic energy, or √s) is shown faint and said to be so, with
-  where it was measured.
 
 ## Checks
 
@@ -168,4 +173,4 @@ full; carbon agrees to a part in 10⁴ with the closed form of the oscillator de
 times as fine; a 20 GeV/c proton on argon has 39.06 mb on a nucleon, 861.6 mb in all and 585.0 mb inelastic, a
 collision every 81.2 cm of liquid argon; and the comparison with the measured sets in the table above.
 
-Tried in Chrome at 1440 and 390 wide, light and dark. Not tried in Safari or Firefox.
+The page is light only. Tried in Chrome at 1440, 1280 and 390 wide.

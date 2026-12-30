@@ -685,6 +685,7 @@ def test_hadron_cross_sections_asks_for_its_measurements():
     assert d["fit"]["rows"]["pi/p"] == [18.75, 9.56, 1.767] and (d["fit"]["M"], d["fit"]["H"]) == (2.1206, 0.272)
     assert tuple(connect(APPDATA).execute("SELECT count(*), sum(n), count(DISTINCT target) FROM hadron_xs_set").fetchone()) == (229, 6204, 29)
     assert 'href="/hadron-cross-sections/"' in client.get("/").text
+    assert re.findall(r"<summary>(.*?)</summary>", client.get("/hadron-cross-sections/").text) == ["What is drawn", "What a cross section is", "Data sources", "Accuracy", "The measured points"]
 
 
 @apps_built
