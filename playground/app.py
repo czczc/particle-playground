@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
-from . import appdata, capture, doublebeta, fmt, history, homemap, materials, mixing, nuclear, particles, scheme
+from . import appdata, capture, doublebeta, fmt, history, homemap, materials, mixing, nuclear, own, particles, scheme
 from .apps import APPS, HERE as APPS_DIR, address, search as search_apps
 from .data import APPDATA, NUCLEAR, PDG, connect
 
@@ -605,6 +605,20 @@ def element(request: Request, name: str):
         return RedirectResponse(f"{prefix(request)}/element/{e['symbol']}")
     x = materials.element(e["z"])
     return page(request, "element.html", x=x | {"links": materials.element_links(x, prefix(request))})
+
+
+@app.get("/material/own", response_class=HTMLResponse, include_in_schema=False)
+def own_material(request: Request, made: str = "", density: str = "", state: str = "solid", i: str = "", name: str = ""):
+    """A material of the reader's own, all of it in the address; without a recipe, or with one that cannot be read, the
+    form to make one."""
+    asked = {"made": made[:own.LONGEST], "density": density[:20], "state": state, "i": i[:20], "name": name[:60]}
+    if not made.strip():
+        return page(request, "own.html", recipe=asked, wrong="")
+    try:
+        x = materials.own_material(made, density, state, i, name)
+    except own.Unreadable as e:
+        return page(request, "own.html", 400, recipe=asked, wrong=str(e))
+    return page(request, "material.html", x=x | {"name": x["title"], "links": materials.links(x, prefix(request))}, recipe=x["recipe"])
 
 
 @app.get("/material/{name}", response_class=HTMLResponse, include_in_schema=False)

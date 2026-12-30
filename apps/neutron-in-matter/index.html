@@ -77,6 +77,7 @@
 <div id="pop-medium" popover="auto" class="pop">
   <h2>Medium</h2>
   <div id="m-presets" class="chips"></div>
+  <div id="m-own" class="chips" role="group" aria-label="Your saved materials"></div>
   <form id="m-form">
     <label>Or a formula, with parts by mass in a mixture
       <input id="m-f" autocomplete="off" spellcheck="false" placeholder="H2O 99.9 + Gd 0.1">
@@ -139,6 +140,8 @@
 
 <script type="module">
 import { ask, scripts } from '../static/app-data.js';
+import * as OWN from '../static/own.js';
+window.OWN = OWN;
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';

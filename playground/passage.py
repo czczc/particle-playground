@@ -106,6 +106,15 @@ def ranges(loss, t0: float, t1: float, steps: int = 24) -> list[tuple[float, flo
     return out
 
 
+def minimum(m: dict, mass: float) -> float:
+    """The least loss to electrons of a heavy particle of charge one, MeV cm2/g."""
+    lo, hi = math.log(mass * (math.sqrt(1 + SLOWEST ** 2) - 1)), math.log(1e6)
+    for _ in range(80):
+        a, b = lo + (hi - lo) / 3, hi - (hi - lo) / 3
+        lo, hi = (lo, b) if electronic(m, math.exp(a), mass) < electronic(m, math.exp(b), mass) else (a, hi)
+    return electronic(m, math.exp(lo), mass)
+
+
 # ---- the radiation length ----
 
 RADIATION_LOGS = {1: (5.31, 6.144), 2: (4.79, 5.621), 3: (4.74, 5.805), 4: (4.71, 5.924)}

@@ -1,6 +1,8 @@
 {% extends "entry.html" %}
 {% block title %}{{ x.title|sentence }} · {% endblock %}
 {% block description %}{{ x.title|sentence }}. Density, composition, radiation length, stopping power, and how far photons, neutrons, electrons, muons and protons go in it.{% endblock %}
+{% block head %}{{ super() }}{% if recipe %}
+<meta name="robots" content="noindex">{% endif %}{% endblock %}
 {% block entry_name %}{{ x.title|sentence }}{% endblock %}
 {% block facts %}
   <p>{% if x.formula %}{{ x.formula }}, {% endif %}{{ x.state }}</p>
@@ -11,12 +13,16 @@
     <div><dt>Critical energy of an electron</dt><dd>{{ "%.4g"|format(x.critical) }} MeV</dd></div>
     <div><dt>Molière radius</dt><dd>{{ "%.4g"|format(x.moliere) }} g/cm² <span class="aside">{{ x.moliere_text }}</span></dd></div>
   </dl>
+  {% if recipe %}<p class="keep"><button type="button" data-own='{{ dict(recipe, name=recipe.name or x.title) | tojson }}' hidden></button> <span id="own-said" role="status"></span></p>
+  <p><a href="#recipe">Change it</a> · <a href="{{ root }}/material/own">Your materials</a></p>
+  {% else %}<p><a href="{{ root }}/material/own">Your own material</a></p>{% endif %}
 {% endblock %}
 {% block contents %}
     <li><a href="#made">Composition</a> <span>{{ x.parts|length }}</span></li>
     <li><a href="#charged">Charged particles</a></li>
     {%- if x.photons %}<li><a href="#photons">Photons</a></li>{% endif %}
     {%- if x.neutrons %}<li><a href="#neutrons">Neutrons</a></li>{% endif %}
+    {%- if recipe %}<li><a href="#recipe">Recipe</a></li>{% endif %}
 {% endblock %}
 {% block data %}
 <figure class="figure" hidden>
@@ -31,7 +37,7 @@
   <h2 id="made">Composition</h2>
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-made">
   <table>
-    <caption id="c-made">From the PDG</caption>
+    <caption id="c-made">{% if recipe %}From the recipe{% else %}From the PDG{% endif %}</caption>
     <thead><tr><th>Element</th><th>Mass, %</th><th>Atoms, %</th></tr></thead>
     <tbody>
     {% for p in x.parts %}
@@ -60,7 +66,8 @@
     </tbody>
   </table>
   </div>
-  <p class="source">Density, excitation energy, minimum ionization{% if x.muon_critical %}, muon ranges and the muon's critical energy{% endif %} are from the PDG. The radiation length (Tsai's formula), the electron's critical energy (Rossi's definition), the Molière radius and the other ranges are calculated here.</p>
+  {% if recipe %}<p class="source">All values are calculated here from the recipe. The mean excitation energy is {% if recipe.i %}the one given{% else %}from Bragg’s rule as ICRU Report 37 extends it{% endif %}, and the density effect follows Sternheimer and Peierls. Muons and protons have no radiative loss here, so muon ranges end at 1 GeV. For materials that the PDG lists, minimum ionization and ranges made this way agree with its tables within about 3%.</p>
+  {% else %}<p class="source">Density, excitation energy, minimum ionization{% if x.muon_critical %}, muon ranges and the muon's critical energy{% endif %} are from the PDG. The radiation length (Tsai's formula), the electron's critical energy (Rossi's definition), the Molière radius and the other ranges are calculated here.</p>{% endif %}
 </section>
 
 {% if x.photons %}
@@ -98,5 +105,14 @@
   <p>Thermal neutrons are absorbed by {% for a in x.absorbers %}<a href="{{ root }}/nuclide/{{ a.slug }}">{{ a.name|nuclide }}</a> ({{ a.share }}%){% if not loop.last %}, {% endif %}{% endfor %}.</p>
   <p class="source">From ENDF/B-VIII.1 at 293.6 K (Lib81), with natural isotopes.</p>
 </section>
+{% endif %}
+
+{% if recipe %}
+<section aria-labelledby="recipe">
+  <h2 id="recipe">Recipe</h2>
+  {% include "own-form.html" %}
+  <p class="source">The address of this page holds the whole recipe. Bookmark it or send it to someone.</p>
+</section>
+<script type="module" src="{{ root }}/static/own-page.js"></script>
 {% endif %}
 {% endblock %}

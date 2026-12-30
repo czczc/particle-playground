@@ -13,8 +13,12 @@
     material: S.find('argon_liquid'), table: null, shown: new Set(['mu', 'pi', 'K', 'p', 'e-']), beam: 100, field: 0, depth: null,
     view: 'loss', per: 'length', radiative: true, xlog: true, ylog: true, zoom: null, cross: null,
   };
-  const asked = S.find(new URLSearchParams(location.hash.slice(1)).get('m'));        // a material's page links here with #m=argon_liquid
+  // a material of the reader's own, made from its recipe (static/own.js); it keeps the recipe for its page and its place in the list
+  const compose = r => Object.assign(S.custom({ name: r.name, lines: r.made, density: +r.density, state: r.state === 'gas' ? 'gas' : 'solid', i: +r.i || 0 }), { recipe: r });
+  // a material's page links here with #m=argon_liquid, that of one's own with its recipe
+  const asked = S.find(new URLSearchParams(location.hash.slice(1)).get('m')), sent = window.OWN.read(location.hash.slice(1));
   if (asked) state.material = asked;
+  else if (sent) try { state.material = compose(sent); } catch { /* a recipe that cannot be read: liquid argon */ }
   let drawn = null;         // what the chart shows now: {list, x, y, full, sx, sy, px}
   let shot = null;          // what the picture shows now: {lanes, tracks, left, scale, longest}
 
@@ -427,8 +431,7 @@
     ];
     if (M.critical) rows.push(['Muon critical energy (PDG table)', energy(M.critical)]);
     const page = $('#more');
-    page.hidden = M.name === 'own';
-    page.href = `../material/${encodeURIComponent(M.name)}`;
+    page.href = M.recipe ? `../material/own?${window.OWN.query(M.recipe)}` : `../material/${encodeURIComponent(M.name)}`;
     $('#mat').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
   }
 
@@ -466,7 +469,19 @@
 
   const titles = new Map();
   for (const M of S.materials) titles.set(titles.has(M.title) ? `${M.title} [${M.name}]` : M.title, M);
-  const names = [...titles].map(([title, M]) => ({ title, M, text: `${title} ${M.name.replace(/_/g, ' ')}`.toLowerCase() }));
+  const filed = [...titles].map(([title, M]) => ({ title, M, text: `${title} ${M.name.replace(/_/g, ' ')}`.toLowerCase() }));
+  // before them the reader's own saved ones, under their names; one named as a material on file is marked
+  let names = filed;
+  function saved() {
+    const mine = window.OWN.all().flatMap(r => { try { return [{ title: titles.has(r.name) ? `${r.name} (yours)` : r.name, M: compose(r), text: `${r.name} ${r.made} yours`.toLowerCase(), mine: true }]; } catch { return []; } });
+    names = [...mine, ...filed];
+    $('#own-kept').replaceChildren(...mine.map(n => {
+      const use = el('button', { type: 'button' }, n.title), gone = el('button', { type: 'button', 'aria-label': `Remove ${n.title}` }, '×');
+      use.addEventListener('click', () => { take(n); $('#own').open = false; });
+      gone.addEventListener('click', () => { window.OWN.remove(n.M.recipe.name); saved(); $('#own-lines').focus(); });
+      return el('li', {}, use, gone);
+    }));
+  }
   const field = $('#material'), fieldSaid = $('#material-said'), list = $('#suggest'), status = $('#suggest-status'), MOST = 12;
   let announcing;
   field.value = state.material.title;
@@ -475,7 +490,7 @@
     const words = text.toLowerCase().split(/\s+/).filter(Boolean);
     const found = names.filter(n => words.every(w => n.text.includes(w)));
     const first = n => (n.title.toLowerCase().startsWith(words[0] || '') ? 0 : 1);
-    return found.sort((a, b) => first(a) - first(b) || a.M.id - b.M.id);
+    return found.sort((a, b) => first(a) - first(b) || Boolean(b.mine) - Boolean(a.mine) || a.M.id - b.M.id);
   }
   function take(n) {
     field.value = n.title;
@@ -486,7 +501,7 @@
   function suggest(all) {
     const found = all ? names : matches(field.value);
     list.replaceChildren(...found.slice(0, all ? names.length : MOST).map(n => {
-      const b = el('button', { type: 'button' }, el('span', {}, n.title), el('span', {}, `${n.M.state}, ${fig(n.M.density)} g/cm³`));
+      const b = el('button', { type: 'button' }, el('span', {}, n.title), el('span', {}, `${n.mine ? 'yours' : n.M.state}, ${fig(n.M.density)} g/cm³`));
       b.addEventListener('click', () => { field.focus(); take(n); });
       return el('li', {}, b);
     }));
@@ -496,7 +511,7 @@
     announcing = setTimeout(() => { status.textContent = found.length ? `${found.length} material${found.length > 1 ? 's' : ''} below` : 'No such material'; }, 700);
   }
   function pick() {             // what is in the box, taken as it stands
-    const found = titles.has(field.value) ? [names.find(n => n.title === field.value)] : matches(field.value);
+    const found = names.some(n => n.title === field.value) ? [names.find(n => n.title === field.value)] : matches(field.value);
     const exact = found.find(n => n.title.toLowerCase() === field.value.trim().toLowerCase()) || (found.length === 1 ? found[0] : null);
     if (exact) return take(exact);
     close();
@@ -517,7 +532,7 @@
     if (e.key === 'Escape' && !list.hidden) { close(); field.focus(); e.preventDefault(); return; }
     if (e.key === 'Enter' && e.target === field) { e.preventDefault(); pick(); return; }      // the form has no button to send it
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
-    if (list.hidden) { if (e.key === 'ArrowDown' && e.target === field) { suggest(!field.value.trim() || titles.has(field.value)); e.preventDefault(); } return; }
+    if (list.hidden) { if (e.key === 'ArrowDown' && e.target === field) { suggest(!field.value.trim() || names.some(n => n.title === field.value)); e.preventDefault(); } return; }
     const buttons = [...list.querySelectorAll('button')];
     (buttons[buttons.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1)] ?? field).focus();
     e.preventDefault();
@@ -533,15 +548,19 @@
       const i = given.value.trim() ? +given.value.replace(',', '.') : 0;
       if (given.value.trim() && !(i > 0)) { given.setAttribute('aria-invalid', 'true'); given.focus(); throw new Error('Give the mean excitation energy in eV, or leave it empty.'); }
       if (!(+dens.value.replace(',', '.') > 0)) { dens.setAttribute('aria-invalid', 'true'); dens.focus(); throw new Error('Give the density in g/cm³.'); }
+      const recipe = { made: lines.value.trim(), density: dens.value.trim().replace(',', '.'), state: document.querySelector('[name=own-state]:checked').value, i: i ? String(i) : '', name: $('#own-name').value.trim() };
       let M;
-      try { M = S.custom({ lines: lines.value, density: +dens.value.replace(',', '.'), state: document.querySelector('[name=own-state]:checked').value, i }); }
+      try { M = compose(recipe); }
       catch (e) { lines.setAttribute('aria-invalid', 'true'); lines.focus(); throw e; }
       said.hidden = true; said.removeAttribute('role');
-      field.value = ''; fieldSaid.hidden = true; field.removeAttribute('aria-invalid');
+      if (recipe.name) { window.OWN.save(recipe); saved(); }
+      field.value = M.title; fieldSaid.hidden = true; field.removeAttribute('aria-invalid');
       choose(M);
       $('#own').open = false;
     } catch (e) { said.textContent = e.message; said.setAttribute('role', 'alert'); said.hidden = false; }
   });
+  $('#own').addEventListener('toggle', () => { if ($('#own').open) saved(); });          // another page may have saved one
+  saved();
   $('#own').addEventListener('keydown', e => { if (e.key === 'Escape') { $('#own').open = false; $('#own summary').focus(); } });
   for (const id of ['#own-lines', '#own-density', '#own-i']) $(id).addEventListener('input', e => e.target.removeAttribute('aria-invalid'));
 
@@ -574,14 +593,16 @@
   beamUnit.addEventListener('change', typedBeam);
   slide.addEventListener('input', () => setBeam(+(10 ** (slide.value / 100)).toPrecision(3), 'slide'));
 
-  const fieldBox = $('#field'), fieldBoxSaid = $('#field-said');
+  // the field: a number up to 20 tesla, and a slide up to 5
+  const fieldBox = $('#field'), fieldBoxSaid = $('#field-said'), fieldSlide = $('#field-slide');
   function typedField() {
     const b = fieldBox.value.trim() === '' ? 0 : +fieldBox.value.replace(',', '.');
     const wrong = !(b >= 0 && b <= 20);
     fieldBoxSaid.hidden = !wrong; fieldBoxSaid.textContent = wrong ? 'Give the field in tesla, from 0 to 20.' : '';
     wrong ? fieldBox.setAttribute('aria-invalid', 'true') : fieldBox.removeAttribute('aria-invalid');
-    if (!wrong) { state.field = b; state.depth = null; picture(); }
+    if (!wrong) { state.field = b; state.depth = null; fieldSlide.value = String(Math.min(5, b)); fieldSlide.setAttribute('aria-valuetext', `${fig(b)} tesla`); picture(); }
   }
+  fieldSlide.addEventListener('input', () => { fieldBox.value = fieldSlide.value; typedField(); });
   fieldBox.addEventListener('change', typedField);
   fieldBox.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); typedField(); } });
 

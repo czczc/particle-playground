@@ -1,0 +1,15 @@
+{# The form that makes a material of the reader's own: its address is the material's page. #}
+<form class="own" action="{{ root }}/material/own">
+  {% if wrong %}<p class="wrong" id="own-wrong" role="alert">{{ wrong }}</p>{% endif %}
+  <label for="own-made">Formula, or parts by mass</label>
+  <input id="own-made" name="made" value="{{ recipe.made }}" placeholder="H2O 90 + NaCl 10" required maxlength="200" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="own-hint{% if wrong %} own-wrong{% endif %}">
+  <p id="own-hint">Examples are <code>CsI</code>, <code>Ca(OH)2</code> and <code>H2O 90 + NaCl 10</code>. Elements have their natural isotopes.</p>
+  <div>
+    <span><label for="own-density">Density, g/cm³</label><input id="own-density" name="density" value="{{ recipe.density }}" required inputmode="decimal" size="8" maxlength="20" autocomplete="off"></span>
+    <span><label for="own-state">State</label><select id="own-state" name="state">{% for s in ("solid", "liquid", "gas") %}<option{% if s == recipe.state %} selected{% endif %}>{{ s }}</option>{% endfor %}</select></span>
+    <span><label for="own-i">Mean excitation energy, eV (optional)</label><input id="own-i" name="i" value="{{ recipe.i }}" inputmode="decimal" size="8" maxlength="20" autocomplete="off"></span>
+  </div>
+  <label for="own-name">Name (optional)</label>
+  <input id="own-name" name="name" value="{{ recipe.name }}" maxlength="60" autocomplete="off">
+  <button type="submit">Show this material</button>
+</form>

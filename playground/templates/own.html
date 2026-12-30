@@ -1,0 +1,22 @@
+{% extends "look.html" %}
+{% block title %}Your own material · {% endblock %}
+{% block description %}Make a page for a material of your own from its formula and density, with radiation length, stopping power and mean free paths.{% endblock %}
+{% block main %}
+<header class="who">
+  <h1 style="--letters: 11">Your own material</h1>
+  <p>A formula and a density are enough for a material page.</p>
+</header>
+<div class="data">
+<section aria-labelledby="new">
+  <h2 id="new">New material</h2>
+  {% include "own-form.html" %}
+</section>
+<section aria-labelledby="saved">
+  <h2 id="saved">Saved in this browser</h2>
+  <p id="own-none">None yet. A material’s page has a button to save it.</p>
+  <ul id="own-list" class="mine"></ul>
+  <p class="source">Saved materials stay in this browser and are not kept on the site. To move one to another computer, open its page and copy the address.</p>
+</section>
+</div>
+<script type="module" src="{{ root }}/static/own-page.js"></script>
+{% endblock %}

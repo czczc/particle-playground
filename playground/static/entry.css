@@ -93,6 +93,27 @@
 .hits span { font-size: 0.9rem; color: var(--muted); }
 .hits a:hover span { color: inherit; }
 
+/* ---- a material of the reader's own ---- */
+.own { max-inline-size: 44rem; }
+.own label { display: block; font-weight: 600; margin-block: 0.8rem 0.25rem; }
+.own :is(input, select) { font: inherit; min-block-size: 2.75rem; padding-inline: 0.7rem; color: var(--ink); background: #fff; border: 1.5px solid var(--deep); border-radius: 0; }
+.own > input { inline-size: 100%; }
+.own > div { display: flex; flex-wrap: wrap; gap: 0 1.5rem; }
+.own p { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.94rem; }
+.own .wrong { color: #a4262c; font-weight: 600; font-size: 1rem; }
+.own button { margin-block-start: 1.1rem; }
+:is(.own, .mine, .keep) button { font: inherit; font-weight: 600; min-block-size: 2.75rem; padding-inline: 1rem; color: #fff; background: var(--deep); border: 0; border-radius: 0; cursor: pointer; }
+:is(.own, .mine, .keep) button:hover { background: var(--ink); }
+.mine { list-style: none; margin: 0 0 0.9rem; padding: 0; max-inline-size: 44rem; }
+.mine li { display: flex; gap: 0.5rem; margin-block-end: 0.5rem; }
+.mine a { flex: 1; min-inline-size: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 0.8rem; padding: 0.5rem 0.75rem; background: var(--band); border-inline-start: 4px solid var(--deep); text-decoration: none; overflow-wrap: anywhere; }
+.mine a:hover { background: var(--sea); }
+.mine span { color: var(--muted); font-size: 0.94rem; }
+.mine button { background: none; color: var(--ink); border: 1.5px solid var(--deep); }
+.mine button:hover { color: #fff; }
+.who .keep { margin-block: 0.6rem 0.3rem; }
+[hidden] { display: none !important; }
+
 /* ---- the data ---- */
 .entry .data h2 { font: 700 1.7rem/1.1 var(--text); letter-spacing: -0.02em; margin: 2.1rem 0 0.75rem; scroll-margin-block-start: 0.75rem; }
 .entry .data h3 { font: 700 1.06rem/1.3 var(--text); margin: 1rem 0 0.4rem; }

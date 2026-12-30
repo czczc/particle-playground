@@ -8,7 +8,7 @@ import sqlite3
 from functools import lru_cache
 from urllib.parse import quote
 
-from . import apps, fmt, passage
+from . import apps, fmt, own, passage
 from .data import APPDATA, connect
 
 SUBSCRIPTS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
@@ -190,6 +190,7 @@ LEAST, MOST = 1e-9, 1e5          # MeV: the energies the figure runs between
 PHOTONS = [(0.0595, "²⁴¹Am"), (0.1405, "⁹⁹ᵐTc"), (0.511, "annihilation"), (0.6617, "¹³⁷Cs"), (1.3325, "⁶⁰Co"), (2.6145, "²⁰⁸Tl"), (6.0, ""), (10.0, "")]      # and what is known by that energy
 NEUTRONS = [(0.0253, "0.0253 eV (thermal)"), (1e3, "1 keV"), (1e6, "1 MeV"), (2.45e6, "2.45 MeV (D-D fusion)"), (1.41e7, "14.1 MeV (D-T fusion)")]
 KINETIC = [1, 3, 10, 30, 100, 300, 1000]
+OWN_WORK = 4e6            # a second of the server's time at most for the neutron curve of a reader's own material
 
 
 def length(cm: float | None) -> str:
@@ -240,10 +241,13 @@ class Neutrons:
             out.append((n, z, t["a"], b))
         return out
 
-    def curve(self) -> list[tuple[float, float]]:
+    def curve(self, most: float = math.inf) -> list[tuple[float, float]]:
         """[(MeV, mean free path in g/cm2)] from 1 meV to 20 MeV: of the library's own energies, the least and the most
-        in each of 500 equal steps of the logarithm, so that no resonance is lost."""
+        in each of 500 equal steps of the logarithm, so that no resonance is lost. With `most`, a limit to the energies
+        times the isotopes, every so many of the energies."""
         grid = sorted({e for _, _, t in self.parts for e in t["E"] if 1e-3 <= e <= 2e7} | {1e-3, 2e7})
+        if len(grid) * len(self.parts) > most:
+            grid = grid[::math.ceil(len(grid) * len(self.parts) / most)]
         total = [0.0] * len(grid)
         for n, z, t in self.parts:
             every = [passage.codes_total(t, k) for k in range(len(t["E"]))]
@@ -265,11 +269,23 @@ class Neutrons:
 
 @lru_cache(maxsize=64)
 def material(name: str) -> dict:
-    """What a material's page shows. `curves`: per particle [energies in MeV, lengths in cm]: the mean free path of a
-    photon and of a neutron, the range of an electron, a muon and a proton."""
-    m, con = materials()[name], connect(APPDATA)
+    """What the page of a material of the PDG's shows."""
+    return worked(materials()[name])
+
+
+@lru_cache(maxsize=64)
+def own_material(made: str, density: str, state: str, i: str, name: str) -> dict:
+    """What the page of a reader's own material shows, and its `recipe`; own.Unreadable where it cannot be read."""
+    m = own.compose(made, density, state, i, name)
+    return worked(m) | {"recipe": m["recipe"]}
+
+
+def worked(m: dict) -> dict:
+    """`curves`: per particle [energies in MeV, lengths in cm]: the mean free path of a photon and of a neutron, the
+    range of an electron, a muon and a proton."""
+    con = connect(APPDATA)
     rho, zs = m["density"], [p["z"] for p in m["parts"]]
-    out = {"name": name, "title": m["title"], "formula": m["formula"], "state": m["state"], "kind": m["kind"], "density": rho, "density_text": fmt.number(rho),
+    out = {"name": m["name"], "title": m["title"], "formula": m["formula"], "state": m["state"], "kind": m["kind"], "density": rho, "density_text": fmt.number(rho),
            "z_over_a": m["z_over_a"], "i_ev": m["i_ev"], "curves": {}}
     out["parts"] = [{"symbol": elements()[p["z"]]["symbol"], "name": "deuterium" if "isotope" in p else elements()[p["z"]]["name"], "z": p["z"], "mass": three(100 * p["w"]),
                      "atoms": three(100 * p["w"] / p["a"] / sum(q["w"] / q["a"] for q in m["parts"]))} for p in m["parts"]]
@@ -287,13 +303,15 @@ def material(name: str) -> dict:
         slow["electron"] = passage.ranges(lambda t: passage.electronic(m, t) + rad(t), 0.01, critical)
     t0 = PROTON * (math.sqrt(1 + passage.SLOWEST ** 2) - 1)
     slow["proton"] = passage.ranges(lambda t: passage.electronic(m, t, PROTON), t0, 1000)
-    if rows := con.execute("SELECT t, csda FROM stopping_power_muon WHERE material_id = ? AND t BETWEEN 10 AND ? ORDER BY t", (m["id"], MOST)).fetchall():
+    if m["id"] is None:                                     # the PDG has no table of it: without radiative loss, and so not far
+        slow["muon"] = passage.ranges(lambda t: passage.electronic(m, t, MUON), MUON * (math.sqrt(1 + passage.SLOWEST ** 2) - 1), 1000)
+    elif rows := con.execute("SELECT t, csda FROM stopping_power_muon WHERE material_id = ? AND t BETWEEN 10 AND ? ORDER BY t", (m["id"], MOST)).fetchall():
         slow["muon"] = [(r["t"], r["csda"]) for r in rows]
     out["curves"] |= {k: plot(v) for k, v in slow.items()}
     at = lambda points, t: None if not points or not points[0][0] <= t * 1.0001 or t > points[-1][0] * 1.0001 else math.exp(
         passage.between([math.log(e) for e, _ in points], [math.log(d) for _, d in points], math.log(t))) / rho
     out["ranges"] = [[fmt.number(t)] + [length(at(slow.get(k), t)) for k in ("electron", "muon", "proton")] for t in KINETIC]
-    out["minimum"], out["muon_critical"] = m["minimum"], m["critical"] and m["critical"] / 1000
+    out["minimum"], out["muon_critical"] = float(f"{passage.minimum(m, MUON):.4g}") if m["id"] is None else m["minimum"], m["critical"] and m["critical"] / 1000
 
     # photons
     tables = passage.photon_tables(con, zs)
@@ -310,7 +328,7 @@ def material(name: str) -> dict:
     neutrons = Neutrons(con, m)
     out["neutrons"], out["bound"] = [], bool(neutrons.bound)
     if neutrons.complete:
-        out["curves"]["neutron"] = plot(neutrons.curve())
+        out["curves"]["neutron"] = plot(neutrons.curve(math.inf if m["id"] else OWN_WORK))
         for e, known in NEUTRONS:
             by = neutrons.reactions(e)
             whole, gone = sum(n * sum(b.values()) for n, _, _, b in by), sum(n * (b["g"] + b["x"] + b["f"]) for n, _, _, b in by)
@@ -325,6 +343,11 @@ def material(name: str) -> dict:
 
 def links(m: dict, root: str = "") -> dict:
     """The apps a material can be opened in."""
+    if r := m.get("recipe"):
+        out = {"Stopping Power": f"{apps.address('stopping-power', root)}#{own.query(r)}"}
+        if "neutron" in m["curves"]:
+            out["A Neutron in Matter"] = f"{apps.address('neutron-in-matter', root)}#m={quote('|'.join([r['made'], r['density'], '293.6', '']))}"
+        return out
     row = materials()[m["name"]]
     out = {"Stopping Power": f"{apps.address('stopping-power', root)}#m={quote(m['name'])}"}
     if "neutron" in m["curves"]:

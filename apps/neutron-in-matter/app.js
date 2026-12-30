@@ -743,12 +743,23 @@
     b.onclick = () => { S.med = Object.assign({}, p); $('#pop-medium').hidePopover(); setup(); };
     mp.append(b);
   }
+  // the reader's own saved materials (static/own.js), those that can be read here
+  function mine() {
+    $('#m-own').replaceChildren(...window.OWN.all().filter(r => !C.parse(r.made).error).map(r => {
+      const b = el('button'), note = el('small', '', r.density + ', yours'); b.type = 'button';
+      b.append(r.name + ' ', note);
+      b.setAttribute('aria-pressed', String(!S.med.id && S.med.f === r.made && S.med.rho === +r.density));
+      b.onclick = () => { S.med = { name: r.name, f: r.made, rho: +r.density, T: C.T0 }; $('#pop-medium').hidePopover(); setup(); };
+      return b;
+    }));
+  }
   const hbShow = () => { $('#m-hb-l').hidden = !/H(?![a-z])|\[1\]H/.test($('#m-f').value); };
   $('#m-f').addEventListener('input', hbShow);
   $('#pop-medium').addEventListener('toggle', e => {
     if (e.newState !== 'open') return;
     $('#m-f').value = S.med.f; $('#m-rho').value = S.med.rho; $('#m-T').value = S.med.T || C.T0; $('#m-hb').value = S.med.hb || 'free'; $('#m-err').textContent = '';
     hbShow();
+    mine();
     for (const b of mp.children) b.setAttribute('aria-pressed', b.dataset.id === S.med.id);
   });
   $('#m-form').onsubmit = e => {

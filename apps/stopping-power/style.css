@@ -72,6 +72,7 @@ button { cursor: pointer; background: var(--ink); color: var(--paper); border-co
 [aria-invalid="true"] { border-color: var(--bad); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.1rem; margin-block: 0.45rem; }
 #beam-slide { inline-size: 11rem; margin: 0; }
+#field-slide { inline-size: 7rem; margin: 0; }
 summary { cursor: pointer; }
 .options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem 1rem; }
 .options .row { margin-block: 0; }
@@ -93,6 +94,13 @@ summary { cursor: pointer; }
 .panel { position: absolute; z-index: 5; inset-block-start: calc(100% + 0.3rem); inset-inline-start: 0; inline-size: min(22rem, calc(100vw - 2rem)); padding: 0.8rem 1rem 1rem;
   background: var(--paper); border: 1px solid var(--rule); border-radius: 0.3rem; box-shadow: 0 0.4rem 1.2rem rgb(0 0 0 / 0.18); }
 .panel > label { display: block; margin-block: 0.4rem 0.2rem; }
+#own-lines, #own-name { inline-size: 100%; }
+#own-use { margin-block-start: 0.8rem; }
+.kept { list-style: none; margin: 0 0 0.6rem; padding: 0; }
+.kept li { display: flex; gap: 0.4rem; margin-block-end: 0.3rem; }
+.kept button { background: none; color: var(--ink); border-color: var(--rule); }
+.kept button:first-child { flex: 1; min-inline-size: 0; text-align: start; overflow-wrap: anywhere; }
+.kept button:hover { background: var(--band); }
 
 #material { inline-size: 14rem; }
 .pick { position: relative; }
@@ -167,6 +175,7 @@ tbody th i.ring { background: none; border: 2px solid var(--c); }
   .film { flex: none; block-size: 24rem; }
   .plot { flex: none; block-size: 24rem; }
 }
+@media (max-width: 88rem) { .console { column-gap: 1.1rem; } #material { inline-size: 11.5rem; } #beam-slide { inline-size: 7.5rem; } #field-slide { inline-size: 5.5rem; } }
 @media (max-width: 80rem) { th, td { padding-inline: 0.45rem; } #sheet { font-size: 0.85rem; } }
 @media (max-width: 34rem) {
   h1 { inline-size: 100%; }

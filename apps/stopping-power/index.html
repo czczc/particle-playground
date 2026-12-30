@@ -33,8 +33,9 @@
         <details id="own" class="drop">
           <summary>Your own</summary>
           <div class="panel">
-            <label for="own-lines">A formula, or one formula and its mass share per line</label>
-            <textarea id="own-lines" rows="3" spellcheck="false" autocapitalize="off" aria-describedby="own-help own-said" placeholder="H2O 0.9&#10;NaCl 0.1"></textarea>
+            <ul id="own-kept" class="kept" aria-label="Your saved materials"></ul>
+            <label for="own-lines">Formula, or parts by mass</label>
+            <input id="own-lines" spellcheck="false" autocapitalize="off" autocomplete="off" aria-describedby="own-help own-said" placeholder="H2O 90 + NaCl 10">
             <p id="own-help" class="hint">Examples of a single formula are <code>CaWO4</code>, <code>Ca(OH)2</code> and <code>Ar</code>.</p>
             <label for="own-density">Density, g/cm³</label>
             <input id="own-density" inputmode="decimal" size="8" autocomplete="off" aria-describedby="own-said">
@@ -45,6 +46,8 @@
               <label><input type="radio" name="own-state" value="solid" checked> solid or liquid</label>
               <label><input type="radio" name="own-state" value="gas"> gas</label>
             </div>
+            <label for="own-name">Name <span class="hint">(to keep it in this browser)</span></label>
+            <input id="own-name" maxlength="60" autocomplete="off">
             <p id="own-said" class="said" hidden></p>
             <button type="button" id="own-use">Use this material</button>
           </div>
@@ -62,6 +65,7 @@
       <div class="tool">
         <label for="field">Field, tesla</label>
         <input id="field" inputmode="decimal" size="3" value="0" autocomplete="off" aria-describedby="field-said">
+        <input id="field-slide" type="range" min="0" max="5" step="0.05" value="0" aria-label="Magnetic field, from 0 to 5 tesla">
         <p id="field-said" class="said" hidden></p>
       </div>
       <div id="particles" class="chips" role="group" aria-label="Particles"></div>
@@ -100,8 +104,8 @@
             <label><input type="radio" name="view" value="left"><span>Loss against range left</span></label>
           </div>
           <div class="row">
-            <label><input type="checkbox" id="xlog" checked> log across</label>
-            <label><input type="checkbox" id="ylog" checked> log up</label>
+            <label><input type="checkbox" id="xlog" checked> log x</label>
+            <label><input type="checkbox" id="ylog" checked> log y</label>
             <button type="button" id="whole" hidden>Whole range</button>
           </div>
         </form>
@@ -170,6 +174,8 @@
 
 <script type="module">
 import { ask, scripts } from '../static/app-data.js';
+import * as OWN from '../static/own.js';
+window.OWN = OWN;
 const wait = document.querySelector('#wait');
 window.STOP_DATA = await ask('../api/stopping-power/materials', wait, 'the materials');
 wait.remove();

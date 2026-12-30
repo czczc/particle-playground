@@ -24,6 +24,9 @@ mean loss only: no scattering, no spread, no δ rays, decays or interactions.
   recipe for the density effect (Appendix A of the paper).
 - `app.js`, `index.html`, `style.css`: the page. The film is always dark; the table around it follows the reader's
   light or dark. Type is IBM Plex (Google Fonts).
+- A material of one's own can be given a name, and the browser then keeps it (`../static/own.js`) and lists it before the
+  PDG's. Its button leads to its page, `/material/own?made=…&density=…` (`playground/own.py`, the same rules in Python;
+  `tests/test_materials.py` holds the two together), and that page links here with the recipe after the `#`.
 - `tools/bake.py`: the PDG's files as tables in the apps' database (`python -m playground.build apps stopping-power`,
   after `python -m playground.build fetch materials`). It also works out an electron's radiative loss in each
   element from Z = 1 to 100: S. M. Seltzer's file of 1984 of electron-atom bremsstrahlung spectra (the tabulation of

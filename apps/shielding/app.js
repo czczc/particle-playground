@@ -45,7 +45,7 @@
   }
   const many = n => Math.round(n).toLocaleString('en-US');
   const thick = cm => NIM.fmtLen(cm, 4);
-  const nameOf = L => L.preset === 'own' ? `${L.f.trim()}, ${L.rho} g/cm³` : S.PRESETS.find(p => p.id === L.preset).name;
+  const nameOf = L => L.preset === 'own' ? L.name || `${L.f.trim()}, ${L.rho} g/cm³` : S.PRESETS.find(p => p.id === L.preset).name;
   const low = (L, name) => L.preset === 'own' ? name : name[0].toLowerCase() + name.slice(1);      // inside a sentence
 
   /* ---------- the source ---------- */
@@ -474,20 +474,26 @@
     $('#own-nuclide').hidden = state.source[kind] !== 'nuclide';
   }
   function layers(focus) {
-    const list = $('#layers');
+    const list = $('#layers'), saved = window.OWN.all();                    // the reader's own materials, by name
     list.replaceChildren(...state.layers.map((L, i) => {
-      const what = el('select', { class: 'what', 'aria-label': `Material of layer ${i + 1}` }, ...S.PRESETS.map(p => el('option', { value: p.id, selected: p.id === L.preset }, p.name)), el('option', { value: 'own', selected: L.preset === 'own' }, 'a material of your own…'));
+      const what = el('select', { class: 'what', 'aria-label': `Material of layer ${i + 1}` }, ...S.PRESETS.map(p => el('option', { value: p.id, selected: p.id === L.preset }, p.name)), ...saved.map((r, n) => el('option', { value: `own:${n}`, selected: L.preset === 'own' && L.name === r.name }, `${r.name} (yours)`)), el('option', { value: 'own', selected: L.preset === 'own' && !L.name }, 'a material of your own…'));
       const th = el('input', { class: 'thick', inputmode: 'decimal', autocomplete: 'off', value: L.thick, 'aria-label': `Thickness of layer ${i + 1}`, 'aria-describedby': `said-${i}` });
       const unit = el('select', { 'aria-label': `Unit of the thickness of layer ${i + 1}` }, ...Object.keys(UNIT).map(u => el('option', { value: u, selected: u === L.unit }, u)));
       const gone = el('button', { type: 'button', 'aria-label': `Remove layer ${i + 1}`, disabled: state.layers.length === 1 }, '×');
       const formula = el('input', { class: 'formula', autocomplete: 'off', spellcheck: 'false', value: L.f, placeholder: 'Bi4Ge3O12', 'aria-label': `Formula or parts by mass of layer ${i + 1}`, 'aria-describedby': `said-${i}` });
       const density = el('input', { class: 'density', inputmode: 'decimal', autocomplete: 'off', value: L.rho, placeholder: 'g/cm³', 'aria-label': `Density of layer ${i + 1} in g/cm³`, 'aria-describedby': `said-${i}` });
       const own = el('div', { class: 'own', hidden: L.preset !== 'own' }, formula, density);
-      what.addEventListener('change', () => { L.preset = what.value; own.hidden = L.preset !== 'own'; if (L.preset === 'own' && !(L.f.trim() && L.rho)) formula.focus(); else start(); });
+      what.addEventListener('change', () => {
+        const r = what.value.startsWith('own:') ? saved[+what.value.slice(4)] : null;
+        L.name = r ? r.name : '';
+        if (r) { L.preset = 'own'; formula.value = L.f = r.made; density.value = L.rho = r.density; own.hidden = false; start(); return; }
+        L.preset = what.value; own.hidden = L.preset !== 'own'; if (L.preset === 'own' && !(L.f.trim() && L.rho)) formula.focus(); else start();
+      });
+      const changed = () => { if (L.name) { L.name = ''; what.value = 'own'; } };             // no longer the saved one
       th.addEventListener('change', () => { L.thick = th.value; start(); });
       unit.addEventListener('change', () => { L.unit = unit.value; start(); });
-      formula.addEventListener('change', () => { L.f = formula.value; if (L.rho) start(); });
-      density.addEventListener('change', () => { L.rho = density.value; start(); });
+      formula.addEventListener('change', () => { L.f = formula.value; changed(); if (L.rho) start(); });
+      density.addEventListener('change', () => { L.rho = density.value; changed(); start(); });
       gone.addEventListener('click', () => { state.layers.splice(i, 1); layers(Math.min(i, state.layers.length - 1)); start(); });
       return el('li', {}, el('div', { class: 'fields' }, what, th, unit, gone, own, el('p', { class: 'said', id: `said-${i}`, hidden: true })));
     }));

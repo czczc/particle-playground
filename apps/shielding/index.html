@@ -145,6 +145,8 @@
 
 <script type="module">
 import { ask, scripts } from '../static/app-data.js';
+import * as OWN from '../static/own.js';
+window.OWN = OWN;
 const wait = document.querySelector('#wait');
 window.NIM_INDEX = await ask('../api/neutron-in-matter/index', wait, 'the list of elements');
 wait.remove();
