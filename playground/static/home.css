@@ -36,7 +36,6 @@
 
 .intro { position: absolute; z-index: 2; inset-inline-start: var(--gutter); inset-block-start: clamp(0.5rem, 2.4cqh, 1.4rem); inline-size: 37%; }
 .intro p { margin: 0 0 0.5em; font-size: clamp(0.94rem, 2.7cqh, 1.19rem); line-height: 1.42; max-inline-size: 32em; }
-.intro .try { font-size: clamp(0.875rem, 2.2cqh, 1rem); color: inherit; }
 .intro .status { font-size: 0.94rem; }
 .intro .status:empty { display: none; }
 
@@ -47,7 +46,7 @@
 
 .place { position: absolute; z-index: 2; }
 .place em, .water { font: italic 500 clamp(0.875rem, 2.4cqh, 1.06rem)/1.15 "Source Serif 4", Georgia, serif; }
-.place em { display: block; margin-block-end: 2px; white-space: nowrap; }
+.place em { display: block; margin-block-end: 1px; white-space: nowrap; font-size: clamp(0.8rem, 1.95cqh, 0.9rem); color: var(--coast); }        /* quieter than the apps' names */
 .place.left { translate: -100% 0; text-align: end; }
 .place.left .go { flex-direction: row-reverse; }
 .water { position: absolute; margin: 0; color: var(--coast); }

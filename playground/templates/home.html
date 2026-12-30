@@ -17,13 +17,6 @@
   <div class="map" data-map="{{ root }}/api/home/map" data-frame='{{ map.FRAME|tojson }}' data-root="{{ root }}">
     <div class="intro">
       <p>{{ "{:,}".format(about.nuclides) }} nuclides, {{ materials }} materials and {{ about.particles }} particles to look up, and {{ apps|length }} apps to explore them.</p>
-      <p class="try">Point at the map to find a nuclide, or try
-        <a href="{{ root }}/nuclide/Cs-137">{{ "137Cs"|nuclide }}</a>,
-        <a href="{{ root }}/nuclide/K-40">{{ "40K"|nuclide }}</a>,
-        <a href="{{ root }}/material/argon_liquid">liquid argon</a>,
-        <a href="{{ root }}/particle/S010">K<sup>±</sup></a>,
-        <a href="{{ root }}/particle/S126">the Higgs boson</a>
-        or <a href="{{ root }}/search?q=1460.8+keV">a 1460.8 keV γ ray</a>.</p>
       {{ go(map.WHOLE) }}
       <p class="status"></p>
     </div>
