@@ -97,7 +97,7 @@ def citation(history: str | None) -> dict:
 
 # a nuclide's ENSDF decay datasets, each with its parent, its factors and its product
 DECAYS = """SELECT d.*, p.energy_text, p.energy_unc, p.spin_parity, p.half_life, p.half_life_unc, p.q_text, p.q_unc,
-                   nm.nr, nm.nb, nm.br, nm.br_text, nm.br_unc, p.energy, p.q, k.symbol AS dsym, k.a AS da, k.name AS dname
+                   nm.nr, nm.nt, nm.nb, nm.br, nm.br_text, nm.br_unc, p.energy, p.q, k.symbol AS dsym, k.a AS da, k.name AS dname
             FROM ensdf_dataset d
             LEFT JOIN ensdf_parent p ON p.dataset_id = d.id AND p.idx = 0
             LEFT JOIN ensdf_normalization nm ON nm.dataset_id = d.id AND nm.idx = 0
@@ -144,12 +144,13 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
     out["decays"] = []
     for d in con.execute(DECAYS, (nid,)):
         gammas = con.execute(
-            """SELECT energy_text, energy_unc, ri FROM ensdf_gamma
+            """SELECT energy_text, energy_unc, ri, ti, ti_unc, cc, cc_unc, multipolarity FROM ensdf_gamma
                WHERE dataset_id = ? AND ri IS NOT NULL AND energy IS NOT NULL AND coalesce(ri_unc, '') NOT IN ('LT', 'LE')
                ORDER BY ri DESC LIMIT ?""",
             (d["id"], n_gammas),
         ).fetchall()
-        top = gammas[0]["ri"] if gammas else None
+        factor = d["nr"] if d["nr"] is not None else 100 / gammas[0]["ri"] if gammas else None
+        carried = [scheme.carried(g, factor, d["nt"] if d["nt"] is not None else factor, d["nr"] is not None) for g in gammas]
         out["decays"].append({
             "dsid": d["dsid"], "mode": fmt.mode(d["decay_mode"]),
             "product": {"slug": slug(d["dsym"], d["da"]), "name": d["dname"]} if d["dsym"] else None,
@@ -162,8 +163,9 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
             "gammas": [{
                 "energy": fmt.ensdf(g["energy_text"], g["energy_unc"]),
                 # photons per 100 decays by this mode, or relative to the strongest line where ENSDF gives no factor
-                "intensity": fmt.number(float(f"{g['ri'] * d['nr'] if d['nr'] is not None else 100 * g['ri'] / top:.4g}")),
-            } for g in gammas],
+                "intensity": fmt.number(float(f"{photons:.4g}")),
+                "electrons": "" if electrons is None else fmt.number(float(f"{electrons:.3g}")),      # conversion electrons in its place
+            } for g, (photons, electrons) in zip(gammas, carried)],
             **citation(d["history"]),
             "scheme": scheme.decay(con, d),
         })

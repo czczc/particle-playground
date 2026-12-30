@@ -38,10 +38,12 @@ function rays(gammas, y, from, to, mirror, unit) {
   const list = [...gammas].sort((p, q) => p.from - q.from || q.to - p.to), step = Math.min(150, (to - from) / list.length), upright = step < 140;
   return list.map((g, i) => {
     const x = mirror(from + step * (i + 0.5)), w = width(g.often), at = x + 4 + w / 2;
-    const often = g.intensity ? `${text(g.intensity)}${unit}` : '', long = 8 * (g.energy.length + (g.intensity ? g.intensity.length + unit.length + 1 : 0));
+    const often = g.intensity ? `${text(g.intensity)}${unit}` : '', lost = g.electrons ? `e⁻ ${text(g.electrons)}${unit}` : '';
+    const long = 8 * (g.energy.length + (often ? often.length + 1 : 0) + (lost ? lost.length + 1 : 0));
+    const kind = g.kind && wide(`${often} ${g.kind}`) < step - 20 ? ` ${text(g.kind)}` : '', low = y[g.from] + 53 < y[g.to] - 6;     // room for a third line
     const top = Math.max(4, Math.min(y[g.from] + 9, Math.max(...y) - long - 4));                 // not down past the lowest level
-    const label = upright ? `<text class="ray" transform="translate(${at} ${top}) rotate(90)" dy="-3">${short(g.energy)}${often ? `<tspan class="small" dx="7">${often}</tspan>` : ''}</text>`
-      : `<text class="ray" x="${at}" y="${y[g.from] + 21}">${short(g.energy)}</text>${often ? `<text class="small" x="${at}" y="${y[g.from] + 37}">${often}${g.kind && wide(`${often} ${g.kind}`) < step - 20 ? ` ${text(g.kind)}` : ''}</text>` : ''}`;
+    const label = upright ? `<text class="ray" transform="translate(${at} ${top}) rotate(90)" dy="-3">${short(g.energy)}${often ? `<tspan class="small" dx="7">${often}</tspan>` : ''}${lost ? `<tspan class="lost" dx="7">${lost}</tspan>` : ''}</text>`
+      : `<text class="ray" x="${at}" y="${y[g.from] + 21}">${short(g.energy)}</text>${often ? `<text class="small" x="${at}" y="${y[g.from] + 37}">${lost ? 'γ ' : ''}${often}${kind}${lost && !low ? `<tspan class="lost" dx="7">${lost}</tspan>` : ''}</text>` : ''}${lost && (low || !often) ? `<text class="lost" x="${at}" y="${y[g.from] + (often ? 53 : 37)}">${lost}</text>` : ''}`;
     return `<path d="M${x} ${y[g.from]}V${y[g.to] - 2}" stroke="var(--gamma)" stroke-width="${w}" marker-end="url(#ray)"/>${label}`;
   }).join('');
 }
@@ -53,9 +55,9 @@ function decay(d, w, h) {
   const y = apart(L.map((l) => own ? bottom - l.e / (highest || 1) * (bottom - top - 150) : bottom - l.e / s.q * (bottom - top - 24)), 42, top + 64, bottom);
   const into = new Map();                                                       // one arrow a level: the strongest branch to it
   for (const b of s.branches) if (!into.has(b.to) || (b.often ?? 0) > (into.get(b.to).often ?? 0)) into.set(b.to, b);
-  const fed = (b) => `${b.what}${b.intensity ? ` ${b.intensity} %` : ''}`;
+  const fed = (b) => `${b.what}${b.energy ? ` ${b.energy}` : ''}${b.intensity ? `  ${b.intensity} %` : ''}`;
   const M = (x) => right ? w - x : x, start = right ? 'end' : 'start', end = right ? 'start' : 'end';
-  const parent = Math.max(150, w * 0.2), bus = parent + 20, x0 = bus + Math.max(100, w * 0.12, 22 + wide(...[...into.values()].map(fed))), x1 = w - 14 - Math.max(100, wide(...L.flatMap((l) => [brief(l.energy), l.half_life])));
+  const parent = Math.max(150, w * 0.2), bus = parent + 20, x0 = bus + Math.max(100, w * 0.12, 24 + wide(...[...into.values()].map(fed))), x1 = w - 14 - Math.max(100, wide(...L.flatMap((l) => [brief(l.energy), l.half_life])));
   let out = `${rule(M(6), M(parent), top, 5)}<text class="name" x="${M(8)}" y="${top - 14}" text-anchor="${start}">${isotope(X.nuclide)}</text>
     <text x="${M(parent)}" y="${top - 14}" text-anchor="${end}">${parity(d.spin_parity)}</text>
     <text x="${M(8)}" y="${top + 24}" text-anchor="${start}">${text(d.half_life)}</text>`;
@@ -68,12 +70,15 @@ function decay(d, w, h) {
   });
   for (const [k, b] of into) {
     out += `<path d="M${M(bus)} ${y[k] - 24}L${M(x0 - 6)} ${y[k]}" stroke="var(--feed)" stroke-width="${width(b.limit ? 0 : b.often)}" ${b.doubtful ? 'stroke-dasharray="4 3"' : ''} marker-end="url(#feed)"/>
-      <text class="feed" x="${M(bus + 9)}" y="${y[k] - 27}" text-anchor="${start}">${text(fed(b))}</text>`;
+      <text class="feed" x="${M(bus + 13)}" y="${y[k] - 30}" text-anchor="${start}">${text(b.what)}${b.energy ? ` ${short(b.energy)}` : ''}${b.intensity ? `<tspan class="small" dx="7">${text(b.intensity)} %</tspan>` : ''}</text>`;
   }
   if (s.gammas.length) out += rays(s.gammas, y, x0 + Math.max(64, room(L)), x1 - 16, M, s.relative ? '' : ' %');
   if (d.product) out += `<a href="${X.root}/nuclide/${d.product.slug}"><text class="name" x="${M((x0 + x1) / 2)}" y="${bottom + 34}" text-anchor="middle">${isotope(d.product.name)}</text></a>`;
+  const shown = [...into.values()].filter((b) => b.energy), plus = shown.some((b) => b.what.includes('β⁺'));
+  const energies = !shown.length ? '' : shown[0].what === 'α' ? ' α energies are kinetic.' : shown[0].what === 'β⁻' ? ' β⁻ energies are endpoints, Q less the level.' : ` ε energies are Q less the level${plus ? ', and β⁺ endpoints are 1022 keV lower' : ''}.`;
+  const lost = s.gammas.some((g) => g.electrons) ? ' e⁻ marks conversion electrons, emitted instead of γ rays.' : '';
   const left = [s.n_levels > L.length ? `${L.length} of ${s.n_levels} levels` : '', s.n_gammas > s.gammas.length ? `${s.gammas.length ? s.gammas.length : 'none'} of ${count(s.n_gammas, 'γ ray', 'γ rays')}` : ''].filter(Boolean).join(' and ');
-  return [out, `The ${d.mode} decay of ${html(X.nuclide)} from the ENSDF dataset “${text(d.dsid)}”. Intensities are per 100 decays by this mode and energies are in keV.${s.relative && s.gammas.length ? ' γ-ray intensities are relative to the strongest (100).' : ''}
+  return [out, `The ${d.mode} decay of ${html(X.nuclide)} from the ENSDF dataset “${text(d.dsid)}”. Intensities are per 100 decays by this mode and energies are in keV.${energies}${lost}${s.relative && s.gammas.length ? ' γ-ray intensities are relative to the strongest (100).' : ''}
     ${left ? `Showing ${left}. ` : ''}${L.length > 1 ? `Levels are ${own ? 'on their own scale' : 'to scale with Q'}. Close levels are moved apart. Wider arrows are more frequent.` : ''}`];
 }
 
@@ -83,7 +88,7 @@ function ladder(s, name, w, h, isomer, words) {
   const y = apart(L.map((l) => bottom - l.e / highest * (bottom - top)), 34, top, bottom);
   let out = L.map((l, i) => `${rule(x0, x1, y[i], i && i !== isomer ? 2.5 : 5)}<text x="${x0 - 10}" y="${y[i] + 5}" text-anchor="end">${parity(l.spin_parity)}</text>
     <text x="${x1 + 10}" y="${y[i] + 5}">${short(l.energy)}<tspan class="small" dx="8">${text(l.half_life)}</tspan></text>`).join('');
-  if (s.gammas.length) out += rays(s.gammas.map((g) => isomer == null ? { ...g, often: 1, intensity: '' } : g), y, x0 + 6, x1 - 8, (x) => x, s.relative ? '' : ' %');
+  if (s.gammas.length) out += rays(s.gammas.map((g) => isomer == null ? { ...g, often: 1, intensity: '', electrons: '' } : g), y, x0 + 6, x1 - 8, (x) => x, s.relative ? '' : ' %');
   return [`${out}<text class="name" x="${(x0 + x1) / 2}" y="${bottom + 34}" text-anchor="middle">${isotope(name)}</text>`, words];
 }
 
@@ -146,10 +151,10 @@ let which = 0;
 function draw() {
   const d = X.decays?.[which], s = d?.scheme ?? X.ladder, h = Math.max(300, drawing.clientHeight);
   // a scheme needs room for every γ ray: on a narrow screen it is wider than the screen, and scrolls
-  const need = X.drawn ? 0 : !s ? 560 : (d && s.isomer == null ? 520 : 290) + room(s.levels) + 26 * s.gammas.length, w = Math.max(drawing.clientWidth, need);
+  const need = X.drawn ? 0 : !s ? 560 : (d && s.isomer == null ? 490 : 290) + room(s.levels) + 24 * s.gammas.length, w = Math.max(drawing.clientWidth, need);
   const [marks, words] = X.drawn ? (X.drawn.apart ? ribbons : bars)(w, h)
     : d ? d.scheme.isomer == null ? decay(d, w, h) : ladder(d.scheme, X.nuclide, w, h, d.scheme.isomer,
-        `The internal transition of the ${short(d.parent_energy)} keV state of ${html(X.nuclide)}${d.half_life ? `, half-life ${text(d.half_life)}` : ''}, from the ENSDF dataset “${text(d.dsid)}”. Energies are in keV and γ-ray intensities are ${d.scheme.relative ? 'relative to the strongest (100)' : 'per 100 decays by this mode'}.${d.scheme.n_levels > d.scheme.levels.length ? ` Showing ${d.scheme.levels.length} of ${d.scheme.n_levels} levels.` : ''}`)
+        `The internal transition of the ${short(d.parent_energy)} keV state of ${html(X.nuclide)}${d.half_life ? `, half-life ${text(d.half_life)}` : ''}, from the ENSDF dataset “${text(d.dsid)}”. Energies are in keV and γ-ray intensities are ${d.scheme.relative ? 'relative to the strongest (100)' : 'per 100 decays by this mode'}.${d.scheme.gammas.some((g) => g.electrons) ? ' e⁻ marks conversion electrons, emitted instead of γ rays.' : ''}${d.scheme.n_levels > d.scheme.levels.length ? ` Showing ${d.scheme.levels.length} of ${d.scheme.n_levels} levels.` : ''}`)
     : X.ladder ? ladder(X.ladder, X.nuclide, w, h, null,
         `${X.state?.stable ? '' : `ENSDF has no decay scheme for ${html(X.nuclide)}. `}${X.ladder.levels.length < X.ladder.n_levels ? `The lowest ${X.ladder.levels.length} of ${X.ladder.n_levels}` : `The ${X.ladder.levels.length}`} adopted levels${X.state?.stable ? ` of ${html(X.nuclide)}` : ''} in ENSDF and the γ rays between them. Energies are in keV. Close levels are moved apart.`)
     : ways(X.state, w, h);

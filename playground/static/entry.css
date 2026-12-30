@@ -62,7 +62,8 @@
 .drawing .small { fill: var(--muted); font-size: 14px; }
 .drawing .feed { fill: var(--feed); font-weight: 600; }
 .drawing .ray { fill: var(--gamma); font-weight: 600; }
-.drawing :is(.small, .feed, .ray) { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
+.drawing .lost { fill: #6a3fa0; font-size: 14px; font-weight: 600; }
+.drawing :is(.small, .feed, .ray, .lost) { paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round; }
 .drawing .into { font-size: 1.06rem; line-height: 28px; white-space: nowrap; }
 .drawing .into b { font-weight: 700; margin-inline-end: 0.6rem; }
 

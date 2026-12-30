@@ -155,15 +155,15 @@
     <p class="facts">{% if folded and d.product %}To {{ nuc(d.product) }}. {% endif %}From the {{ d.parent_energy or "?" }} keV state{% if d.parent_spin_parity %}, {{ d.parent_spin_parity|spin }}{% endif %}{% if d.half_life %}, half-life {{ d.half_life }}{% endif %}{% if d.q %}, Q = {{ d.q }} keV{% endif %}{% if d.branching %}, branching {{ d.branching }}{% endif %}.
       ENSDF dataset “{{ d.dsid }}”{% if d.authors %}, evaluated by {{ d.authors }}{% endif %}{% if d.citation %}, {{ d.citation }}{% endif %}.</p>
     {% if d.gammas %}
-    {% set k = loop.index %}{% set half = (d.gammas|length + 1) // 2 if x.decays|length == 1 and d.gammas|length > 6 else d.gammas|length %}
+    {% set k = loop.index %}{% set converted = d.gammas|selectattr("electrons")|list %}{% set half = (d.gammas|length + 1) // 2 if x.decays|length == 1 and d.gammas|length > 6 else d.gammas|length %}
     <p class="caption" id="c-decay-{{ k }}">{% if d.n_gammas > d.gammas|length %}The {{ d.gammas|length }} strongest of {{ d.n_gammas }} gamma rays{% else %}Gamma rays{% endif %}</p>
     <div class="{{ "halves" if half < d.gammas|length else "one" }}">
     {% for some in d.gammas|batch(half) %}
     <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-decay-{{ k }}">
     <table>
-      <thead><tr><th>Energy, keV</th><th>{% if d.normalized %}Per 100 decays by this mode{% else %}Relative to the strongest (100){% endif %}</th></tr></thead>
+      <thead><tr><th>Energy, keV</th><th>{% if d.normalized %}Per 100 decays by this mode{% else %}Relative to the strongest (100){% endif %}</th>{% if converted %}<th>Conversion electrons</th>{% endif %}</tr></thead>
       <tbody>
-      {% for g in some %}<tr><td class="num">{{ g.energy }}</td><td class="num">{{ g.intensity }}</td></tr>{% endfor %}
+      {% for g in some %}<tr><td class="num">{{ g.energy }}</td><td class="num">{{ g.intensity }}</td>{% if converted %}<td class="num">{{ g.electrons }}</td>{% endif %}</tr>{% endfor %}
       </tbody>
     </table>
     </div>

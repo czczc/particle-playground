@@ -9,6 +9,9 @@ LEVELS, LINES = 9, 14           # a decay scheme shows at most this many levels 
 RUNGS, STEPS = 9, 22            # a nuclide's own levels: the lowest, and the gamma rays between them
 NEAR = 1.5                      # keV: a gamma ray ends on the level nearest to where it points, if that is within this
 AT_MOST = ("LT", "LE")          # an intensity that is an upper limit
+CONVERTED, FEW, RARE = 0.01, 5, 0.1     # conversion electrons are named from this many a photon, and with more lines than FEW from RARE per 100 decays
+MOST = 103                      # a transition happens at most once in a decay; this leaves room for rounding
+OWN = {("B", "B-"), ("E", "EC"), ("E", "B+"), ("E", "EC+B+")}      # branches whose Q is the dataset's, with no particle after them
 
 
 def end(levels: list[dict], start: dict, energy: float) -> int | None:
@@ -53,9 +56,41 @@ def feeding(f: sqlite3.Row, nb: float | None) -> tuple[float | None, str, str]:
     return v * factor, ("< " if unc in AT_MOST else "") + figure(v * factor), what
 
 
+def carried(g: sqlite3.Row, photons: float | None, all_: float | None, per_100: bool) -> tuple[float | None, float | None]:
+    """How often a transition gives a gamma ray, and how often a conversion electron instead, from ENSDF's conversion
+    coefficient (electrons per photon). `photons` and `all_`: the factors for its photon intensity and for its total one.
+    ENSDF's total goes before its coefficient. Where the two together come to more than 100 in 100 decays its numbers do
+    not fit each other, and the electrons are left out."""
+    cc = g["cc"] if g["cc_unc"] not in AT_MOST else None
+    whole = g["ti"] * all_ if g["ti"] is not None and all_ is not None and g["ti_unc"] not in AT_MOST else None
+    if g["ri"] is not None and photons is not None:
+        often = g["ri"] * photons
+        electrons = None if cc is None else whole - often if whole is not None and whole > often else often * cc
+        return often, None if electrons is None or per_100 and often + electrons > MOST else electrons
+    if whole is not None and not (per_100 and whole > MOST):
+        if g["multipolarity"] == "E0":              # no photon at all
+            return None, whole
+        if cc is not None:
+            return whole / (1 + cc), whole * cc / (1 + cc)
+    return None, None
+
+
+def left(d: sqlite3.Row, level: float, kind: str) -> str:
+    """The energy a beta or capture branch shares out, keV: Q less the level it feeds, as exact as Q is. The endpoint
+    of a beta-minus spectrum; that of a beta-plus one is two electron masses lower."""
+    if d["q"] is None or (kind, d["decay_mode"]) not in OWN:
+        return ""
+    v = d["q"] + (d["energy"] or 0) - level
+    if v <= 0:
+        return ""
+    unc, digits = d["q_unc"] or "", len(d["q_text"].partition(".")[2]) if "E" not in d["q_text"] else 0
+    size = int(unc) * 10.0 ** -digits if unc.isdigit() else 100 if unc else 0.5
+    return f"{v:.{1 if size < 1 else 0}f}"
+
+
 def decay(con: sqlite3.Connection, d: sqlite3.Row) -> dict | None:
     """The scheme of one ENSDF decay dataset, or None where it has no branch to a level of known energy. `d` is the
-    dataset with its parent's energy and Q and its factors nr and nb. Of a large one the busiest part is kept: the
+    dataset with its parent's energy and Q and its factors nr, nt and nb. Of a large one the busiest part is kept: the
     lowest level and those with the most coming and going. Intensities are per 100 decays by the mode, or relative to
     the strongest line where ENSDF gives no factor (`relative`). `isomer`: the place of the level that decays, where
     it is one of these levels (IT)."""
@@ -73,16 +108,19 @@ def decay(con: sqlite3.Connection, d: sqlite3.Row) -> dict | None:
         to = end(levels, levels[start], g["energy"])
         if to is None:
             continue
-        often = g["ri"] * factor if g["ri"] is not None and factor is not None else None
+        photon, electron = carried(g, factor, d["nt"] if d["nt"] is not None else factor, d["nr"] is not None)
         limit = g["ri_unc"] in AT_MOST
-        lines.append({"from": start, "to": to, "energy": fmt.ensdf(g["energy_text"], g["energy_unc"]), "often": often,
-                      "intensity": "" if often is None else ("< " if limit else "") + figure(often), "limit": limit, "kind": g["multipolarity"] or ""})
+        told = electron is not None and not limit and electron >= CONVERTED * (photon or 0)
+        lines.append({"from": start, "to": to, "energy": fmt.ensdf(g["energy_text"], g["energy_unc"]), "often": None if photon is None and not told else (photon or 0) + (electron or 0),
+                      "intensity": "" if photon is None else ("< " if limit else "") + figure(photon), "electrons": fmt.number(float(f"{electron:.3g}")) if told else "", "lost": electron or 0,
+                      "limit": limit, "kind": g["multipolarity"] or ""})
     branches, n_branches = [], 0
     for f in con.execute("SELECT * FROM ensdf_feeding WHERE dataset_id = ? ORDER BY id", (d["id"],)):
         n_branches += 1
         if f["level_id"] in place:
             often, words, what = feeding(f, d["nb"])
-            branches.append({"to": place[f["level_id"]], "often": often, "intensity": words, "what": what, "doubtful": f["questionable"] == "?",
+            energy = fmt.ensdf(f["energy_text"], f["energy_unc"]) if f["kind"] == "A" else left(d, levels[place[f["level_id"]]]["e"], f["kind"])
+            branches.append({"to": place[f["level_id"]], "often": often, "intensity": words, "energy": energy, "what": what, "doubtful": f["questionable"] == "?",
                              "limit": words.startswith("<")})
     isomer = None
     if d["decay_mode"] == "IT":
@@ -105,6 +143,9 @@ def decay(con: sqlite3.Connection, d: sqlite3.Row) -> dict | None:
     new = {k: i for i, k in enumerate(kept)}
     inside = [g for g in lines if g["from"] in new and g["to"] in new]
     inside = sorted(inside, key=lambda g: (g["limit"], -(g["often"] or 0)))[:LINES]
+    for g in inside:
+        if g.pop("lost") < RARE and len(inside) > FEW:
+            g["electrons"] = ""
     return {
         "levels": [levels[k] for k in kept], "n_levels": con.execute("SELECT count(*) FROM ensdf_level WHERE dataset_id = ?", (d["id"],)).fetchone()[0],
         "gammas": [g | {"from": new[g["from"]], "to": new[g["to"]]} for g in inside], "n_gammas": n_lines,

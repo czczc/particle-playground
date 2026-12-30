@@ -30,7 +30,7 @@ def test_nuclide_api():
     assert (q["label"], q["value"], q["unit"]) == ("Q(β⁻)", "1175.63(17)", "keV")
     decay = x["decays"][0]
     assert (decay["dsid"], decay["half_life"], decay["q"]) == ("137CS B- DECAY", "30.08(9) y", "1175.63(17)")
-    assert decay["gammas"][0] == {"energy": "661.657(3)", "intensity": "85.1"}
+    assert decay["gammas"][0] == {"energy": "661.657(3)", "intensity": "85.1", "electrons": "9.57"}
     assert (x["adopted"]["n_levels"], x["adopted"]["levels"][1]["energy"]) == (67, "455.491(3)")
     assert client.get("/api/nuclide/Xx-1").status_code == 404
 
@@ -892,3 +892,24 @@ def test_long_sections_stand_side_by_side_or_fold():
     few = client.get("/nuclide/Bi-214").text
     assert "<details>\n    <summary>β" not in few and '<div class="flow">' in few
     assert client.get("/particle/S010").text.count('class="axis"') == 2                                         # a scale above each of the two columns
+
+
+def test_a_decay_scheme_accounts_for_every_decay():
+    scheme = lambda n, mode: next(d for d in client.get(f"/api/nuclide/{n}").json()["decays"] if d["mode"] == mode)
+    cs = scheme("Cs-137", "β⁻")
+    assert [(b["energy"], b["intensity"]) for b in cs["scheme"]["branches"]] == [("1175.6", "5.3"), ("892.1", "0.00058"), ("514.0", "94.7")]      # Q less the level
+    line = next(g for g in cs["scheme"]["gammas"] if g["energy"].startswith("661"))
+    assert (line["intensity"], line["electrons"]) == ("85.1", "9.57") and abs(85.1 + 9.57 + 5.3 - 100) < 0.1
+    assert [g["electrons"] for g in cs["gammas"]] == ["9.57", ""]
+    am = scheme("Am-241", "α")["scheme"]
+    assert next(b["energy"] for b in am["branches"] if b["intensity"] == "84.8") == "5485.56(12)"                                                  # α: as ENSDF has it
+    line = next(g for g in am["gammas"] if g["energy"].startswith("59.5"))
+    assert float(line["electrons"]) > float(line["intensity"]) > 35
+    assert next(b["energy"] for b in scheme("Na-22", "ε")["scheme"]["branches"] if b["intensity"] == "99.94") == "1568.7"
+    # a transition can have no photon to speak of, and none is counted more than once a decay
+    tc = next(d["scheme"] for d in client.get("/api/nuclide/Tc-99").json()["decays"] if d["mode"] == "IT")
+    assert any(g["energy"].startswith("2.17") and float(g["electrons"]) == pytest.approx(99.1, abs=0.1) for g in tc["gammas"])
+    for n in ("Ag-113", "Nb-101", "Kr-83"):
+        for d in client.get(f"/api/nuclide/{n}").json()["decays"]:
+            assert not d["scheme"] or d["scheme"]["relative"] or all(float(g["electrons"] or 0) <= 103 for g in d["scheme"]["gammas"] if "×" not in g["electrons"]), n
+    assert "<th>Conversion electrons</th>" in client.get("/nuclide/Cs-137").text
