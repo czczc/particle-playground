@@ -17,26 +17,13 @@
 <body>
 <header class="app-header">
   <h1>Shielding</h1>
+  <p class="say">A wall of up to six layers between a source and a counter</p>
   <a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
 </header>
 <main>
-  <p class="lede">Build a wall of up to six layers between a source and a counter. The page gives the exact narrow-beam transmission and simulates photons or neutrons one at a time to include scattering.</p>
   <p id="wait" class="hint"></p>
 
-  <div id="page" hidden>
-    <figure class="placard">
-      <div class="stripes" aria-hidden="true"></div>
-      <div class="scene">
-        <canvas id="castle" role="img" aria-labelledby="castle-cap"></canvas>
-        <div class="meter">
-          <svg id="dial" viewBox="0 0 220 150" role="img" aria-labelledby="dial-read"></svg>
-          <p id="dial-read" class="dial-read"></p>
-        </div>
-      </div>
-      <figcaption id="castle-cap"></figcaption>
-    </figure>
-    <p class="hint" id="castle-help">The wall is drawn to scale. Neutron tracks are black and photon tracks are magenta. A dot marks where a particle ended. The needle is the reading behind the wall and the small mark is the narrow-beam value.</p>
-
+  <div id="page" class="bench" hidden>
     <form id="ask" class="console" novalidate>
       <fieldset>
         <legend>The source</legend>
@@ -44,8 +31,7 @@
           <label><input type="radio" name="kind" value="gamma" checked> γ rays</label>
           <label><input type="radio" name="kind" value="neutron"> neutrons</label>
         </div>
-        <label for="source">Which</label>
-        <select id="source"></select>
+        <select id="source" aria-label="Which source"></select>
         <div id="own-energy" class="row" hidden>
           <label for="energy">Energy</label>
           <input id="energy" inputmode="decimal" size="8" autocomplete="off" aria-describedby="source-said">
@@ -69,49 +55,73 @@
 
       <fieldset>
         <legend>The count</legend>
-        <label for="progress" id="progress-label">Sent through the wall</label>
+        <label for="progress" id="progress-label" class="visually-hidden">Sent through the wall</label>
         <progress id="progress" max="1" value="0"></progress>
         <p id="count" class="reading" role="status"></p>
         <button type="button" id="more">Send ten times more</button>
-        <p class="hint">The same wall and source always give the same numbers.</p>
       </fieldset>
     </form>
 
-    <section aria-labelledby="read-h">
-      <h2 id="read-h">The reading</h2>
-      <div id="tiles" class="tiles"></div>
-      <p id="read-note" class="hint"></p>
-    </section>
-
-    <section aria-labelledby="fate-h">
-      <h2 id="fate-h">Outcomes</h2>
-      <div class="scroll" tabindex="0" role="region" aria-labelledby="fate-h"><table id="fates"><thead></thead><tbody></tbody></table></div>
-      <p id="fate-note" class="hint"></p>
-    </section>
-
-    <section aria-labelledby="lines-h">
-      <h2 id="lines-h">Narrow beam by line</h2>
-      <div class="scroll" tabindex="0" role="region" aria-labelledby="lines-h"><table id="lines"><thead></thead><tbody></tbody></table></div>
-      <p id="lines-note" class="hint"></p>
-    </section>
-
-    <section aria-labelledby="chart-h">
-      <h2 id="chart-h">Half-value layer against energy</h2>
-      <div class="row options">
-        <label><input type="radio" name="view" value="half" checked> the thickness that halves a narrow beam, cm</label>
-        <label><input type="radio" name="view" value="mass"> the attenuation coefficient by mass, cm²/g</label>
-      </div>
-      <figure id="figure">
-        <figcaption id="caption"></figcaption>
-        <p id="at" class="reading" role="status"></p>
-        <div id="legend" class="legend"></div>
-        <svg id="plot" tabindex="0" role="application" aria-labelledby="caption" aria-describedby="plot-help"></svg>
-        <p id="plot-help" class="hint">Point at the chart or use the arrow keys to read the curves. The vertical lines are the source energies.</p>
+    <div class="sheet">
+      <figure class="placard">
+        <div class="stripes" aria-hidden="true"></div>
+        <div class="scene">
+          <canvas id="castle" role="img" aria-labelledby="castle-cap"></canvas>
+          <div class="meter">
+            <svg id="dial" viewBox="0 0 220 150" role="img" aria-labelledby="dial-read"></svg>
+            <p id="dial-read" class="dial-read"></p>
+          </div>
+        </div>
+        <figcaption id="castle-cap"></figcaption>
       </figure>
-    </section>
+
+      <section class="readings" aria-label="The reading">
+        <div id="tiles" class="tiles"></div>
+        <p id="read-note" class="hint"></p>
+      </section>
+
+      <div class="below">
+        <section class="outcomes" aria-labelledby="fate-h">
+          <h2 id="fate-h">Outcomes</h2>
+          <div class="scroll" tabindex="0" role="region" aria-labelledby="fate-h"><table id="fates"><thead></thead><tbody></tbody></table></div>
+          <p id="fate-note" class="hint"></p>
+        </section>
+
+        <section class="narrow" aria-labelledby="chart-h">
+          <div class="top"><h2 id="chart-h">Narrow beam</h2>
+          <div class="row options" role="radiogroup" aria-labelledby="chart-h">
+            <label><input type="radio" name="view" value="half" checked> half-value, cm</label>
+            <label><input type="radio" name="view" value="mass"> attenuation, cm²/g</label>
+            <label><input type="radio" name="view" value="depth"> thickness</label>
+            <label><input type="radio" name="view" value="lines"> <span id="lines-h">by line</span></label>
+          </div></div>
+          <figure id="figure">
+            <figcaption id="caption" class="visually-hidden"></figcaption>
+            <div class="key"><label id="vary-row" hidden>Layer <select id="vary"></select></label><div id="legend" class="legend"></div></div>
+            <p id="at" class="reading" role="status"></p>
+            <svg id="plot" tabindex="0" role="application" aria-labelledby="caption" aria-describedby="plot-help"></svg>
+            <p id="plot-help" class="visually-hidden">Point at the chart or use the arrow keys to read the curves. The vertical lines are the source energies.</p>
+          </figure>
+          <div id="by-line" hidden>
+            <div class="scroll" tabindex="0" role="region" aria-labelledby="lines-h"><table id="lines"><thead></thead><tbody></tbody></table></div>
+            <p id="lines-note" class="hint"></p>
+          </div>
+        </section>
+      </div>
+    </div>
   </div>
 
   <section aria-label="How the numbers are made" class="prose about">
+    <details>
+    <summary>Reading the page</summary>
+    <p>Build a wall and the page gives the exact narrow-beam transmission. It also simulates photons or neutrons one at a time to include scattering. The same wall and source always give the same numbers.</p>
+    <p>The wall is drawn to scale. Neutron tracks are black and photon tracks are magenta. A dot marks where a particle ended. The needle is the reading behind the wall and the small mark is the narrow-beam value.</p>
+    <p>The thickness view changes one layer and leaves the rest as they are. The curve is the exact narrow beam and the points are simulated with scattering, 40,000 photons or 4,000 neutrons each. The large point is your wall. The thicknesses for 1/10, 1/100 and so on are read between the points.</p>
+    <p>Neutron shares can add up to more than one because (n,2n) produces extra neutrons.</p>
+    <p>A photon counts as through if it or a photon it produced left the far side.</p>
+    <p>Point at the chart or use the arrow keys to read the curves. The vertical lines are the source energies. A tenth-value layer is 3.32 half-value layers.</p>
+    </details>
+
     <details>
     <summary>Method</summary>
     <p><strong>Narrow beam.</strong> Any interaction removes the particle, so the transmitted share is e<sup>−μd</sup> for each layer. For photons μ includes coherent and incoherent scattering, photoelectric absorption and pair production, from 1 keV to 20 MeV. For neutrons it is the total cross section at room temperature. The half-value layer is ln 2/μ.</p>

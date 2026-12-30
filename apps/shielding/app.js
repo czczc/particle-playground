@@ -21,7 +21,7 @@
 
   const state = {
     kind: 'gamma', source: { gamma: 'co60', neutron: 'fission' }, energy: { gamma: '', neutron: '' }, eunit: { gamma: 'keV', neutron: 'MeV' }, nuclide: '',
-    layers: [{ preset: 'lead', f: '', rho: '', thick: '5', unit: 'cm' }], view: 'half', cross: null,
+    layers: [{ preset: 'lead', f: '', rho: '', thick: '5', unit: 'cm' }], view: 'half', cross: null, vary: null,
   };
   let run = null, serial = 0;
 
@@ -47,6 +47,8 @@
   const thick = cm => NIM.fmtLen(cm, 4);
   const nameOf = L => L.preset === 'own' ? L.name || `${L.f.trim()}, ${L.rho} g/cm³` : S.PRESETS.find(p => p.id === L.preset).name;
   const low = (L, name) => L.preset === 'own' ? name : name[0].toLowerCase() + name.slice(1);      // inside a sentence
+
+  const plain = name => name.replace(/ \(.*\)$/, '');                       // concrete (NIST Portland) is concrete in a heading
 
   /* ---------- the source ---------- */
   const decays = new Map();
@@ -141,11 +143,16 @@
     } else { r.T = NIM.Tally(); r.G = S.CaptureTally(wall); r.narrow = S.narrowNeutron(wall, src); }
     $('#source-note').textContent = src.note || '';
     $('#page').hidden = false;
+    const vary = $('#vary');                      // the layer whose thickness the last view changes
+    if (state.vary === null || state.vary >= wall.layers.length) state.vary = wall.layers.length - 1;
+    vary.replaceChildren(...wall.layers.map((L, i) => el('option', { value: i, selected: i === state.vary }, `${i + 1}, ${plain(L.low)}`)));
     lines(r); chart(); pump();
   }
   function idle(text) {
     $('#count').textContent = text; $('#progress').value = 0;
     $('#tiles').replaceChildren(); $('#fates tbody').replaceChildren(); $('#lines tbody').replaceChildren();
+    $('#read-note').textContent = $('#fate-note').textContent = $('#lines-note').textContent = '';
+    $('#plot').replaceChildren(); $('#legend').replaceChildren(); geometry = null;
     $('#dial-read').textContent = ''; $('#castle-cap').textContent = text; picture(null); dial(null);
   }
   function one(r) {
@@ -169,7 +176,7 @@
     while (r.sent < r.target && performance.now() - t0 < 28) for (let i = 0; i < batch && r.sent < r.target; i++) one(r);
     const done = r.sent >= r.target;
     if (done || performance.now() - r.shown > 300) { r.shown = performance.now(); show(r, done); }
-    if (!done) setTimeout(pump, 0);
+    if (!done) setTimeout(pump, 0); else deepen();
   }
 
   /* ---------- what a run says ---------- */
@@ -188,37 +195,35 @@
     if (r.kind === 'gamma') {
       $('#tiles').replaceChildren(
         tile('main', counted(res.share, res.error, r.sent), 'Air kerma behind the wall', 'relative to no wall, with scattering'),
-        tile('', num(res.narrow, 4), 'A narrow beam', `exact, by air kerma${r.src.lines.length > 1 ? `. By number of photons ${num(r.narrow.number, 4)}` : ''}`),
-        tile('', factor, 'Scatter factor', 'reading divided by narrow beam'),
-        tile('', thick(r.wall.d), 'The wall', `${num(r.grams, 4)} g/cm² in ${r.wall.layers.length === 1 ? 'one layer' : r.wall.layers.length + ' layers'}`));
+        tile('', num(res.narrow, 4), 'A narrow beam', `exact, by air kerma${r.src.lines.length > 1 ? `, ${num(r.narrow.number, 4)} by number` : ''}`),
+        tile('', factor, 'Scatter factor', 'reading divided by narrow beam'));
       $('#read-note').textContent = res.share === 0 ? `None of the ${many(r.sent)} photons came through. The share is below ${num(3 / r.sent, 2)} at 95% confidence.` : '';
       $('#dial-read').textContent = `${counted(res.share, res.error, r.sent)} of the kerma with no wall`;
     } else {
-      const g = r.groups.map((c, i) => `${GROUPS[i][1]} ${num(c / r.sent, 3)}`).join(' · ');
       const G = r.G, k = G.kerma();
       $('#tiles').replaceChildren(
-        tile('main', counted(res.share, res.error, r.sent), 'Neutrons through per neutron sent', r.through ? g : 'simulated'),
-        tile('main', G.through ? `${counted(k.value, k.error, r.sent)} pGy cm²` : G.born ? `under ${num(3 / r.sent, 2)} photons` : 'none made', 'Capture γ rays behind the wall',
-          G.through ? `air kerma per neutron/cm², with ${num(G.through / r.sent, 3)} photons per neutron sent and a mean energy of ${NIM.fmtE(G.throughE / G.through, 3)}`
+        tile('main', counted(res.share, res.error, r.sent), 'Neutrons through the wall', 'per neutron sent, with scattering'),
+        tile('main', G.through ? counted(k.value, k.error, r.sent) : G.born ? `under ${num(3 / r.sent, 2)} photons` : 'none made', 'Capture photon kerma',
+          G.through ? `pGy per neutron/cm². ${num(G.through / r.sent, 3)} photons a neutron, mean ${NIM.fmtE(G.throughE / G.through, 3)}`
             : G.born ? `per neutron sent. None of the ${many(G.born)} photons came through` : 'no captures with γ rays'),
         tile('', num(res.narrow, 4), 'A narrow beam', r.src.spectrum ? 'exact, averaged over the spectrum' : 'exact'),
-        tile('', factor, 'Scatter factor for neutrons', 'neutrons through divided by narrow beam'),
-        tile('', thick(r.wall.d), 'The wall', `${num(r.grams, 4)} g/cm² in ${r.wall.layers.length === 1 ? 'one layer' : r.wall.layers.length + ' layers'}`));
-      $('#read-note').textContent = (r.through ? '' : `None of the ${many(r.sent)} neutrons came through. The share is below ${num(3 / r.sent, 2)} at 95% confidence. `) + 'The neutron reading is a count and not a dose. γ rays from inelastic scattering are not included.';
-      $('#dial-read').textContent = `${counted(res.share, res.error, r.sent)} neutrons and ${num(G.through / r.sent, 3)} capture photons through per neutron sent`;
+        tile('', factor, 'Scatter factor', 'neutrons through divided by narrow beam'));
+      $('#read-note').textContent = (r.through ? '' : `None of the ${many(r.sent)} neutrons came through. The share is below ${num(3 / r.sent, 2)} at 95% confidence. `);
+      $('#dial-read').textContent = `${counted(res.share, res.error, r.sent)} neutrons through per neutron sent`;
       res.photons = G.through / r.sent;
     }
     fates(r); picture(r); dial(res);
+    if (done && state.view === 'depth') chart();
     const drawn = Math.min(r.sent, DRAWN[r.kind]);
-    $('#castle-cap').textContent = `${r.src.label}${r.kind === 'gamma' && !r.src.bare ? ` (${r.src.lines.length === 1 ? NIM.fmtE(r.src.lines[0][0], 4) : r.src.lines.length + ' lines, ' + NIM.fmtE(r.src.lines[0][0], 4) + ' to ' + NIM.fmtE(r.src.lines[r.src.lines.length - 1][0], 4)})` : ''} on ${r.wall.layers.map(L => `${thick(L.d)} of ${L.low}`).join(', then ')}. ${wallText}. The first ${drawn} ${word} are drawn.`;
+    $('#castle-cap').textContent = `${r.src.label}${r.kind === 'gamma' && !r.src.bare ? ` (${r.src.lines.length === 1 ? NIM.fmtE(r.src.lines[0][0], 4) : r.src.lines.length + ' lines, ' + NIM.fmtE(r.src.lines[0][0], 4) + ' to ' + NIM.fmtE(r.src.lines[r.src.lines.length - 1][0], 4)})` : ''} on ${r.wall.layers.length < 3 ? r.wall.layers.map(L => `${thick(L.d)} of ${L.low}`).join(', then ') : r.wall.layers.length + ' layers'}. ${wallText}. The first ${drawn} ${word} are drawn${r.kind === 'gamma' ? '' : ' in black, capture photons in magenta'}.`;
   }
 
   function fates(r) {
     const head = $('#fates thead'), body = $('#fates tbody'), T = r.T, n = r.sent;
-    const row = (cls, name, ...cells) => el('tr', { class: cls }, el('th', { scope: 'row' }, name), ...cells.map(c => el('td', {}, c)));
+    const row = (cls, name, ...cells) => el('tr', { class: cls }, el('th', { scope: 'row' }, name), ...cells.map((c, i) => el('td', { class: i && r.kind === 'neutron' ? 'words' : null }, c)));
     const part = (c, of) => c === null ? '–' : c === 0 ? '0' : counted(c / of, Math.sqrt(c * Math.max(0, 1 - c / of)) / of, of);
     if (r.kind === 'gamma') {
-      head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, ''), el('th', { scope: 'col' }, 'Of the photons sent'), el('th', { scope: 'col' }, 'Of the energy sent')));
+      head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, ''), el('th', { scope: 'col' }, 'Of photons'), el('th', { scope: 'col' }, 'Of energy')));
       const e = v => num(v / T.sentE, 4), left = T.gave.reduce((s, v) => s + v, 0);
       body.replaceChildren(
         row('', 'Through the wall', part(T.through, n), e(T.throughE)),
@@ -226,9 +231,9 @@
         row('', 'Back out of the front', part(T.back, n), e(T.backE)),
         row('', 'Ended in the wall', part(T.ended, n), e(left)),
         ...r.wall.layers.map((L, i) => row('', `… energy left in layer ${i + 1}, ${L.low}`, '–', e(T.gave[i]))));
-      $('#fate-note').textContent = 'A photon counts as through if it or a photon it produced left the far side.';
+      $('#fate-note').textContent = '';
     } else {
-      head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, ''), el('th', { scope: 'col' }, 'Per neutron sent'), el('th', { scope: 'col' }, 'Mostly')));
+      head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, ''), el('th', { scope: 'col' }, 'Per neutron sent'), el('th', { scope: 'col', class: 'words' }, 'Mostly')));
       const list = T.list(), count = kind => list.filter(f => f.kind === kind).reduce((s, f) => s + f.count, 0);
       const pois = c => c === 0 ? '0' : counted(c / n, Math.sqrt(c) / n, n);
       const what = f => `${f.iso.name} ${f.rx === 1 ? 'capture' : f.rx === 3 ? 'fission' : f.iso.xl || 'absorption'}`;
@@ -251,17 +256,17 @@
       if (T.extra) rows.push(row('', 'Extra neutrons from (n,2n) and similar', pois(T.extra), ''));
       if (count('cap')) rows.push(row('', `Stopped after ${many(NIM.CAP)} collisions`, pois(count('cap')), ''));
       body.replaceChildren(...rows);
-      $('#fate-note').textContent = 'The shares can add up to more than one because (n,2n) produces extra neutrons.';
+      $('#fate-note').textContent = 'A count and not a dose.';
     }
   }
 
   function lines(r) {
     const head = $('#lines thead'), body = $('#lines tbody');
-    const cols = r.kinds.map(k => el('th', { scope: 'col' }, `Half-value layer in ${k.low}`));
+    const cols = r.kinds.map(k => el('th', { scope: 'col' }, `Half-value in ${plain(k.low)}`));
     const half = (mat, E) => thick(Math.LN2 / (r.kind === 'gamma' ? S.mu(mat, E).total : NIM.macro(mat, E)));
     if (r.kind === 'gamma') {
       const per = !r.src.bare;
-      $('#lines-h').textContent = r.src.lines.length > 1 ? 'Narrow beam by line' : 'Narrow beam';
+      $('#lines-h').textContent = r.src.lines.length > 1 ? `${r.src.lines.length} lines` : 'source';
       head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, 'Energy'), per ? el('th', { scope: 'col' }, 'Per 100 decays') : null, ...cols, el('th', { scope: 'col' }, 'Transmitted')));
       const rows = r.src.lines.map(([E, w, type], i) => el('tr', {}, el('th', { scope: 'row' }, `${NIM.fmtE(E, 6)}${type === 'γ' ? '' : ' ' + type}`), per ? el('td', {}, num(100 * w, 4)) : null,
         ...r.kinds.map(k => el('td', {}, half(k.mat, E))), el('td', {}, num(r.narrow.each[i].share, 4))));
@@ -271,13 +276,13 @@
           el('tr', {}, el('th', { scope: 'row' }, 'All lines by air kerma'), el('td', {}, ''), ...gap(), el('td', {}, num(r.narrow.kerma, 4))));
       }
       body.replaceChildren(...rows);
-      $('#lines-note').textContent = `Transmission is e^(−μd). ${per ? `Lines below ${NIM.fmtE(S.LINE_EMIN)} or 0.1 per 100 decays are left out. ` : ''}A tenth-value layer is 3.32 half-value layers.`;
+      $('#lines-note').textContent = per ? `Lines below ${NIM.fmtE(S.LINE_EMIN)} or 0.1 per 100 decays are left out.` : '';
     } else {
-      $('#lines-h').textContent = 'Narrow beam';
+      $('#lines-h').textContent = 'source';
       head.replaceChildren(el('tr', {}, el('th', { scope: 'col' }, 'Energy'), ...cols, el('th', { scope: 'col' }, 'Transmitted')));
       body.replaceChildren(el('tr', {}, el('th', { scope: 'row' }, r.src.spectrum ? 'The fission spectrum' : NIM.fmtE(r.src.e, 5)),
         ...r.kinds.map(k => el('td', {}, r.src.spectrum ? '–' : half(k.mat, r.src.e))), el('td', {}, num(r.narrow, 4))));
-      $('#lines-note').textContent = `Transmission is e^(−Σd)${r.src.spectrum ? ', averaged over the spectrum' : ''}. Scattered neutrons are not counted here, so many more get through a real wall.`;
+      $('#lines-note').textContent = 'Scattered neutrons are not counted here, so many more get through a real wall.';
     }
   }
 
@@ -384,13 +389,107 @@
     }
     return curves.get(key);
   }
+  /* ---------- transmission against the thickness of one layer: exact without scattering, simulated with it ---------- */
+  const STEPS = 10, EACH = { gamma: 40000, neutron: 4000 }, LEAST = 1e-6;
+  function depths(r) {                            // what this view needs of a run, made once for the layer that is varied
+    const i = state.vary;
+    if (r.D && r.D.i === i) return r.D;
+    const now = r.wall.layers[i], rest = r.wall.layers.filter((L, j) => j !== i), mu = (L, E) => r.kind === 'gamma' ? S.mu(L.mat, E).total : NIM.macro(L.mat, E);
+    const from = r.kind === 'gamma' ? r.src.lines.map(([E, w]) => [E, w * E * S.kappa(E)])
+      : r.src.spectrum ? Array.from({ length: 1500 }, (_, k) => (k + 0.5) * 0.01).map(mev => [mev * 1e6, S.cranberg(mev)]) : [[r.src.e, 1]];
+    const all = from.reduce((t, [, w]) => t + w, 0), terms = from.map(([E, w]) => ({ w: w / all * Math.exp(-rest.reduce((t, L) => t + mu(L, E) * L.d, 0)), mu: mu(now, E) }));
+    const narrow = d => terms.reduce((t, q) => t + q.w * Math.exp(-q.mu * d), 0);
+    let lo = 0, hi = 1000;
+    if (narrow(0) > LEAST) { if (narrow(hi) < LEAST) for (let k = 0; k < 60; k++) { const mid = (lo + hi) / 2; if (narrow(mid) > LEAST) lo = mid; else hi = mid; } } else hi = 0;
+    const need = Math.min(1000, Math.max(hi, 1.2 * now.d)), step = [1, 2, 5].flatMap(m => [-5, -4, -3, -2, -1, 0, 1, 2].map(p => m * 10 ** p)).sort((a, b) => a - b).find(v => need / v <= 7), max = Math.ceil(need / step - 1e-9) * step;
+    r.D = { i, now: now.d, narrow, step, max, points: rest.length ? [] : [{ d: 0, share: 1, error: 0 }], next: rest.length ? 0 : 1, trial: null, done: false };
+    return r.D;
+  }
+  function trial(r, D, d) {                       // the same source on the same wall with that layer d thick
+    const wall = S.wallOf(r.wall.layers.map((L, j) => j === D.i ? { ...L, d } : L).filter(L => L.d > 0)), R = NIM.mulberry(SEED + 1 + D.next);
+    const T = r.kind === 'gamma' ? S.GammaTally(wall, r.src.lines) : null;
+    const t = { d, sent: 0, through: 0, R, send() {
+      if (T) { const u = R() * r.sum; T.add(r.src.lines[r.cum.findIndex(c => u < c)][0], R, false); }
+      else for (const tr of NIM.life(wall, r.src.spectrum ? S.fission(R) : r.src.e, R, false)) if (tr.fate.kind === 'through') t.through++;
+      t.sent++;
+    }, point() { if (!T) return { d, share: t.through / t.sent, error: Math.sqrt(t.through) / t.sent }; const k = T.kerma(); return { d, share: k.share, error: k.error }; } };
+    return t;
+  }
+  let deepening = false;
+  function deepen() {                             // the other thicknesses, one after another once the wall itself is done
+    if (deepening) return;
+    const r = run;
+    if (!r || state.view !== 'depth' || r.sent < r.target || depths(r).done) return;
+    deepening = true;
+    setTimeout(() => {
+      deepening = false;
+      if (r !== run || state.view !== 'depth' || r.sent < r.target) return;
+      const D = depths(r), t0 = performance.now(), t = D.trial ??= trial(r, D, D.max * D.next / STEPS), most = EACH[r.kind];
+      while (t.sent < most && performance.now() - t0 < 28) t.send();
+      if (t.sent >= most) {
+        const p = t.point();
+        if (p.share > 0) D.points.push(p);
+        D.trial = null; D.next++; D.done = !(p.share > 0) || D.next >= STEPS;      // nothing more to see behind a wall that lets nothing through
+        chart();
+      } else deepen();
+    }, 0);
+  }
+  const believed = (r, D) => [...D.points, { d: D.now, now: true, ...result(r) }].filter(p => p.share > 0 && p.error < 0.4 * p.share).sort((a, b) => a.d - b.d);
+  function reached(points, share) {               // the thickness that leaves this share, between two points along a straight line in the logarithm
+    for (let k = 1; k < points.length; k++) { const a = points[k - 1], b = points[k]; if (a.share >= share && b.share < share) return a.d + (b.d - a.d) * Math.log(a.share / share) / Math.log(a.share / b.share); }
+    return null;
+  }
+  function against(r, W, H) {
+    const D = depths(r), m = { l: 54, r: 14, t: 6, b: 22 }, pw = W - m.l - m.r, ph = H - m.t - m.b, y0 = Math.log10(LEAST), y1 = 0, kids = [];
+    const xs = d => m.l + d / D.max * pw, ys = v => m.t + (y1 - v) / (y1 - y0) * ph, up = Math.ceil(7 / Math.max(3, Math.floor(ph / 22)));
+    for (let d = 0; d <= D.max * 1.0001; d += D.step) kids.push(svg('line', { class: 'grid', x1: xs(d), x2: xs(d), y1: m.t, y2: m.t + ph }), svg('text', { x: Math.min(xs(d), W - 20), y: m.t + ph + 16, 'text-anchor': 'middle' }, d === 0 ? '0' : thick(d)));
+    for (let k = 0; k <= 6; k++) kids.push(svg('line', { class: 'grid', x1: m.l, x2: m.l + pw, y1: ys(-k), y2: ys(-k) }), k % up ? null : svg('text', { x: m.l - 8, y: ys(-k) + 4, 'text-anchor': 'end' }, k < 4 ? String(+(10 ** -k).toPrecision(1)) : `10${sup(-k)}`));
+    kids.push(svg('line', { class: 'line', x1: xs(D.now), x2: xs(D.now), y1: m.t, y2: m.t + ph, 'stroke-opacity': 0.6 }));
+    const curve = [];
+    for (let k = 0; k <= 200; k++) { const v = Math.log10(D.narrow(D.max * k / 200)); if (v >= y0) curve.push(`${xs(D.max * k / 200).toFixed(1)},${ys(v).toFixed(1)}`); }
+    kids.push(svg('polyline', { class: 'curve exact', points: curve.join(' ') }));
+    const here = result(r), points = [...D.points, { d: D.now, now: true, ...here }].sort((a, b) => a.d - b.d).filter(p => p.share > LEAST), sure = believed(r, D);
+    if (sure.length > 1) kids.push(svg('polyline', { class: 'curve joined', points: sure.map(p => `${xs(p.d).toFixed(1)},${ys(Math.log10(p.share)).toFixed(1)}`).join(' ') }));
+    for (const p of points) {
+      const lo = Math.max(LEAST, p.share - p.error);
+      kids.push(svg('line', { class: 'bar', x1: xs(p.d), x2: xs(p.d), y1: ys(Math.log10(Math.min(1, p.share + p.error))), y2: ys(Math.log10(lo)) }), svg('circle', { class: 'sent', cx: xs(p.d), cy: ys(Math.min(0, Math.log10(p.share))), r: p.now ? 5.5 : 3.5 }));
+    }
+    kids.push(svg('rect', { class: 'frame', x: m.l, y: m.t, width: pw, height: ph }));
+    geometry = { W, H, m, pw, ph, x0: 0, x1: D.max, xs, ys, y0, y1 };
+    const plot = $('#plot');
+    plot.setAttribute('viewBox', `0 0 ${W} ${H}`); plot.replaceChildren(...kids.filter(Boolean), svg('g', { id: 'cross' }));
+    $('#caption').textContent = `Transmission through the wall against the thickness of ${r.wall.layers.length > 1 ? 'layer ' + (D.i + 1) + ', ' : ''}${r.wall.layers[D.i].low}`;
+    $('#legend').replaceChildren(el('span', {}, svg('svg', { viewBox: '0 0 18 8', 'aria-hidden': 'true' }, svg('circle', { class: 'sent', cx: 9, cy: 4, r: 3.5 })), 'with scattering'), el('span', {}, svg('svg', { viewBox: '0 0 18 8', 'aria-hidden': 'true' }, svg('line', { class: 'exact', x1: 0, x2: 18, y1: 4, y2: 4, 'stroke-width': 3 })), 'narrow beam'));
+    read();
+  }
+  function readDepth(r, G, cross) {
+    const D = depths(r), sure = believed(r, D);
+    if (state.cross === null) {
+      cross.replaceChildren();
+      const found = [1, 2, 3, 4].map(k => [k, reached(sure, 10 ** -k)]).filter(([, d]) => d !== null).map(([k, d]) => `1/${many(10 ** k)} at ${NIM.fmtLen(d, 3)}`);
+      $('#at').textContent = `${found.length ? 'With scattering ' + found.join(', ') : D.done ? '' : 'Simulating other thicknesses'}${D.done ? '' : '…'}`;
+      return;
+    }
+    const d = Math.min(G.x1, Math.max(0, state.cross)), x = G.xs(d), v = D.narrow(d);
+    let broad = null;
+    for (let k = 1; k < sure.length; k++) if (sure[k - 1].d <= d && d <= sure[k].d) { const a = sure[k - 1], b = sure[k], f = b.d > a.d ? (d - a.d) / (b.d - a.d) : 0; broad = Math.exp(Math.log(a.share) * (1 - f) + Math.log(b.share) * f); }
+    cross.replaceChildren(svg('line', { class: 'cross', x1: x, x2: x, y1: G.m.t, y2: G.m.t + G.ph }), ...(v >= LEAST ? [svg('circle', { class: 'dot exact', cx: x, cy: G.ys(Math.log10(v)), r: 4.5 })] : []));
+    $('#at').textContent = `${NIM.fmtLen(d, 3)}: ${broad === null ? '' : num(broad, 2) + ' with scattering, '}${num(v, 3)} for a narrow beam`;
+  }
+
   const value = (k, mu) => state.view === 'half' ? Math.LN2 / mu : mu / k.mat.rho;
   let geometry = null;
   function chart() {
     const r = run, plot = $('#plot');
-    if (!r) return;
-    const W = Math.max(320, Math.round(plot.parentElement.clientWidth)), H = Math.round(Math.min(430, Math.max(270, W * 0.5)));
-    const m = { l: 58, r: 14, t: 10, b: 40 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+    $('#figure').hidden = state.view === 'lines'; $('#by-line').hidden = state.view !== 'lines';
+    $('#vary-row').hidden = state.view !== 'depth' || !r || r.wall.layers.length < 2;
+    $('#chart-h').textContent = state.view === 'depth' ? 'Thickness needed' : 'Narrow beam';
+    if (!r || state.view === 'lines') return;
+    deepen();
+    const box = plot.getBoundingClientRect(), W = Math.round(box.width), H = Math.round(box.height);        // as large as the page leaves it
+    if (W < 120 || H < 80) return;
+    if (state.view === 'depth') return against(r, W, H);
+    const m = { l: 54, r: 8, t: 6, b: 22 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
     const lo = r.kind === 'gamma' ? S.EMIN : NIM.EMIN, hi = r.kind === 'gamma' ? S.EMAX : NIM.EMAX;
     const x0 = Math.log(lo), x1 = Math.log(hi), xs = lx => m.l + (lx - x0) / (x1 - x0) * pw;
     const data = r.kinds.map(k => { const c = curve(r.kind, k); return { k, x: c.x, v: Float64Array.from(c.y, mu => Math.log10(value(k, mu))) }; });
@@ -403,7 +502,7 @@
     for (let dcd = xd0; dcd <= xd1; dcd++) {
       const x = xs(dcd * Math.LN10);
       kids.push(svg('line', { class: 'grid', x1: x, x2: x, y1: m.t, y2: m.t + ph }));
-      if ((dcd - xd0) % xstep === 0) kids.push(svg('text', { x, y: m.t + ph + 16, 'text-anchor': 'middle' }, NIM.fmtE(10 ** dcd, 1)));
+      if ((dcd - xd0) % xstep === 0) kids.push(svg('text', { x: Math.min(x, W - 24), y: m.t + ph + 16, 'text-anchor': 'middle' }, NIM.fmtE(10 ** dcd, 1)));
     }
     const ystep = Math.ceil((y1 - y0 + 1) / Math.max(3, Math.floor(ph / 26)));
     for (let dcd = y0; dcd <= y1; dcd++) {
@@ -411,8 +510,6 @@
       kids.push(svg('line', { class: 'grid', x1: m.l, x2: m.l + pw, y1: y, y2: y }));
       if ((dcd - y0) % ystep === 0) kids.push(svg('text', { x: m.l - 8, y: y + 4, 'text-anchor': 'end' }, num(10 ** dcd, 1)));
     }
-    kids.push(svg('text', { x: m.l + pw / 2, y: H - 6, 'text-anchor': 'middle' }, `energy of the ${r.kind === 'gamma' ? 'photon' : 'neutron'}`),
-      svg('text', { x: 12, y: m.t + ph / 2, 'text-anchor': 'middle', transform: `rotate(-90 12 ${m.t + ph / 2})` }, state.view === 'half' ? 'half-value layer, cm' : 'attenuation coefficient, cm²/g'));
     if (r.kind === 'gamma') for (const l of r.src.lines) kids.push(svg('line', { class: 'line', x1: xs(Math.log(l[0])), x2: xs(Math.log(l[0])), y1: m.t, y2: m.t + ph, 'stroke-opacity': r.src.lines.length > 6 ? 0.45 : 0.9 }));
     else if (!r.src.spectrum) kids.push(svg('line', { class: 'line', x1: xs(Math.log(r.src.e)), x2: xs(Math.log(r.src.e)), y1: m.t, y2: m.t + ph }));
     data.forEach((d, i) => {
@@ -435,19 +532,20 @@
     geometry = { W, H, m, pw, ph, x0, x1, xs, ys, y0, y1 };
     plot.setAttribute('viewBox', `0 0 ${W} ${H}`);
     plot.replaceChildren(...kids, svg('g', { id: 'cross' }));
-    $('#caption').textContent = `${state.view === 'half' ? 'Half-value layer' : 'Mass attenuation coefficient'} of ${r.kind === 'gamma' ? 'photons' : 'neutrons'}, in ${r.kinds.length === 1 ? r.kinds[0].low : 'the materials of the wall'}`;
-    $('#legend').replaceChildren(...r.kinds.map((k, i) => el('span', {}, svg('svg', { viewBox: '0 0 18 8', 'aria-hidden': 'true' }, svg('line', { class: `c${i + 1}`, x1: 0, x2: 18, y1: 4, y2: 4, 'stroke-width': 3 })), k.name)));
+    $('#caption').textContent = `${state.view === 'half' ? 'Half-value layer, cm,' : 'Mass attenuation coefficient, cm²/g,'} of ${r.kind === 'gamma' ? 'photons' : 'neutrons'} against their energy, in ${r.kinds.length === 1 ? r.kinds[0].low : 'the materials of the wall'}`;
+    $('#legend').replaceChildren(...r.kinds.map((k, i) => el('span', {}, svg('svg', { viewBox: '0 0 18 8', 'aria-hidden': 'true' }, svg('line', { class: `c${i + 1}`, x1: 0, x2: 18, y1: 4, y2: 4, 'stroke-width': 3 })), plain(k.name))));
     read();
   }
   function read() {
     const r = run, G = geometry, cross = $('#cross');
     if (!r || !G || !cross) return;
+    if (state.view === 'depth') return readDepth(r, G, cross);
     if (state.cross === null) { cross.replaceChildren(); $('#at').textContent = ''; return; }
     const lx = Math.min(G.x1, Math.max(G.x0, state.cross)), E = Math.exp(lx), x = G.xs(lx);
     const vals = r.kinds.map(k => value(k, r.kind === 'gamma' ? S.mu(k.mat, Math.min(S.EMAX, Math.max(S.EMIN, E))).total : NIM.macro(k.mat, E)));
     cross.replaceChildren(svg('line', { class: 'cross', x1: x, x2: x, y1: G.m.t, y2: G.m.t + G.ph }),
       ...vals.map((v, i) => svg('circle', { class: `dot f${i + 1}`, cx: x, cy: Math.min(G.m.t + G.ph, Math.max(G.m.t, G.ys(Math.log10(v)))), r: 4.5 })));
-    $('#at').textContent = `At ${NIM.fmtE(E, 4)}: ` + r.kinds.map((k, i) => `${k.low} ${state.view === 'half' ? thick(vals[i]) : num(vals[i], 4) + ' cm²/g'}`).join(' · ');
+    $('#at').textContent = `${NIM.fmtE(E, 4)}: ` + r.kinds.map((k, i) => `${r.kinds.length > 1 ? k.low + ' ' : ''}${state.view === 'half' ? thick(vals[i]) : num(vals[i], 4) + ' cm²/g'}`).join(' · ');
   }
   {
     const plot = $('#plot');
@@ -515,8 +613,10 @@
   $('#nuclide-use').addEventListener('click', nuclide);
   $('#add').addEventListener('click', () => { const last = state.layers[state.layers.length - 1]; state.layers.push({ preset: last.preset === 'lead' ? 'concrete' : 'lead', f: '', rho: '', thick: last.preset === 'lead' ? '20' : '5', unit: 'cm' }); layers(state.layers.length - 1); start(); });
   $('#more').addEventListener('click', () => { if (run) { run.target = Math.min(MOST[run.kind], run.target * 10); $('#more').disabled = true; pump(); } });
-  document.querySelectorAll('[name=view]').forEach(b => b.addEventListener('change', () => { state.view = b.value; chart(); }));
-  new ResizeObserver(() => { if (run) { picture(run); chart(); } }).observe($('#figure'));
+  document.querySelectorAll('[name=view]').forEach(b => b.addEventListener('change', () => { state.view = b.value; state.cross = null; chart(); }));
+  $('#vary').addEventListener('change', e => { state.vary = +e.target.value; state.cross = null; chart(); });
+  const sized = new ResizeObserver(() => { picture(run); chart(); });
+  sized.observe($('#castle')); sized.observe($('#plot'));
 
   sources(); layers(); dial(null);
   $('#page').hidden = false;

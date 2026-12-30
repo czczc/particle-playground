@@ -21,6 +21,9 @@ Two answers are given, and kept apart:
 - **A broad beam**, by following photons or neutrons one at a time through the wall, square on to it: what leaves
   the far side is counted, with the statistical uncertainty beside it. 20,000 photons or 2,000 neutrons to begin
   with; "Send ten times more" adds to them. The same wall and source always give the same numbers.
+- **How thick it has to be**: transmission against the thickness of one layer, the narrow beam as a curve and ten
+  thicknesses simulated with scattering, 40,000 photons or 4,000 neutrons each; between them the thicknesses for 1/10,
+  1/100 and so on are read.
 
 ## What can be set
 
