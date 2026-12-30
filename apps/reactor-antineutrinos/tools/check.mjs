@@ -125,5 +125,23 @@ for (let f = 0; f < 4; f++) {
   }
   ok(RNU.survival(mix, 0, false).every((p) => p === 1), 'no oscillation at no distance');
 }
+
+// 7. energy resolution: one energy spreads by r sqrt(E) around itself, and nothing is lost
+{
+  for (const r of [0.034, 0.087]) for (const E of [2505, 4005, 8005]) {
+    const one = new Float64Array(NE); one[Math.floor(E / DE)] = 1;
+    const s = RNU.smear(RNU.blur(r), one); let n = 0, m = 0, v = 0;
+    for (let i = 0; i < NE; i++) { n += s[i]; m += s[i] * (i + 0.5) * DE; }
+    for (let i = 0; i < NE; i++) v += s[i] * ((i + 0.5) * DE - m) ** 2;
+    const want = r * Math.sqrt((E - 782.333) / 1000) * 1000, got = Math.sqrt(v - DE * DE / 12);
+    ok(Math.abs(n - 1) < 1e-9 && Math.abs(m - E) < 0.5 && Math.abs(got / want - 1) < 0.005, `resolution ${r} at ${E} keV`);
+    console.log(`7. ${100 * r}% at 1 MeV, antineutrino of ${E} keV: spread ${got.toFixed(1)} keV for ${want.toFixed(1)}`);
+  }
+  // the share seen in a window, and the spectrum summed over that window
+  const w = RNU.weights(M, one(0), Infinity, 0, true), S = RNU.spectrum(M, w).map((v, i) => v * RNU.SIGMA[i]), B = RNU.blur(0.064), s = RNU.smear(B, S), a = RNU.accepted(B, 5000, 7000);
+  let x = 0, y = 0; for (let i = 0; i < NE; i++) { if (i >= 500 && i < 700) x += s[i]; y += S[i] * a[i]; }
+  ok(Math.abs(x / y - 1) < 1e-9, 'the window and the smeared spectrum disagree');
+  ok(RNU.blur(0) === null && RNU.smear(null, S) === S, 'a perfect detector changes nothing');
+}
 console.log(fail ? fail + ' FAILED' : 'checks passed');
 process.exit(fail ? 1 : 0);

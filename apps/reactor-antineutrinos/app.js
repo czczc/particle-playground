@@ -15,6 +15,7 @@
   const XMAX = 10000, NX = XMAX / DE;                      // the picture shows 0 to 10 MeV
   const CB = 5, NB = NE / CB;                              // sand columns: 50 keV
   const CAP = 2200000, FMAX = 300000;                      // antineutrinos kept, fissions poured at most
+  const OTHER = '#1746c8';                                 // the line of the other mass ordering
   const INK = '#1c2a33', PAPER = '#f4ead2';
 
   /* ---------- colours ---------- */
@@ -58,11 +59,29 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   /* ---------- state ---------- */
-  const S = { fr: [1, 0, 0, 0], raw: [100, 0, 0, 0], on: Infinity, off: 0, view: 'emit', layers: 'wait', mode: 'sand', win: [5000, 7000], pick: -1, more: false, L: 1000, inverted: false };
+  const S = { fr: [1, 0, 0, 0], raw: [100, 0, 0, 0], on: Infinity, off: 0, view: 'emit', layers: 'wait', mode: 'sand', win: [5000, 7000], pick: -1, more: false, L: 1000, inverted: false, res: 0, other: false };
   let M = null, X = null;                                  // the model, and what is computed for the present state
   // the distance in m, and what it does to the detectable spectrum: the survival by bin, and that times the cross section
-  let alive = null, seen = null;
-  function travel() { alive = R.survival(window.RNU_DATA.mix, S.L, S.inverted); seen = SIGMA.map((v, i) => v * alive[i]); if (X) X.parents = null; }
+  let alive = null, seen = null, blur = null, blurOf = 0, detected = new WeakMap();
+  function travel() {
+    alive = R.survival(window.RNU_DATA.mix, S.L, S.inverted); seen = SIGMA.map((v, i) => v * alive[i]);
+    if (blurOf !== S.res) { blur = R.blur(S.res / 100); blurOf = S.res; }
+    detected = new WeakMap(); if (X) { X.parents = null; X.lines = null; }
+  }
+  // what the picture shows of a spectrum per bin: per MeV, and at a detector times the cross section and the survival, as reconstructed
+  const PER = 1 / (DE / 1000), at = (sp, sigma) => R.smear(blur, sp.map((v, i) => v * sigma[i] * 1e43 * PER));
+  function shown(sp) {
+    if (S.view !== 'det') return sp.map((v) => v * PER);
+    if (!detected.has(sp)) detected.set(sp, at(sp, seen));
+    return detected.get(sp);
+  }
+  // for comparison: no oscillation, and the other mass ordering
+  function lines() {
+    if (!X.lines) X.lines = { free: at(X.tot, SIGMA), other: S.other ? at(X.tot, R.survival(window.RNU_DATA.mix, S.L, !S.inverted).map((v, i) => v * SIGMA[i])) : null };
+    return X.lines;
+  }
+  // who gives what is seen between a and b
+  const between = (a, b) => (S.view === 'det' ? R.contributors(M, X.W, 0, NE * DE, true, R.accepted(blur, a, b).map((v, i) => v * seen[i])) : R.contributors(M, X.W, a, b, false));
   const classCache = [new Map(), new Map(), new Map(), new Map()];
   function classSpec(f, k) {
     let s = classCache[f].get(k);
@@ -213,7 +232,6 @@
     max *= 1.12;
     return { y: (u) => G.yBase - (u / max) * H, max, unit: v === 'det' ? '10⁻⁴³ cm² per fission per MeV' : 'per fission per MeV' };
   }
-  const conv = (i) => (S.view === 'det' ? seen[i] * 1e43 : 1) / (DE / 1000);
   const mean = (a, i, n) => { let s = 0; for (let j = i; j < i + n; j++) s += a[j]; return s / n; };
 
   function sky() {
@@ -229,12 +247,13 @@
   function hillExact(sc) {
     const lay = layersNow(), n = X.last; if (n < 2) return;
     const cum = new Float64Array(n), prev = new Float64Array(n), share = S.view === 'share';
-    const yv = (i, c) => (share ? sc.y(X.tot[i] > 0 ? Math.min(1, c / X.tot[i]) : 0) : sc.y(c * conv(i)));
+    const yv = (i, c) => sc.y(share ? (X.tot[i] > 0 ? Math.min(1, c / X.tot[i]) : 0) : c);
     const xs = new Float64Array(n); for (let i = 0; i < n; i++) xs[i] = xOf((i + 0.5) * DE);
     const boxes = [];
     for (const l of lay) {
       prev.set(cum);
-      for (let i = 0; i < n; i++) cum[i] += l.sp[i];
+      const part = share ? l.sp : shown(l.sp);
+      for (let i = 0; i < n; i++) cum[i] += part[i];
       cx.beginPath(); cx.moveTo(xs[0], yv(0, cum[0]));
       for (let i = 1; i < n; i++) cx.lineTo(xs[i], yv(i, cum[i]));
       for (let i = n - 1; i >= 0; i--) cx.lineTo(xs[i], yv(i, prev[i]));
@@ -247,28 +266,40 @@
       }
     }
     if (S.view === 'det' && S.L > 0) {                      // what it would be without oscillation
-      cx.beginPath(); for (let i = 0; i < n; i++) cx.lineTo(xs[i], sc.y(X.tot[i] * SIGMA[i] * 1e43 / (DE / 1000)));
+      cx.beginPath(); for (let i = 0; i < n; i++) cx.lineTo(xs[i], sc.y(lines().free[i]));
       cx.setLineDash([7, 5]); cx.strokeStyle = INK; cx.lineWidth = 1.6; cx.stroke(); cx.setLineDash([]);
     }
+    const other = S.view === 'det' && lines().other;
     // the ink edge along the top
     cx.beginPath(); cx.moveTo(xs[0], yv(0, cum[0])); for (let i = 1; i < n; i++) cx.lineTo(xs[i], yv(i, cum[i]));
     cx.strokeStyle = INK; cx.lineWidth = 2; cx.lineJoin = 'round'; cx.stroke();
+    if (other) { cx.beginPath(); for (let i = 0; i < n; i++) cx.lineTo(xs[i], sc.y(other[i])); cx.strokeStyle = OTHER; cx.lineWidth = 1.8; cx.stroke(); }
     cx.font = '700 14px "Source Sans 3", sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
     for (const b of boxes) { cx.fillStyle = lum(b.col) > 0.5 ? INK : '#fff8e6'; cx.fillText(b.t, b.x, b.y + 1); }
   }
   const lum = (hex) => { const v = parseInt(hex.slice(1), 16); return (0.299 * (v >> 16) + 0.587 * (v >> 8 & 255) + 0.114 * (v & 255)) / 255; };
+  // the sand as a detector sees it: each column's grains weighted, and spread over the columns where they are reconstructed
+  function sandSeen() {
+    if (!detected.sand) {
+      detected.sand = Array.from({ length: NB }, (_, c) => { const one = new Float64Array(NE); for (let i = c * CB; i < (c + 1) * CB; i++) one[i] = seen[i] * 1e43 / CB; const s = R.smear(blur, one), out = []; for (let d = 0; d < NB; d++) { const v = mean(s, d * CB, CB) * CB; if (v > 0) out.push([d, v]); } return out; });
+    }
+    const out = new Float64Array(NB * NC);
+    for (let c = 0; c < NB; c++) for (let j = 0; j < NC; j++) { const v = mc[c * NC + j]; if (v) for (const [d, k] of detected.sand[c]) out[d * NC + j] += v * k; }
+    return out;
+  }
   function hillSand(sc) {
     const F = Math.max(1, P.fissions), colW = (G.x1 - G.x0) / (XMAX / (DE * CB)), wMeV = DE * CB / 1000, H = G.yBase - G.yTop;
     const lin = S.view === 'emit' || S.view === 'det';
     // while there are few grains, each is drawn as tall as a column is wide; the pile grows into the dashed line
     const F0 = lin ? (H / sc.max) / (wMeV * colW) * (S.view === 'det' ? 6 : 1) : 1, grow = lin ? Math.min(1, F / F0) : 1;
+    const pile = S.view === 'det' ? sandSeen() : mc, k = 1 / (F * wMeV);
     for (let c = 0; c < XMAX / (DE * CB); c++) {
-      const o = c * NC, k = (S.view === 'det' ? mean(seen, c * CB, CB) * 1e43 : 1) / (F * wMeV);
-      let tot = 0; for (let j = 0; j < NC; j++) tot += mc[o + j];
+      const o = c * NC;
+      let tot = 0; for (let j = 0; j < NC; j++) tot += pile[o + j];
       if (!tot) continue;
       const x = G.x0 + c * colW; let cum = 0, y0 = G.yBase;
       for (let j = NC - 1; j >= 0; j--) {
-        const v = mc[o + j]; if (!v) continue;
+        const v = pile[o + j]; if (!v) continue;
         cum += v;
         const y1 = S.view === 'share' ? sc.y(cum / tot) : S.view === 'log' ? sc.y(cum * k) : G.yBase - (G.yBase - sc.y(cum * k)) * grow;
         cx.fillStyle = CLS[j].col; cx.fillRect(x, y1, colW + 0.5, y0 - y1 + 0.5); y0 = y1;
@@ -280,8 +311,8 @@
       }
     }
     if (S.view !== 'share' && X.last > 1) {                 // the shape it is heading for
-      cx.beginPath();
-      for (let i = 0; i < X.last; i++) { const y = sc.y(X.tot[i] * conv(i)); if (i) cx.lineTo(xOf((i + 0.5) * DE), y); else cx.moveTo(xOf(0.5 * DE), y); }
+      cx.beginPath(); const goal = shown(X.tot);
+      for (let i = 0; i < X.last; i++) { const y = sc.y(goal[i]); if (i) cx.lineTo(xOf((i + 0.5) * DE), y); else cx.moveTo(xOf(0.5 * DE), y); }
       cx.setLineDash([7, 5]); cx.strokeStyle = INK; cx.lineWidth = 1.6; cx.stroke(); cx.setLineDash([]);
     }
   }
@@ -299,7 +330,7 @@
     cx.fillStyle = PAPER; cx.font = '600 15px "Source Sans 3", sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'top';
     for (let e = 0; e <= 10; e++) { const x = xOf(e * 1000); cx.fillRect(x - 1, G.yBase, 2, 7); if (G.w > 560 || e % 2 === 0) cx.fillText(String(e), x, G.yBase + 9); }
     cx.font = '400 14px "Source Sans 3", sans-serif'; cx.fillStyle = 'rgba(244,234,210,.8)';
-    cx.fillText('antineutrino energy, MeV', xOf(5000), G.yBase + 29);
+    cx.fillText((S.view === 'det' && blur ? 'reconstructed ' : '') + 'antineutrino energy, MeV', xOf(5000), G.yBase + 29);
     // the threshold
     const xt = xOf(IBD_THR);
     cx.setLineDash([3, 4]); cx.strokeStyle = INK; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(xt, G.yTop - 24); cx.lineTo(xt, G.yBase); cx.stroke(); cx.setLineDash([]);
@@ -349,7 +380,8 @@
     // one nuclide picked out
     if (S.pick >= 0 && X.W[S.pick] > 0) {
       const i = S.pick, o = i * NE, n = Math.min(M.top[i], X.last), w = X.W[i]; if (n > 1) {
-        const yv = (e) => (S.view === 'share' ? sc.y(X.tot[e] > 0 ? w * M.spec[o + e] / X.tot[e] : 0) : sc.y(w * M.spec[o + e] * conv(e)));
+        if (X.one?.i !== i) X.one = { i, sp: Float64Array.from({ length: NE }, (_, e) => w * M.spec[o + e]) };
+        const mine = S.view === 'share' ? null : shown(X.one.sp), yv = (e) => sc.y(mine ? mine[e] : X.tot[e] > 0 ? X.one.sp[e] / X.tot[e] : 0);
         cx.beginPath(); cx.moveTo(xOf(0.5 * DE), G.yBase);
         let py = G.yBase, pe = 0;
         for (let e = 0; e < n; e++) { const y = yv(e); cx.lineTo(xOf((e + 0.5) * DE), y); if (y < py) { py = y; pe = e; } }
@@ -405,7 +437,7 @@
   /* ---------- the panel ---------- */
   function who() {
     const [a, b] = S.win, det = S.view === 'det';
-    const list = R.contributors(M, X.W, a, b, det, seen), key = det ? 'ibd' : 'n', tot = list.reduce((s, x) => s + x[key], 0);
+    const list = between(a, b), key = det ? 'ibd' : 'n', tot = list.reduce((s, x) => s + x[key], 0);
     const shown = list.slice(0, S.more ? 40 : 10);
     $('#who-sum').innerHTML = tot > 0
       ? `${num(list.length, 0)} nuclides emit ${det ? 'a yield of <b>' + sig(tot * 1e43, 3) + '</b> ×10⁻⁴³ cm²' : '<b>' + sig(tot, 3) + '</b> antineutrinos'} per fission in this window. Shares of ${det ? 'that yield' : 'them'}`
@@ -431,7 +463,7 @@
     $('#time-note').textContent = S.off > 0 ? 'Counts are per fission before shutdown.' : S.on === Infinity ? 'In equilibrium.' : '';
     const sum = S.raw.reduce((s, v) => s + v, 0);
     $('#fuel-note').textContent = Math.abs(sum - 100) > 0.05 && sum > 0 ? `These add up to ${+sum.toFixed(1)} and are scaled to 100.` : '';
-    $('#view-note').textContent = { emit: '', log: '', det: `Each antineutrino is weighted by the inverse beta decay cross section and its chance to reach ${km()} km without changing flavour.` + (S.mode === 'exact' && S.L > 0 ? ' The dashed line is without oscillation.' : ''), share: 'Share of each layer at each energy.' }[S.view] + (S.mode === 'sand' && S.layers === 'wait' && S.view !== 'share' ? (S.view === 'emit' || S.view === 'log' ? '' : ' ') + 'The dashed line is the full spectrum.' : '');
+    $('#view-note').textContent = { emit: '', log: '', det: `Each antineutrino is weighted by the inverse beta decay cross section and its chance to reach ${km()} km without changing flavour.` + (S.mode === 'exact' && S.L > 0 ? ' The dashed line is without oscillation.' + (S.other ? ` The blue line is ${S.inverted ? 'normal' : 'inverted'} ordering.` : '') : ''), share: 'Share of each layer at each energy.' }[S.view] + (S.mode === 'sand' && S.layers === 'wait' && S.view !== 'share' ? (S.view === 'emit' || S.view === 'log' ? '' : ' ') + 'The dashed line is the full spectrum.' : '');
   }
   function refresh(keepSand) {
     compute(); if (!keepSand) rebin();
@@ -451,6 +483,8 @@
     const el = $('#d-s'), v = Math.min(1000, Math.max(0, 1000 * Math.log(S.L / 10) / Math.log(3e4)));
     if (!typed) $('#d-l').value = km();
     el.value = v; el.style.setProperty('--p', v / 10 + '%'); el.setAttribute('aria-valuetext', km() + ' km');
+    const r = $('#d-r'), txt = S.res ? S.res + '%' : 'perfect';
+    r.value = S.res; r.style.setProperty('--p', 10 * S.res + '%'); r.setAttribute('aria-valuetext', txt); $('#o-r').textContent = txt; $('#d-c').checked = S.other;
   }
   function setFuel(raw, fromInputs) {
     const v = raw.map((x) => (x > 0 && isFinite(x) ? x : 0)), s = v.reduce((a, b) => a + b, 0);
@@ -460,7 +494,7 @@
     return true;
   }
   function writeHash() {
-    const h = `f=${S.raw.join(',')}&on=${$('#t-on').value}&off=${$('#t-off').value}&v=${S.view}&l=${S.layers}&m=${S.mode}&w=${S.win[0] / 1000},${S.win[1] / 1000}&d=${km()}${S.inverted ? '&o=io' : ''}`;
+    const h = `f=${S.raw.join(',')}&on=${$('#t-on').value}&off=${$('#t-off').value}&v=${S.view}&l=${S.layers}&m=${S.mode}&w=${S.win[0] / 1000},${S.win[1] / 1000}&d=${km()}${S.inverted ? '&o=io' : ''}${S.res ? '&r=' + S.res : ''}${S.other ? '&c=1' : ''}`;
     try { history.replaceState(null, '', '#' + h); } catch (e) { /* opened from a file in a browser that forbids it */ }
   }
   function readHash() {
@@ -472,6 +506,8 @@
     if (S.layers === 'parent') { S.mode = 'exact'; document.querySelector('input[name="mode"][value="exact"]').checked = true; }
     if (+q.get('d') > 0) S.L = Math.min(1000, +q.get('d')) * 1000;
     if (q.get('o') === 'io') { S.inverted = true; document.querySelector('input[name="order"][value="io"]').checked = true; }
+    if (+q.get('r') > 0) S.res = Math.min(10, +(+q.get('r')).toFixed(1));
+    S.other = q.get('c') === '1';
     const w = (q.get('w') || '').split(',').map(Number);
     if (w.length === 2 && w[1] > w[0] && w[0] >= 0) setWin(w[0] * 1000, w[1] * 1000, true);
   }
@@ -568,6 +604,8 @@
   <li>β⁻ branches have the allowed shape with a point-nucleus Fermi function, or the unique forbidden shape where the library says so. Finite-size, radiative and weak-magnetism corrections are not applied.</li>
   <li>The sand is a simulation. The library does not say which two fragments are produced together, so pairs are drawn with matching charges.</li>
   <li>The detectable spectrum includes the survival of ν̄<sub>e</sub> with three flavours in vacuum, averaged over 10 keV bins. The <a href="https://pdg.lbl.gov/" target="_blank" rel="noopener">PDG 2026</a> values are sin²θ₁₂ = ${mix.s12}, sin²θ₁₃ = ${mix.s13}, Δm²₂₁ = ${mix.dm21} and Δm²₃₂ = ${mix.dm32[0]} (normal ordering) or ${mix.dm32[1]} (inverted ordering). Matter effects are left out. They would raise the yield at 52.5 km by about 1%.</li>
+  <li>With an energy resolution r at 1 MeV, the positron's visible energy E is spread by r/√E. The energy shown is the reconstructed E plus 0.78 MeV. The buttons use measured values. JUNO's is 3.4%, from a ⁶⁸Ge source at the centre (<a href="https://arxiv.org/abs/2511.14590" target="_blank" rel="noopener">arXiv:2511.14590</a>). KamLAND's is 6.4% (<a href="https://arxiv.org/abs/1303.4667" target="_blank" rel="noopener">arXiv:1303.4667</a>). Daya Bay's is 8.7%, from its three-term formula at 1 MeV (<a href="https://arxiv.org/abs/1610.04802" target="_blank" rel="noopener">arXiv:1610.04802</a>).</li>
+  <li>The line for the other ordering uses PDG's values for that ordering. An experiment also fits the mass splittings, so the difference it can use is smaller than the one drawn.</li>
   <li>The inverse beta decay cross section is from Strumia and Vissani (Phys. Lett. B 564, 42, eq. 25). Energies per fission are from Ma et al. (Phys. Rev. C 88, 014605).</li>
   </ul>
   <h3>Accuracy</h3>
@@ -591,8 +629,10 @@
       `# fission shares 235U:238U:239Pu:241Pu = ${S.fr.map((v) => +(100 * v).toFixed(2)).join(':')} %; run for ${fmtT(S.on)}; off for ${fmtT(S.off)}`,
       `# per fission: ${X.T.n.toFixed(4)} antineutrinos, ${X.T.above.toFixed(4)} above 1.806 MeV, IBD yield ${(X.T.ibd * 1e43).toFixed(4)}e-43 cm2`,
       `# survival: electron antineutrinos after ${km()} km in vacuum, three flavours, PDG 2026 values, ${S.inverted ? 'inverted' : 'normal'} ordering`,
-      'E_low_MeV,E_high_MeV,antineutrinos_per_fission_per_MeV,ibd_yield_1e-43cm2_per_fission_per_MeV,survival'];
-    for (let i = 0; i < NE; i++) L.push(`${(i * DE / 1000).toFixed(2)},${((i + 1) * DE / 1000).toFixed(2)},${(X.tot[i] / (DE / 1000)).toExponential(5)},${(X.tot[i] * SIGMA[i] * 1e43 / (DE / 1000)).toExponential(5)},${alive[i].toFixed(6)}`);
+      `# last column: yield times survival by reconstructed antineutrino energy, ${S.res ? 'energy resolution ' + S.res + '% at 1 MeV' : 'perfect energy resolution'}`,
+      'E_low_MeV,E_high_MeV,antineutrinos_per_fission_per_MeV,ibd_yield_1e-43cm2_per_fission_per_MeV,survival,detected_1e-43cm2_per_fission_per_MeV'];
+    const end = at(X.tot, seen);
+    for (let i = 0; i < NE; i++) L.push(`${(i * DE / 1000).toFixed(2)},${((i + 1) * DE / 1000).toFixed(2)},${(X.tot[i] / (DE / 1000)).toExponential(5)},${(X.tot[i] * SIGMA[i] * 1e43 / (DE / 1000)).toExponential(5)},${alive[i].toFixed(6)},${end[i].toExponential(5)}`);
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([L.join('\n') + '\n'], { type: 'text/csv' })); a.download = 'reactor-antineutrinos.csv';
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
@@ -626,7 +666,9 @@
     $('#d-s').addEventListener('input', (e) => { S.L = +(10 * Math.pow(3e4, e.target.value / 1000)).toPrecision(3); moved(); });
     $('#d-l').addEventListener('input', (e) => { const v = +e.target.value; if (v > 0 && v <= 1000) { S.L = v * 1000; moved(true); } });
     $('#d-l').addEventListener('change', () => syncDistance());
-    $('#sites').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { S.L = b.dataset.l * 1000; moved(); } });
+    $('#sites').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) { S.L = b.dataset.l * 1000; S.res = +b.dataset.r; moved(); } });
+    $('#d-r').addEventListener('input', (e) => { S.res = +e.target.value; moved(); });
+    $('#d-c').addEventListener('change', (e) => { S.other = e.target.checked; moved(); });
     document.querySelectorAll('input[name="order"]').forEach((el) => el.addEventListener('change', () => { S.inverted = el.value === 'io'; moved(); }));
     for (const id of ['#w-a', '#w-b']) $(id).addEventListener('change', () => { const a = +$('#w-a').value, b = +$('#w-b').value; if (isFinite(a) && isFinite(b)) setWin(Math.min(a, b) * 1000, Math.max(a, b) * 1000); });
     $('#who').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) openNuclide(+b.dataset.i); });
@@ -660,9 +702,9 @@
       if (down && Math.abs(p.x - down.x) > 5) setWin(Math.min(down.e, en), Math.max(down.e, en));
       if (p.x < G.x0 || p.x > G.x1 || p.y < G.yTop - 30 || p.y > G.yBase || en > X.last * DE) { hover = null; tip.hidden = true; dirty = true; return; }
       hover = { e: en };
-      const top = R.contributors(M, X.W, en - 50, en + 50, S.view === 'det', seen), key = S.view === 'det' ? 'ibd' : 'n', tot = top.reduce((s, x) => s + x[key], 0);
+      const top = between(en - 50, en + 50), key = S.view === 'det' ? 'ibd' : 'n', tot = top.reduce((s, x) => s + x[key], 0);
       const bin = Math.min(NE - 1, Math.floor(en / DE));
-      tip.innerHTML = `<b>${(en / 1000).toFixed(2)} MeV</b> · ${sig(X.tot[bin] * conv(bin), 3)}${S.view === 'det' ? ' ×10⁻⁴³ cm²' : ''} per MeV${S.view === 'det' ? ` · ${(100 * alive[bin]).toFixed(0)}% survive` : ''}<br>${top.slice(0, 3).map((x) => `${M.nuc[x.i].label} ${(100 * x[key] / tot).toFixed(0)}%`).join(' · ')}${top.length > 3 ? ' · ' + (top.length - 3) + ' more' : ''}`;
+      tip.innerHTML = `<b>${(en / 1000).toFixed(2)} MeV</b> · ${sig(shown(X.tot)[bin], 3)}${S.view === 'det' ? ' ×10⁻⁴³ cm²' : ''} per MeV${S.view === 'det' ? ` · ${lines().free[bin] > 0 ? (100 * shown(X.tot)[bin] / lines().free[bin]).toFixed(0) : 0}% survive` : ''}<br>${top.slice(0, 3).map((x) => `${M.nuc[x.i].label} ${(100 * x[key] / tot).toFixed(0)}%`).join(' · ')}${top.length > 3 ? ' · ' + (top.length - 3) + ' more' : ''}`;
       tip.hidden = false; tip.style.left = Math.min(G.w - 150, Math.max(150, p.x)) + 'px'; tip.style.top = (Math.max(G.yTop - 34, p.y - 14)) + 'px';
       dirty = true;
     });

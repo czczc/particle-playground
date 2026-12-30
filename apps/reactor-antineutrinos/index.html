@@ -83,20 +83,23 @@
     <label class="sl at" for="d-l">Distance <input type="number" id="d-l" min="0" max="1000" step="any" value="1" inputmode="decimal"> km</label>
     <input type="range" id="d-s" min="0" max="1000" step="1" value="0" aria-label="Distance on a logarithmic scale">
     <div class="chips" id="sites">
-      <button type="button" data-l="1.66">Daya Bay far hall</button>
-      <button type="button" data-l="52.5">JUNO</button>
-      <button type="button" data-l="180">KamLAND</button>
+      <button type="button" data-l="1.66" data-r="8.7">Daya Bay far hall</button>
+      <button type="button" data-l="52.5" data-r="3.4">JUNO</button>
+      <button type="button" data-l="180" data-r="6.4">KamLAND</button>
     </div>
     <div class="seg" role="radiogroup" aria-label="Neutrino mass ordering">
       <label><input type="radio" name="order" value="no" checked><span>Normal ordering</span></label>
       <label><input type="radio" name="order" value="io"><span>Inverted ordering</span></label>
     </div>
+    <label class="check"><input type="checkbox" id="d-c"> Show the other ordering as a line</label>
+    <label class="sl" for="d-r">Energy resolution at 1 MeV <output id="o-r" for="d-r"></output></label>
+    <input type="range" id="d-r" min="0" max="10" step="0.1" value="0">
     <div class="det">
       <label>Thermal power, GW <input type="number" id="d-p" min="0" step="0.1" value="2.9" inputmode="decimal"></label>
       <label>Free protons, ×10³⁰ <input type="number" id="d-n" min="0" step="0.1" value="1" inputmode="decimal"></label>
     </div>
     <p class="big" id="d-out"></p>
-    <p class="note">Oscillation in vacuum, one reactor, perfect energy resolution and 100% efficiency. 10³⁰ free protons is about 13.6 t of C₁₈H₃₀ scintillator.</p>
+    <p class="note">The buttons set the distance and the measured resolution. Oscillation in vacuum, one reactor and 100% efficiency. 10³⁰ free protons is about 13.6 t of C₁₈H₃₀ scintillator.</p>
     <p class="see"><a class="ours" href="https://czczc.github.io/nuglass/" target="_blank" rel="noopener">Oscillations in NuGlass</a></p>
   </section>
 

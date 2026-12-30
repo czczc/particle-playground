@@ -102,6 +102,44 @@
     return out;
   }
 
+  /* ---------- energy resolution ---------- */
+
+  const PROMPT = DELTA - ME;                     // the antineutrino's energy less what the positron leaves in the detector, keV
+  // the share of a normal distribution below x standard deviations (Abramowitz and Stegun 26.2.17, to 1e-7)
+  function below(x) {
+    const t = 1 / (1 + 0.2316419 * Math.abs(x)), tail = Math.exp(-x * x / 2) * 0.3989422804014327 * t * (0.319381530 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+    return x < 0 ? tail : 1 - tail;
+  }
+  // where an antineutrino of each bin is reconstructed: per bin the first bin reached and the share in each from there.
+  // The visible energy of the positron is measured to r / sqrt(E in MeV); null at r = 0
+  function blur(r) {
+    if (!(r > 0)) return null;
+    const first = new Int32Array(NE), shares = new Array(NE).fill(null);
+    for (let i = Math.floor(IBD_THR / DE); i < NE; i++) {
+      const E = (i + 0.5) * DE, wide = r * Math.sqrt(1000 * (E - PROMPT)), n = Math.ceil(5 * wide / DE), a = Math.max(0, i - n), b = Math.min(NE - 1, i + n), k = new Float64Array(b - a + 1);
+      let sum = 0; for (let j = a; j <= b; j++) sum += k[j - a] = below(((j + 1) * DE - E) / wide) - below((j * DE - E) / wide);
+      for (let j = 0; j < k.length; j++) k[j] /= sum;
+      first[i] = a; shares[i] = k;
+    }
+    return { first, shares };
+  }
+  // a detectable spectrum as the detector sees it
+  function smear(B, spec) {
+    if (!B) return spec;
+    const out = new Float64Array(NE);
+    for (let i = 0; i < NE; i++) { const k = B.shares[i], v = spec[i]; if (k && v > 0) for (let j = 0, a = B.first[i]; j < k.length; j++) out[a + j] += v * k[j]; }
+    return out;
+  }
+  // the share of each bin that is reconstructed between e0 and e1 (keV)
+  function accepted(B, e0, e1) {
+    const a = Math.max(0, Math.round(e0 / DE)), b = Math.min(NE, Math.round(e1 / DE)), out = new Float64Array(NE);
+    for (let i = 0; i < NE; i++) {
+      if (!B) out[i] = i >= a && i < b ? 1 : 0;
+      else if (B.shares[i]) for (let j = Math.max(a, B.first[i]), end = Math.min(b, B.first[i] + B.shares[i].length); j < end; j++) out[i] += B.shares[i][j - B.first[i]];
+    }
+    return out;
+  }
+
   /* ---------- the model ---------- */
 
   const SYM = ('n H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu').split(' ');
@@ -249,7 +287,7 @@
       if (!(w[i] > 0) || !(M.perDecay[i] > 0)) continue;
       let s = 0, y = 0; const o = i * NE;
       for (let e = a; e < b; e++) { s += M.spec[o + e]; y += M.spec[o + e] * sigma[e]; }
-      if (s > 0) out.push({ i, n: s * w[i], ibd: y * w[i] });
+      if ((byIbd ? y : s) > 0) out.push({ i, n: s * w[i], ibd: y * w[i] });
     }
     out.sort(byIbd ? (p, q) => q.ibd - p.ibd : (p, q) => q.n - p.n);
     return out;
@@ -360,7 +398,7 @@
 
   const api = {
     ME, DE, NE, IBD_THR, SIGMA, SYM, FISSILE, ibd, label, plain, isBeta,
-    pFermi, addBranchNu, branchElectron, build, decaysPerFission, weights, spectrum, totals, contributors, survival,
+    pFermi, addBranchNu, branchElectron, build, decaysPerFission, weights, spectrum, totals, contributors, survival, blur, smear, accepted, PROMPT,
     rng, sampler, follow, drawEnergy,
   };
   root.RNU = api;

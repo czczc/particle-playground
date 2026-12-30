@@ -25,6 +25,12 @@ turns the picture to the full detectable spectrum, with a dashed line for no osc
 (https://czczc.github.io/nuglass/) gives the same survival within 4 × 10⁻⁵ without matter. With matter of 2.6 g/cm³
 the yield would be 1.2% higher at 52.5 km and 0.3% higher at 180 km.
 
+An energy resolution r at 1 MeV spreads the positron's visible energy E (the antineutrino's less 0.78 MeV) by r/√E,
+and the picture is then by reconstructed energy: the layers, the sand, the contributors in a window and the CSV's last
+column. The buttons take measured values: JUNO 3.4% (⁶⁸Ge at the centre, arXiv:2511.14590), KamLAND 6.4%
+(arXiv:1303.4667), Daya Bay 8.7% (a = 0.016, b = 0.081, c = 0.026 of arXiv:1610.04802 at 1 MeV). The line for the other
+ordering uses the PDG's splittings for that ordering, without the fit an experiment makes.
+
 ## Files
 
 - `index.html`, `style.css`, `app.js`: the page (drawing and controls).
