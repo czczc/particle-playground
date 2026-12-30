@@ -15,7 +15,7 @@
 <body{% block body %}{% endblock %}>
 <a class="skip" href="#main">Skip to the content</a>
 <header class="site-header">
-  {% block name %}<a class="site-name seesaw" href="{{ root }}/">Particle Playground</a>{% endblock %}
+  {% block name %}<a class="site-name seesaw" href="{{ root }}/"><i class="saw" aria-hidden="true"></i>Particle Playground</a>{% endblock %}
   <form class="search" role="search" action="{{ root }}/search" data-suggest="{{ root }}/api/suggest">
     <label class="visually-hidden" for="q">Search for a nuclide, element, material, particle or gamma energy</label>
     <input id="q" name="q" type="search" value="{{ q }}" placeholder="Cs-137, argon, K+, 1460.8 keV" autocomplete="off" autocapitalize="off" spellcheck="false" required>

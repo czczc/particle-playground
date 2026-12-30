@@ -878,7 +878,7 @@ def test_the_plain_headers_are_one():
     for folder in ("chart-of-nuclides", "nuclide-trends", "double-beta", "neutrino-cross-sections", "hadron-cross-sections", "stopping-power", "shielding"):
         page = client.get(f"/{folder}/").text
         header = re.search(r'<header class="app-header.*?</header>', page, re.S)[0]
-        assert re.match(r"<header[^>]*>\s*<h1>", header) and header.rstrip().endswith('<a class="playground-home inline" href="../">Particle Playground</a>\n</header>'), folder
+        assert re.match(r"<header[^>]*>\s*<h1>", header) and header.rstrip().endswith('<a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>\n</header>'), folder
         assert page.index("style.css") < page.index("app-header.css") and page.count("playground-home foot") == 1, folder
 
 
