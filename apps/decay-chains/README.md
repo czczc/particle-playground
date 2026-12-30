@@ -21,9 +21,10 @@ A link such as `index.html#222Rn` or `index.html#99mTc` opens on that nuclide or
 
 ## Reading the diagram
 
-- One row per mass number, one column per value of N − Z. An α decay goes straight down, β⁻ goes right,
-  electron capture and β⁺ go left. Rows and columns nothing lands on are left out. N − Z is odd where A is, so
-  neighbouring columns never have tiles in the same row and stand half a step apart.
+- One row per mass number. The columns are values of N − Z, which the page opens with: an α decay goes straight down,
+  β⁻ right, electron capture and β⁺ left. The switch under the diagram makes each column an element: β⁻ goes one
+  column right, an α decay down and two elements left, and the network is wider. Rows and columns nothing lands on
+  are left out. Neighbouring columns with no row in common stand half a step apart.
 - The layout is made for the size of the pane: tiles and lettering keep their size (12 px) and the space between
   them takes what is left. Only a network too large for that is shown smaller.
 - A line that would run behind a tile is bent round it. A percentage is put beside its line where it covers no tile
@@ -33,10 +34,22 @@ A link such as `index.html#222Rn` or `index.html#99mTc` opens on that nuclide or
 - An isomer that is followed stands above its ground state in the same column; its drop to a lower state is a purple line.
 - Black tile: stable. Dashed tile: NuDat lists no decay. Green SF badge: fission (fragments not followed).
   Grey ? badge: a branch whose product NuDat does not give.
+- The key of the line colours stands in a corner of the pane that the network leaves empty. Where no corner is empty
+  the diagram leaves it a strip at the left. The controls are in a row under the diagram.
+
+## The panel
+
+- The card is always first, with the activities and the time waited beside it and the tables below in two columns. The
+  panel scrolls as one. The card is about the chosen nuclide, or about the starting one while none is chosen; "Back
+  to" or Escape returns to the starting one.
+- Decays under a thousandth of the most frequent one, and nuclides with less than a thousandth of the atoms and of the
+  activity, are folded under the others when there are four or more.
+- The tables are about the whole network or about the nuclide on the card alone (its decays, its lines, its isomers
+  and what decays into it). Choosing a tile turns to the second.
 
 ## The two sliders
 
-- **Atoms watched** (1 to 10²⁴, or "every route", which is how the page opens): a branch is drawn when the expected number of decays on it,
+- **Atoms** (1 to 10²⁴, or "every route", which is how the page opens): a branch is drawn when the expected number of decays on it,
   in the end, is 0.5 or more. A `+n` beside a tile counts its branches that are left out. With one atom this is
   the single likeliest route; with every route it is the whole network, with shares in place of counts.
 - **Time waited**: the sample starts as the pure nuclide. Branches not yet expected are drawn faint,
@@ -58,8 +71,8 @@ A link such as `index.html#222Rn` or `index.html#99mTc` opens on that nuclide or
 
 ## A chosen nuclide, energies, and finding things
 
-- Click a tile: a card with the nuclide's own facts (half-life, spin and parity, abundance, isomers, mass excess,
-  specific activity), and under it only that nuclide's decays (product, mode, branch, Q, and for α the α's own
+- Click a tile: its card (half-life, spin and parity, abundance, mass excess, activity per gram), and in the tables
+  only that nuclide's decays (product, mode, branch, Q, and for α the α's own
   energy) and every decay in NuDat that produces it. A parent's row starts the network from that parent.
 - **Q** is the decay energy between the two states as they stand, computed from NuDat's mass excesses and level
   energies (parent minus product minus what is emitted). For ground states it agrees with the Q(β⁻), Q(α) and

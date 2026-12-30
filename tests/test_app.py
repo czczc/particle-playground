@@ -875,7 +875,7 @@ def test_double_beta_decay_has_the_reviews_measurements_and_the_natural_lines():
 
 def test_the_plain_headers_are_one():
     """The apps with a plain header have the shared one, the name first and the way back to the site last."""
-    for folder in ("chart-of-nuclides", "nuclide-trends", "double-beta", "neutrino-cross-sections", "hadron-cross-sections", "stopping-power", "shielding"):
+    for folder in ("chart-of-nuclides", "nuclide-trends", "decay-chains", "double-beta", "neutrino-cross-sections", "hadron-cross-sections", "stopping-power", "shielding"):
         page = client.get(f"/{folder}/").text
         header = re.search(r'<header class="app-header.*?</header>', page, re.S)[0]
         assert re.match(r"<header[^>]*>\s*<h1>", header) and header.rstrip().endswith('<a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>\n</header>'), folder

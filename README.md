@@ -113,7 +113,7 @@ links are in the page (`playground/homemap.py` has where each stands), and work 
 `static/entry.js` draws the figure at the head of a nuclide's or a particle's page from what the page carries, chosen by
 `playground/scheme.py`: of a large decay the 9 busiest levels and 14 strongest γ rays among them, of a particle at most
 its 12 largest modes. The tables below hold what they held, and work without it.
-`static/app-header.css` is the header of the seven apps that have a plain one (Chart of Nuclides, Nuclide Trends, Double Beta Decay, the two cross-section apps, Stopping Power, Shielding): the name at the left edge, what to look at beside it, tools and the way back to the site at the right end, 58 px high. The apps drawn as something else keep their own.
+`static/app-header.css` is the header of the eight apps that have a plain one (Chart of Nuclides, Nuclide Trends, Decay Chains, Double Beta Decay, the two cross-section apps, Stopping Power, Shielding): the name at the left edge, what to look at beside it, tools and the way back to the site at the right end, 58 px high. The apps drawn as something else keep their own.
 
 `static/matter.js` draws the figure of an element's and of a material's page. `playground/materials.py` finds them and
 puts the pages together from what Stopping Power, Shielding and A Neutron in Matter keep in `apps.sqlite`;

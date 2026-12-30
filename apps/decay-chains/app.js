@@ -8,14 +8,14 @@
   const nameHTML = x => { const u = x.u || x, m = x.u ? x.m : ''; return u.z === 0 ? esc(u.name) : `<sup>${u.a}${m}</sup>${esc(u.sym)}`; };
 
   // ---- the diagram's own geometry and colours ----
-  const TW = 73, TH = 41, ML = 56, MR = 14, MT = 30, MB = 24, PAPER = '#f4f1e8', INK = '#141414';
+  const TW = 68, TH = 41, MR = 14, MT = 14, MB = 30, PAPER = '#f4f1e8', INK = '#141414';
   const COL = { alpha: '#f2b600', beta: '#0039a6', ec: '#e3312a', fission: '#00933c', p: '#ff6319', n: '#00a1de', cluster: '#8b5a2b', it: '#a626aa', other: '#808183' };
   const FAMILY = { alpha: 'α', beta: 'β⁻', ec: 'ε, β⁺', n: 'neutron', p: 'proton', fission: 'fission', cluster: 'cluster', it: 'isomer to a lower state', other: 'other' };
   const FONT = '"Helvetica Neue", Helvetica, Arimo, Arial, sans-serif';
   // The diagram carries its own stylesheet, so a downloaded copy looks the same as the one on the page.
   const SVG_CSS = `
     text { font-family: ${FONT}; fill: ${INK}; }
-    .rowlab { font-size: 19px; font-weight: 700; fill: #cfc8b6; text-anchor: end; }
+    .rowlab { font-size: 17px; font-weight: 700; fill: #b9b09a; text-anchor: end; }
     .collab { font-size: 11.5px; fill: #857d6a; text-anchor: middle; }
     .box { fill: #fff; stroke: ${INK}; stroke-width: 2; }
     .lvl { fill: ${INK}; opacity: .16; }
@@ -39,6 +39,7 @@
 
   let net = null, lay = null, ev = null, sel = null;
   let linesState = 'loading';                                         // the network's lines: 'loading', 'ready' or 'failed'
+  let carded = 0, whole = true;                                       // the state on the card (sel, or the starting one), and what the tables are about
   let atomsExp = 25, showQ = false, tLog = Infinity;                  // 25 means "every route"; Infinity means "in the end"
   const N = () => atomsExp >= 25 ? Infinity : Math.pow(10, atomsExp);
   const widthOf = f => f > 0 ? Math.max(1.8, 14 * Math.pow(f, 0.28)) : 1.6;   // 100% is 14 wide, 10% about 7, 1% about 4; below 0.1% a hairline
@@ -49,26 +50,31 @@
   const edgeIn = e => N() === Infinity || (e.kind !== 'limit' && N() * e.flow >= 0.5);
   const amount = x => N() === Infinity ? E.percent(x) : E.count(N() * x);
 
-  // ---- layout: one row per mass number, one column per proton excess; alpha goes down, beta-minus goes right ----
+  // ---- layout: one row per mass number; a column is one value of N − Z, or one element ----
+  // By N − Z an alpha goes straight down and a beta-minus one column right; by Z an alpha goes down and two elements left.
+  let byZ = false, ML = 52;
+  const column = u => byZ ? u.z : u.z - u.n;
   // It is made for the size of the pane, in its pixels: the tiles and the lettering keep their size and the space
   // between them takes what is left. A network too large for that is laid out at the least spacing and shown smaller.
   function layout(nt) {
+    ML = byZ ? 14 : 52;                                               // room at the left for the mass numbers, which by Z would be under the lines
     const inn = nt.nodes.filter(nd => nodeIn(nd.k));
     const rows = [...new Set(inn.map(nd => nd.u.a))].sort((a, b) => b - a);
-    const cols = [...new Set(inn.map(nd => nd.u.z - nd.u.n))].sort((a, b) => a - b);
-    // N − Z is odd where A is, so two neighbouring columns never have tiles in the same row: half a step will do
-    const step = [0]; cols.forEach((v, c) => { if (c) step.push(step[c - 1] + (v - cols[c - 1] === 1 ? 0.5 : 1)); });
+    const cols = [...new Set(inn.map(nd => column(nd.u)))].sort((a, b) => a - b);
+    // two tiles of one row stand a whole step apart; columns that share no row may be half a step from each other
+    const inRow = cols.map(v => new Set(inn.filter(nd => column(nd.u) === v).map(nd => nd.u.a))), step = [];
+    cols.forEach((v, c) => step.push(c ? Math.max(step[c - 1] + 0.5, ...step.map((x, d) => [...inRow[d]].some(a => inRow[c].has(a)) ? x + 1 : 0)) : 0));
     // an isomer stands above its ground state, so a row is as many tiles high as its tallest stack
     const level = new Map();
     for (const nd of inn) level.set(nd.k, inn.filter(x => x.u === nd.u && x.st.s < nd.st.s).length);
     const tall = rows.map(a => 1 + Math.max(...inn.filter(nd => nd.u.a === a).map(nd => level.get(nd.k))));
     const r = $('#net').getBoundingClientRect(), wide = step.at(-1), high = tall.reduce((s, x) => s + x, 0);
     const py = Math.min(96, Math.max(TH + 14, (r.height - MT - MB) / high)), small = Math.max(1, (MT + MB + high * py) / r.height);
-    const px = Math.min(170, Math.max(TW + 24, wide ? (r.width * small - ML - MR - TW - 12) / wide : 0));
+    const px = Math.min(170, Math.max(TW + 14, wide ? (r.width * small - strip - ML - MR - TW - 12) / wide : 0));
     const top = []; let y = MT; rows.forEach((a, r) => { top.push(y); y += tall[r] * py; });
     const colX = step.map(v => ML + TW / 2 + v * px);
-    const pos = nt.nodes.map(nd => { if (!nodeIn(nd.k)) return null; const r = rows.indexOf(nd.u.a); return { x: colX[cols.indexOf(nd.u.z - nd.u.n)], y: top[r] + (tall[r] - 1 - level.get(nd.k)) * py + py / 2 }; });   // null for a state the diagram leaves out
-    return { rows, cols, pos, px, py, colX, rowY: rows.map((a, r) => top[r] + (tall[r] - 1) * py + py / 2), w: ML + TW + wide * px + MR + 12, h: y + MB };
+    const pos = nt.nodes.map(nd => { if (!nodeIn(nd.k)) return null; const r = rows.indexOf(nd.u.a); return { x: colX[cols.indexOf(column(nd.u))], y: top[r] + (tall[r] - 1 - level.get(nd.k)) * py + py / 2 }; });   // null for a state the diagram leaves out
+    return { rows, cols, pos, colX, rowY: rows.map((a, r) => top[r] + (tall[r] - 1) * py + py / 2), w: ML + TW + wide * px + MR + 12, h: y + MB };
   }
   // where a ray from (x0,y0) toward the centre (x1,y1) of a tile meets the tile's edge
   function border(x0, y0, x1, y1, pad) {
@@ -81,8 +87,8 @@
     lay = layout(net);
     const P = lay.pos, parts = [], curves = [];
     parts.push(`<style>${SVG_CSS}</style><rect x="-4000" y="-4000" width="12000" height="12000" fill="${PAPER}"/>`);
-    lay.rows.forEach((a, r) => parts.push(`<text class="rowlab" x="${ML - 14}" y="${lay.rowY[r] + 7}">${a}</text>`));
-    lay.cols.forEach((v, c) => { if (Math.abs(v - lay.cols[0]) % 2 === 0) parts.push(`<text class="collab" x="${lay.colX[c]}" y="${MT - 12}">N − Z = ${-v}</text>`); });
+    if (!byZ) lay.rows.forEach((a, r) => parts.push(`<text class="rowlab" x="${ML - 10}" y="${lay.rowY[r] + 6}">${a}</text>`));
+    let free = -Infinity; lay.cols.forEach((v, c) => { const x = lay.colX[c], half = byZ ? 21 : 32; if (x - half < free) return; free = x + half; parts.push(`<text class="collab" x="${x}" y="${lay.h - 10}">${byZ ? `Z = ${v}` : `N − Z = ${-v}`}</text>`); });
     // edges, heaviest first so the thin ones stay on top
     const order = net.edges.map((e, k) => k).filter(k => net.edges[k].to >= 0 && edgeIn(net.edges[k])).sort((a, b) => net.edges[b].flow - net.edges[a].flow);
     const pairSeen = new Map();
@@ -102,7 +108,7 @@
         return hit.size;
       };
       let bow = twin * 26;
-      if (through(bow)) bow = [...Array(13)].flatMap((_, i) => i ? [i * 20, -i * 20] : [twin * 26]).map(v => [through(v) * 200 + Math.abs(v), v]).sort((x, y) => x[0] - y[0])[0][1];
+      if (through(bow)) bow = [...Array(27)].flatMap((_, i) => i ? [i * 10, -i * 10] : [twin * 26]).map(v => [through(v) * 200 + Math.abs(v), v]).sort((x, y) => x[0] - y[0])[0][1];
       const cx = (a.x + b.x) / 2 + nx * bow, cy = (a.y + b.y) / 2 + ny * bow;
       const [ex, ey] = border(bow ? cx : a.x, bow ? cy : a.y, b.x, b.y, 2);       // where the arrowhead's tip touches the tile
       const tdx = ex - (bow ? cx : a.x), tdy = ey - (bow ? cy : a.y), tl = Math.hypot(tdx, tdy), ux = tdx / tl, uy = tdy / tl;
@@ -119,20 +125,32 @@
     net.nodes.forEach((nd, k) => {
       if (!P[k]) return;
       const u = nd.u, st = nd.st, p = P[k], end = nd.lambda === 0, more = net.edges.filter(e => e.from === k && !edgeIn(e)).length;
-      const hl = nd.kind === 'stable' ? 'stable' : nd.kind === 'nodecay' ? 'none listed' : st.lt === null ? 'not given' : E.timeShort(st.lt);
+      const hl = nd.kind === 'stable' ? 'stable' : nd.kind === 'nodecay' ? 'none listed' : st.lt === null ? 'not given' : E.timeShort(st.lt).replace(/ × /, '\u200a×\u200a');
       const out = net.edges.filter(e => e.from === k && e.to < 0 && edgeIn(e) && e.kind !== 'limit');
-      const badge = (type, i) => { const f = type === 'fission'; return `<g class="badge" data-b="${k}:${type}" transform="translate(${f ? TW / 2 + 5 : -TW / 2 - 5},${TH / 2 + 5})"><title>${f ? 'fission' : 'a branch whose product NuDat does not give'}</title><circle r="10.5" fill="${f ? COL.fission : COL.other}"/><text y="3.2">${f ? 'SF' : '?'}</text></g>`; };
-      parts.push(`<g class="tile ${nd.kind}${k === 0 ? ' start' : ''}" data-n="${k}" transform="translate(${p.x},${p.y})" style="--d:${nd.depth}" tabindex="0" role="button" aria-label="${esc(st.name)}, ${nd.kind === 'stable' ? '' : nd.kind === 'nodecay' ? 'decay ' : 'half-life '}${esc(hl)}">` +
+      const badge = (type, i) => { const f = type === 'fission'; return `<g class="badge" data-b="${k}:${type}" transform="translate(${TW / 2 - (f ? 5 : 27)},${TH / 2 + 7})"><title>${f ? 'fission' : 'a branch whose product NuDat does not give'}</title><circle r="10.5" fill="${f ? COL.fission : COL.other}"/><text y="3.2">${f ? 'SF' : '?'}</text></g>`; };
+      parts.push(`<g class="tile ${nd.kind}${k === 0 ? ' start' : ''}${k === sel ? ' sel' : ''}" data-n="${k}" transform="translate(${p.x},${p.y})" style="--d:${nd.depth}" tabindex="0" role="button" aria-label="${esc(st.name)}, ${nd.kind === 'stable' ? '' : nd.kind === 'nodecay' ? 'decay ' : 'half-life '}${esc(hl)}">` +
         `<rect class="box" x="${-TW / 2}" y="${-TH / 2}" width="${TW}" height="${TH}"/><rect class="lvl" x="${-TW / 2 + 1}" width="${TW - 2}" y="${TH / 2 - 1}" height="0"/>` +
         `<text class="nm" y="${end ? -6 : -1}">${u.z === 0 ? esc(u.name) : `<tspan class="a" dy="-6">${u.a}${st.m}</tspan><tspan dy="6">${esc(u.sym)}</tspan>`}</text>` +
         `<text class="hl" y="${end ? 5 : 15}">${esc(hl)}</text>${end ? `<text class="yl" y="17.5"></text>` : ''}` +
         (out.some(e => e.end === 'fission') ? badge('fission') : '') + (out.some(e => e.end === 'unknown') ? badge('unknown') : '') +
         (more ? `<text class="more" x="${TW / 2 + 4}" y="${-TH / 2 + 9}"><title>${more} rarer branch${more > 1 ? 'es' : ''} not drawn</title>+${more}</text>` : '') + `</g>`);
     });
+    lay.lines = curves.flatMap(c => c.at);
     const svg = $('#net'); svg.innerHTML = parts.join('') + percentages(curves);
     svg.classList.toggle('fresh', fresh && !still); if (fresh && !still) setTimeout(() => svg.classList.remove('fresh'), 2600);
   }
 
+  // The key stands in a corner of the pane with no tile and no line behind it. Where there is none, the diagram leaves
+  // it a strip at the left.
+  let strip = 0;
+  function placeKey() {
+    const key = $('#legend'), pane = svg.getBoundingClientRect(), w = key.offsetWidth, h = key.offsetHeight, k = vb.w / pane.width;
+    const inside = (x, y) => { const c = [vb.x + x * k, vb.y + y * k, vb.x + (x + w) * k, vb.y + (y + h) * k], hit = (x0, y0, x1, y1) => x0 < c[2] && x1 > c[0] && y0 < c[3] && y1 > c[1];
+      return !byZ && lay.rowY.some(y => hit(0, y - 10, ML, y + 10)) || lay.pos.some(p => p && hit(p.x - TW / 2 - 8, p.y - TH / 2 - 4, p.x + TW / 2 + 8, p.y + TH / 2 + 12)) || lay.lines.some(q => hit(q[0] - 8, q[1] - 8, q[0] + 8, q[1] + 8)); };
+    const right = pane.width - w - 14, low = pane.height - h - 34, spot = [[14, 10], [right, low], [right, 10], [14, low]].find(c => !inside(...c));
+    key.style.left = `${(spot || [14, 10])[0]}px`; key.style.top = `${(spot || [14, 10])[1]}px`;
+    return !!spot;
+  }
   // The percentages, each beside its own line where it covers no tile, no other percentage and as few lines as can be.
   // One with no such place is left out; it is in the line's title and in the ledger.
   const pen = document.createElement('canvas').getContext('2d');
@@ -140,7 +158,7 @@
     pen.font = `700 12px ${FONT}`;
     const taken = [], out = [], hits = (b, c, pad) => b[0] < c[2] + pad && b[2] > c[0] - pad && b[1] < c[3] + pad && b[3] > c[1] - pad;
     net.nodes.forEach((nd, k) => { const p = lay.pos[k]; if (!p) return; taken.push([p.x - TW / 2, p.y - TH / 2, p.x + TW / 2, p.y + TH / 2]);
-      for (const [type, sx] of [['fission', 1], ['unknown', -1]]) if (net.edges.some(e => e.from === k && e.end === type && e.to < 0)) taken.push([p.x + sx * (TW / 2 + 5) - 10, p.y + TH / 2 - 5, p.x + sx * (TW / 2 + 5) + 10, p.y + TH / 2 + 15]); });
+      for (const [type, dx] of [['fission', 5], ['unknown', 27]]) if (net.edges.some(e => e.from === k && e.end === type && e.to < 0)) taken.push([p.x + TW / 2 - dx - 10, p.y + TH / 2, p.x + TW / 2 - dx + 10, p.y + TH / 2 + 17]); });
     for (const c of curves) {
       if (!c.pc) continue;
       const w = pen.measureText(c.pc.replace('&lt;', '<')).width, h = 11; let best = null;
@@ -204,7 +222,8 @@
   function activity() {
     const box = $('#activity'); box.hidden = net.nodes[0].kind !== 'unstable'; if (box.hidden) { plot = null; return; }
     const time = $('#time'), h = net.history ||= E.history(net, Math.pow(10, +time.min - 2), Math.pow(10, +time.max), 8), logx = $('#xlog').checked, logy = $('#ylog').checked;
-    const r = act.getBoundingClientRect(), W = r.width, H = r.height, L = logy || N() !== Infinity ? 48 : 28, R = W - 10, T = 8, B = H - 20, n = h.t.length;
+    const r = act.getBoundingClientRect(); if (r.width < 100) return;
+    const W = r.width, H = r.height, L = logy || N() !== Infinity ? 48 : 28, R = W - 10, T = 8, B = H - 20, n = h.t.length;
     const ks = net.nodes.filter(nd => nd.kind === 'unstable' && nodeIn(nd.k)).map(nd => nd.k), peak = new Map(ks.map(k => [k, Math.max(...h.a[k])]));
     // the lowest decade is under the weakest nuclide's highest activity, but no more than ten decades down
     const floor = Math.max(-10, Math.floor(Math.log10(Math.min(...[...peak.values()].filter(x => x > 0))) - 0.3)), least = logy ? Math.pow(10, floor) : 0.01;
@@ -266,7 +285,7 @@
     }
     act.innerHTML = out.join('') + names.join('') + '<path class="now"/><path class="cross"/>';
     act.setAttribute('aria-label', `Activity against time below ${net.start.name}, ${groups.length} curves. The numbers at the time waited are in the table.`);
-    $('#act-unit').innerHTML = N() === Infinity ? `${nameHTML(net.start)} at the start = 1` : 'decays per second';
+    $('#act-unit').innerHTML = N() === Infinity ? `initial ${nameHTML(net.start)} = 1` : 'decays per second';
     marks();
   }
   // the time waited, the curve that is chosen or pointed at, and the line of text under the plot
@@ -282,7 +301,7 @@
     const st = sel !== null && net.nodes[sel].kind === 'unstable' && sel ? net.nodes[sel].st : null;
     $('#act-read').innerHTML = at && near ? `<b>${names(near)}</b> ${valueText(at.a)} after ${E.timeShort(Math.log10(at.t))}`
       : st && p.peak.has(sel) ? (() => { const m = highest(sel); return `<b>${nameHTML(st)}</b> is highest at ${valueText(m.a)} after ${E.timeShort(m.x)}${p.peak.get(sel) < p.least ? ', too low for this scale' : ''}`; })()
-      : `Click to set the time.${p.weak && !$('#ylog').checked ? ` Log y shows ${p.weak} weaker nuclide${p.weak > 1 ? 's' : ''}.` : ''}`;
+      : `Click to set the time.${p.weak && !$('#ylog').checked ? ` Log y adds ${p.weak} nuclide${p.weak > 1 ? 's' : ''}.` : ''}`;
   }
   // the top of a nuclide's activity, from the parabola through the three highest points
   function highest(k) {
@@ -307,7 +326,7 @@
 
   function readouts() {
     const n = N();
-    $('#atoms-out').innerHTML = n === Infinity ? 'shares' : `10${E.sup(atomsExp)} atoms${atomsExp ? `, about ${E.massText(n, net.start.u.a)}` : ''}`.replace(/^10⁰ atoms/, '1 atom');
+    $('#atoms-out').innerHTML = n === Infinity ? 'all branches' : atomsExp ? `10${E.sup(atomsExp)}, about ${E.massText(n, net.start.u.a)}` : '1';
     $('#time-out').textContent = tLog === Infinity ? 'in the end' : `after ${E.timeShort(tLog, 2)}`;
     $('#atoms').setAttribute('aria-valuetext', $('#atoms-out').textContent); $('#time').setAttribute('aria-valuetext', $('#time-out').textContent);
   }
@@ -315,8 +334,10 @@
   const qText = en => !en ? '' : (en.approx ? '≈ ' : '') + E.keV(en.q);
   const branchText = e => e.kind === 'limit' ? `&lt; ${E.fig(e.stated, 3)}%` : E.percent(e.share) + (e.kind === 'rest' ? ' (rest)' : e.kind === 'notgiven' ? ' (not given)' : '');
   const modeCell = code => `<b style="color:${COL[E.family(code).main]}">■</b> ${code === '?' ? '' : esc(E.modeText(code))}`;
+  const folds = new Set();                                            // the folded lists the reader has opened
   function ledger() {
-    if (sel !== null) return nodeLedger(sel);
+    for (const b of document.querySelectorAll('#of button')) b.setAttribute('aria-pressed', (b.dataset.of === 'all') === whole);
+    if (!whole) return nodeLedger(carded);
     const n = N(), unit = n === Infinity ? 'share of the starting atoms' : 'expected number of atoms';
     const hereRows = net.nodes.map((nd, k) => ({ nd, k, x: ev.here[k] })).filter(r => r.x > 0 && seen(r.x)).sort((a, b) => b.x - a.x);
     const lostBy = type => net.edges.reduce((s, e) => s + (e.to < 0 && e.end === type ? e.share * ev.gone[e.from] : 0), 0);
@@ -329,28 +350,33 @@
     const tally = { alpha: 0, beta: 0, ec: 0 }; let mev = 0, noQ = 0;
     for (const r of edges) { const f = E.family(r.e.code).main; if (f in tally) tally[f] += r.f; if (r.e.en) mev += r.f * r.e.en.q / 1000; else noQ += r.f; }
     // the gamma rays of everything that has decayed so far, strongest first
-    const gl = E.chainLines(net, ev.gone), glShown = gl.filter(l => seen(l.x)).slice(0, 14);
+    const gl = E.chainLines(net, ev.gone), glShown = gl.filter(l => seen(l.x)).slice(0, 10);
     const gammaTable = linesState !== 'ready' ? (linesState === 'loading' ? '<h2>γ rays</h2><p class="note">Loading γ rays…</p>' : '') : !gl.length ? '' : `<h2>γ rays ${tLog === Infinity ? '' : 'so far'}</h2>
        <table><thead><tr><th class="r">keV</th><th>after</th><th class="r">${n === Infinity ? 'per 100 atoms' : 'photons'}</th></tr></thead><tbody>
        ${glShown.map(l => `<tr data-n="${l.from}"><td class="r">${l.e}</td><td>${nameHTML(net.nodes[l.from].st)} ${modeCell(l.code)}</td><td class="r">${n === Infinity ? E.fig(l.x * 100, 4) : E.count(n * l.x)}</td></tr>`).join('')}
        </tbody></table>
        <p class="note">${gl.length > glShown.length ? `${gl.length - glShown.length} weaker lines are in Copy table. ` : ''}From ENSDF decay datasets. In secular equilibrium this is also the yield per decay of the parent.${gl.relative ? ` ${gl.relative} decay${gl.relative > 1 ? 's have' : ' has'} only relative intensities in ENSDF and ${gl.relative > 1 ? 'are' : 'is'} not counted.` : ''}</p>`;
     const given = [['alpha', 'α'], ['beta', 'β⁻'], ['ec', 'ε or β⁺']].filter(x => tally[x[0]] > 5e-5).map(x => `${E.fig(tally[x[0]], 4)} ${x[1]}`);
+    // the rare ones stand folded under the others
+    const rareAtoms = r => r.x < 0.001 && !(rates && r.nd.kind === 'unstable' && r.x * r.nd.lambda / net.nodes[0].lambda >= 0.001), rareDecay = r => r.f < 0.001 * edges[0].f;
+    const split = (rows, rare, key, what, head, row) => { let few = rows.filter(r => !rare(r)), rest = rows.filter(rare); if (rest.length < 4 || !few.length) [few, rest] = [rows, []];
+      const table = rs => `<table>${head}<tbody>${rs.map(row).join('')}`; return [table(few), rest.length ? `<details data-fold="${key}"${folds.has(key) ? ' open' : ''}><summary>${rest.length} ${what}</summary>${table(rest)}</tbody></table></details>` : '']; };
+    const [atomsTable, atomsRest] = split(hereRows, rareAtoms, 'atoms', 'rarer nuclides', `<thead><tr><th>nuclide</th><th class="r">${n === Infinity ? 'share' : 'atoms'}</th>${rates ? `<th class="r">${n === Infinity ? 'activity' : 'decays per s'}</th>` : ''}</tr></thead>`,
+      r => `<tr data-n="${r.k}"><td>${nameHTML(r.nd.st)}${r.nd.kind === 'stable' ? ' <i>stable</i>' : r.nd.kind === 'nodecay' ? ' <i>no decay listed</i>' : ''}</td><td class="r">${amount(r.x)}</td>${rates ? `<td class="r">${rate(r)}</td>` : ''}</tr>`);
+    const [decaysTable, decaysRest] = split(shown, rareDecay, 'decays', 'rarer decays', `<thead><tr><th>step</th><th>mode</th><th class="r">branch</th><th class="r">Q, keV</th><th class="r">${n === Infinity ? 'of all' : 'decays'}</th></tr></thead>`,
+      r => `<tr data-e="${r.k}"><td>${stepName(r.e)}</td><td>${modeCell(r.e.code)}</td><td class="r">${branchText(r.e)}</td><td class="r">${qText(r.e.en)}</td><td class="r">${amount(r.f)}</td></tr>`);
     $('#ledger').innerHTML =
-      `<h2>Where the atoms are <span>${tLog === Infinity ? 'in the end' : 'after ' + E.timeShort(tLog, 2)}</span></h2>
-       <table><thead><tr><th>nuclide</th><th class="r">${n === Infinity ? 'share' : 'atoms'}</th>${rates ? `<th class="r">${n === Infinity ? 'activity' : 'decays per s'}</th>` : ''}</tr></thead><tbody>
-       ${hereRows.map(r => `<tr data-n="${r.k}"><td>${nameHTML(r.nd.st)}${r.nd.kind === 'stable' ? ' <i>stable</i>' : r.nd.kind === 'nodecay' ? ' <i>no decay listed</i>' : ''}</td><td class="r">${amount(r.x)}</td>${rates ? `<td class="r">${rate(r)}</td>` : ''}</tr>`).join('')}
-       ${extra.map(r => `<tr><td><i>${r.label}</i></td><td class="r">${amount(r.x)}</td>${rates ? '<td></td>' : ''}</tr>`).join('')}
-       </tbody></table>
-       <h2>Decays ${tLog === Infinity ? '' : 'so far'}</h2>
-       <table><thead><tr><th>step</th><th>mode</th><th class="r">branch</th><th class="r">Q, keV</th><th class="r">${n === Infinity ? 'of all' : 'decays'}</th></tr></thead><tbody>
-       ${shown.map(r => `<tr data-e="${r.k}"><td>${stepName(r.e)}</td><td>${modeCell(r.e.code)}</td><td class="r">${branchText(r.e)}</td><td class="r">${qText(r.e.en)}</td><td class="r">${amount(r.f)}</td></tr>`).join('')}
-       </tbody></table>
-       ${gammaTable}
+      `<div class="a"><h2>Atoms <span>${tLog === Infinity ? 'in the end' : 'after ' + E.timeShort(tLog, 2)}</span></h2>
+       ${atomsTable}
+       ${extra.map(r => `<tr><td class="wrap"><i>${r.label}</i></td><td class="r">${amount(r.x)}</td>${rates ? '<td></td>' : ''}</tr>`).join('')}
+       </tbody></table>${atomsRest}</div>
+       <div class="b"><h2>Decays ${tLog === Infinity ? '' : 'so far'}</h2>
+       ${decaysTable}</tbody></table>${decaysRest}
        <p class="note"><b>Per starting atom${tLog === Infinity ? '' : ', so far'}:</b> ${given.length ? given.join(', ') + ' decays; ' : ''}${mev < 0.01 ? E.count(mev) : E.fig(mev, 4)} MeV released (the sum of Q${noQ > 1e-12 ? ', excluding fission and unlisted products' : ''}).</p>
        ${hidden - out > 0 ? `<p class="note">${hidden - out} more drawn faint: ${n === Infinity ? 'an upper limit, or nothing yet' : 'not expected yet'}.</p>` : ''}
        ${out ? `<p class="note">${out} rarer branch${out > 1 ? 'es are' : ' is'} marked + because fewer than one decay is expected. Watch more atoms to draw ${out > 1 ? 'them' : 'it'}.</p>` : ''}
-       <p class="note">Q is from NuDat's masses (≈ if a mass is from systematics). The last column is the ${unit}. The network has ${net.nodes.length} nuclides and ${net.edges.length} branches.</p>`;
+       <p class="note">Q is from NuDat's masses (≈ if a mass is from systematics). The last column is the ${unit}. The network has ${net.nodes.length} nuclides and ${net.edges.length} branches.</p></div>
+       <div class="c">${gammaTable}</div>`;
   }
   // With a nuclide chosen, the panel is about that nuclide only: its own decays, and what decays into it.
   function nodeLedger(k) {
@@ -363,19 +389,20 @@
         return `<h2>${title} <span>${rel ? 'relative to the strongest' : unit}</span></h2><table><thead><tr><th class="r">keV</th><th class="r">${rel ? 'relative' : 'intensity'}</th></tr></thead><tbody>${top.map(l => `<tr><td class="r">${l[0]}</td><td class="r">${E.fig(Math.abs(l[1]), 4)}</td></tr>`).join('')}</tbody></table>${rows.length > top.length ? `<p class="note">and ${rows.length - top.length} weaker.</p>` : ''}`; };
       return tab(ls.a, `α lines of ${nameHTML(st)}`, 'per 100 α decays', 8) + tab(ls.g, `γ rays after ${esc(E.modeText(code))} of ${nameHTML(st)}`, 'photons per 100 such decays', 14);
     }).join('');
-    $('#ledger').innerHTML =
+    $('#ledger').innerHTML = `<div class="b">` +
       (bs.length ? `<h2>Decays of ${nameHTML(st)}</h2>
        <table><thead><tr><th>to</th><th>mode</th><th class="r">share</th><th class="r">Q, keV</th>${anyAlpha ? '<th class="r">α, keV</th>' : ''}</tr></thead><tbody>
        ${bs.map(b => `<tr><td>${b.to ? nameHTML(b.to) : b.end === 'fission' ? 'fragments' : '?'}</td><td>${modeCell(b.code)}</td><td class="r">${branchText(b)}</td><td class="r">${qText(b.en)}</td>${anyAlpha ? `<td class="r">${b.en && b.en.alpha != null ? E.keV(b.en.alpha) : ''}</td>` : ''}</tr>`).join('')}
        </tbody></table>
        <p class="note">Q is the decay energy between the two states${anyAlpha ? '. The α column is Q less the recoil' : ''}.${split ? ' If a mode is listed twice, one row ends in the isomer.' : ''}</p>` : `<h2>${nameHTML(st)} <span>${st.lt === E.STABLE ? 'is stable' : 'has no decay listed'}</span></h2>`) +
-      (linesState === 'loading' ? '<p class="note">Loading γ rays and α lines…</p>' : '') +
-      lineTables + (lineTables ? `<p class="note">Lines are from ENSDF decay datasets. Later γ rays from an isomer of the product are listed under the isomer.</p>` : '') +
+      (st.u.iso.length ? `<h2>States of ${nameHTML(st.u)}</h2><table><thead><tr><th>state</th><th class="r">keV</th><th class="r">spin, parity</th><th class="r">half-life</th></tr></thead><tbody>
+      ${[[0, st.u.hl, st.u.jp], ...st.u.iso].map((r, i) => `<tr><td>${i ? 'isomer' + (r[4] ? '' : ' <i>not followed</i>') : 'ground state'}</td><td class="r">${r[0]}</td><td class="r">${esc(r[2] || '')}</td><td class="r">${st.u.lt === E.STABLE && !i ? 'stable' : esc(r[1] || 'not given')}</td></tr>`).join('')}</tbody></table>` : '') +
       `<h2>What decays into ${nameHTML(st)}</h2>` +
       (ps.length ? `<table><thead><tr><th>from</th><th>mode</th><th class="r">share</th><th class="r">Q, keV</th><th class="r">half-life</th></tr></thead><tbody>
       ${ps.map(r => `<tr data-go="${esc(r.from.name)}" tabindex="0"><td>${nameHTML(r.from)}</td><td>${modeCell(r.b.code)}</td><td class="r">${branchText(r.b)}</td><td class="r">${qText(r.b.en)}</td><td class="r">${r.from.lt === null ? '' : E.timeShort(r.from.lt)}</td></tr>`).join('')}
-      </tbody></table><p class="note">Choose a row to start from that parent.</p>` : `<p class="note">NuDat lists no decay into it.</p>`) +
-      `<p class="note">Close the card to see the whole network.</p>`;
+      </tbody></table><p class="note">Choose a row to start from that parent.</p>` : `<p class="note">NuDat lists no decay into it.</p>`) + `</div><div class="a">` +
+      (linesState === 'loading' ? '<p class="note">Loading γ rays and α lines…</p>' : '') +
+      lineTables + (lineTables ? `<p class="note">Lines are from ENSDF decay datasets. Later γ rays from an isomer of the product are listed under the isomer.</p>` : '') + '</div>';
   }
   function ledgerText() {
     const n = N(), L = [`${net.start.name} decay network, NuDat 3 file of ${E.date}; ${n === Infinity ? 'shares of the starting atoms' : '10^' + atomsExp + ' atoms'}, ${tLog === Infinity ? 'in the end' : 'after ' + E.timeShort(tLog, 2)}`, '', ['from', 'to', 'mode', 'branch %', 'Q keV', n === Infinity ? 'share of all' : 'decays'].join('\t')];
@@ -388,38 +415,41 @@
     return L.join('\n');
   }
 
+  // The card is about the chosen state, or about the starting one while none is chosen.
   function card(k) {
-    sel = k;
+    sel = k; carded = k ?? 0; whole = k === null;
     document.querySelectorAll('#net .tile').forEach(g => g.classList.toggle('sel', +g.dataset.n === k));
-    const box = $('#card'); if (k === null) { box.hidden = true; if (ev) ledger(); marks(); return; }
-    const nd = net.nodes[k], st = nd.st, u = nd.u, sa = E.specificActivity(st);
-    const rows = [['Half-life', nd.kind === 'stable' ? 'stable' : st.hl || 'not given in NuDat' + (nd.kind === 'instant' ? ' (treated as immediate)' : '')]];
-    if (st.s) rows.push(['Isomer at', `${st.e} keV above the ground state`]);
+    const nd = net.nodes[carded], st = nd.st, u = nd.u, sa = E.specificActivity(st);
+    const rows = [['Half-life', nd.kind === 'stable' ? 'stable' : st.hl || 'not in NuDat']];
     if (st.jp) rows.push(['Spin, parity', st.jp]);
-    if (u.ab != null && !st.s) rows.push(['Abundance', u.ab + '%']);
-    if (st.s) rows.push(['Ground state', u.lt === E.STABLE ? 'stable' : u.hl || 'half-life not given']);
-    u.iso.forEach((s, i) => { if (i + 1 !== st.s) rows.push([`Isomer, ${s[0]} keV`, `${s[1]}${s[2] ? ', ' + s[2] : ''}${s[4] ? '' : ' (not followed)'}`]); });
     if (u.me != null) rows.push(['Mass excess', `${u.meSyst ? '≈ ' : ''}${E.keV(u.me + st.e)} keV`]);
-    if (sa) rows.push(['Specific activity', `${E.count(sa)} Bq/g`]);
+    if (st.s) rows.push(['Isomer at', `${st.e} keV`]); else if (u.ab != null) rows.push(['Abundance', u.ab + '%']);
+    if (sa) rows.push(['Activity', `${E.count(sa)} Bq/g`]);
     const links = [u.z ? `<a class="ours" href="../nuclide/${u.sym}-${u.a}">Nuclide page</a>` : '',
-      u.z && u.hasLevels ? `<a href="https://www.nndc.bnl.gov/nudat3/getdataset.jsp?nucleus=${u.a}${u.sym}&amp;unc=NDS" target="_blank" rel="noopener">NuDat levels and gammas</a>` : '',
+      u.z && u.hasLevels ? `<a href="https://www.nndc.bnl.gov/nudat3/getdataset.jsp?nucleus=${u.a}${u.sym}&amp;unc=NDS" target="_blank" rel="noopener">NuDat levels</a>` : '',
       u.z && u.hasDecay ? `<a href="https://www.nndc.bnl.gov/nudat3/decaysearchdirect.jsp?nuc=${u.a}${u.sym}&amp;unc=NDS" target="_blank" rel="noopener">NuDat decay radiation</a>` : ''].join('');
-    box.innerHTML = `<button type="button" class="x" aria-label="Close">×</button><h2>${nameHTML(st)}</h2><p class="zn">Z = ${u.z}, N = ${u.n}</p>
+    $('#card').innerHTML = `<div class="top"><h2>${nameHTML(st)}</h2><p class="zn">Z = ${u.z}<br>N = ${u.n}</p></div>
       <dl>${rows.map(r => `<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>
-      <p class="acts">${k !== 0 && nd.kind !== 'stable' && nd.kind !== 'nodecay' ? `<button type="button" id="restart">Start from ${nameHTML(st)}</button>` : ''}${links}</p>
-      ${u.z && !u.hasDecay && st.modes.length ? '<p class="none">NuDat has no decay-radiation dataset for this nuclide.</p>' : ''}`;
-    box.hidden = false;
-    box.querySelector('.x').addEventListener('click', () => card(null));
-    const rs = box.querySelector('#restart'); if (rs) rs.addEventListener('click', () => start(st));
-    ledger(); marks();
+      <p class="acts">${links}</p>
+      <p class="moves">${carded && nd.kind !== 'stable' && nd.kind !== 'nodecay' ? `<button type="button" id="restart">Start from it</button>` : ''}${carded ? `<button type="button" id="back">Back to ${nameHTML(net.start)}</button>` : ''}</p>`;
+    $('#back')?.addEventListener('click', () => card(null));
+    $('#restart')?.addEventListener('click', () => start(st));
+    $('#of [data-of=one]').innerHTML = `${nameHTML(st)} only`;
+    if (ev) ledger(); marks(); $('#right').scrollTop = 0;
   }
+  $('#of').addEventListener('click', e => { const b = e.target.closest('button'); if (b) { whole = b.dataset.of === 'all'; ledger(); } });
 
   // ---- view: pan and zoom by moving the SVG's viewBox ----
   const svg = $('#net'); let vb = { x: 0, y: 0, w: 100, h: 100 };
   const setVB = () => svg.setAttribute('viewBox', `${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
   function fit() {
-    const r = svg.getBoundingClientRect(), k = Math.max(lay.w / Math.max(50, r.width), lay.h / Math.max(50, r.height), 0.75);
-    vb = { w: r.width * k, h: r.height * k, x: lay.w / 2 - r.width * k / 2, y: lay.h / 2 - r.height * k / 2 }; setVB();
+    const r = svg.getBoundingClientRect(), k = Math.max(lay.w / Math.max(50, r.width - strip), lay.h / Math.max(50, r.height), 0.75);
+    vb = { w: r.width * k, h: r.height * k, x: (lay.w - (r.width + strip) * k) / 2, y: lay.h / 2 - r.height * k / 2 }; setVB();
+  }
+  // draw, and fit it to the pane with the key beside it
+  function show(fresh) {
+    legend(); strip = 0; draw(fresh); fit();
+    if (!placeKey() && innerWidth > 760) { strip = $('#legend').offsetWidth + 20; draw(fresh); fit(); placeKey(); }
   }
   function zoomAt(cx, cy, f) {
     const r = svg.getBoundingClientRect(), k = vb.w / r.width, nk = Math.min(6, Math.max(0.25, k * f));
@@ -445,6 +475,7 @@
   $('#ledger').addEventListener('pointerover', e => { const r = e.target.closest('tr[data-e]'); document.querySelectorAll('#net .hi').forEach(g => g.classList.remove('hi')); if (r) mark(svg.querySelector(`.edge[data-e="${r.dataset.e}"]`), true); });
   $('#ledger').addEventListener('pointerleave', () => document.querySelectorAll('#net .hi').forEach(g => g.classList.remove('hi')));
   $('#ledger').addEventListener('click', e => { const r = e.target.closest('tr[data-n]'), g = e.target.closest('tr[data-go]'); if (r) card(+r.dataset.n); if (g) go(g.dataset.go); });
+  $('#ledger').addEventListener('toggle', e => { const k = e.target.dataset.fold; if (k) folds[e.target.open ? 'add' : 'delete'](k); }, true);
   $('#ledger').addEventListener('keydown', e => { const g = e.target.closest('tr[data-go]'); if (g && e.key === 'Enter') go(g.dataset.go); });
 
   // ---- controls ----
@@ -465,11 +496,11 @@
     });
   }
   function start(u, keepHash) {
-    net = E.network(u); sel = null; $('#card').hidden = true;
+    net = E.network(u); near = null;
     const ls = net.nodes.filter(nd => nd.kind === 'unstable').map(nd => nd.st.lt);
     const time = $('#time'); time.min = Math.floor(Math.min(...ls)) - 2; time.max = Math.ceil(Math.max(...ls)) + 2.05; time.step = 0.05; time.value = time.max; tLog = Infinity;
     $('#q').value = u.name; $('#q').classList.remove('miss');
-    near = null; draw(true); fit(); loadLines(); update(); activity(); legend();
+    show(true); card(null); loadLines(); update(); activity();
     if (!keepHash) history.replaceState(null, '', '#' + u.name);
     document.title = `${u.name} decay chain`;
   }
@@ -485,11 +516,12 @@
   // from, a nuclide's isomers that are followed after its ground state, each with its half-life as this page has it.
   $('#finder').suggestions = items => items.flatMap(x => { const st = E.find(x.slug); return st ? st.u.states : []; }).filter(st => st.modes.length > 0).slice(0, 8)
     .map(st => ({ label: E.pretty(st), note: st.lt === null ? '' : E.timeShort(st.lt), pick: () => go(st.name) }));
-  for (const name of ['238U', '232Th', '235U', '222Rn', '252Cf', '99Mo', '137Cs', '11Li', '177Tl']) {
+  for (const name of ['238U', '232Th', '235U', '222Rn']) {
     const b = document.createElement('button'); b.type = 'button'; b.innerHTML = nameHTML(E.find(name)); b.addEventListener('click', () => go(name)); $('#presets').append(b);
   }
-  const relay = () => { draw(false); fit(); if (sel !== null && !nodeIn(sel)) sel = null, $('#card').hidden = true; update(); activity(); legend(); };
+  const relay = () => { show(false); if (sel !== null && !nodeIn(sel)) card(null); update(); activity(); };
   $('#atoms').addEventListener('input', e => { atomsExp = +e.target.value; relay(); });
+  $('#cols').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; byZ = b.dataset.x === 'z'; for (const o of $('#cols').children) o.setAttribute('aria-pressed', o === b); show(false); update(); });
   $('#showq').addEventListener('change', e => { showQ = e.target.checked; draw(false); update(); });
   $('#time').addEventListener('input', e => { const v = +e.target.value; tLog = v > +e.target.max - 0.03 ? Infinity : v; update(); });
   $('#fit').addEventListener('click', fit);
@@ -535,7 +567,7 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(copy)], { type: 'image/svg+xml' }));
     a.download = `${net.start.name}-decay-network.svg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   });
-  addEventListener('resize', () => { if (net) { draw(false); fit(); update(); activity(); } });
+  addEventListener('resize', () => { if (net) { show(false); update(); activity(); } });
   addEventListener('hashchange', () => { const u = E.find(decodeURIComponent(location.hash.slice(1))); if (u && u !== net.start && u.modes.length) start(u, true); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && sel !== null && !$('#about').open) card(null); });
 
