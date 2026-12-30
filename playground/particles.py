@@ -104,6 +104,7 @@ def particle(con: sqlite3.Connection, pdgid: str, root: str = "") -> dict:
             "PDG History": f"{apps.address('pdg-history', root)}#q={mass}" if mass else None,
             "Particle Garden": f"{apps.address('particle-flora', root)}#{mcid}" if mcid else None,
             "pdgLive": f"https://pdglive.lbl.gov/view/{pdgid}",
+            "Double Beta Decay": f"{apps.address('double-beta', root)}#v=mass" if pdgid in ("S001", "S002", "S036") else None,
             "NuGlass": apps.NUGLASS if pdgid in ("S001", "S002", "S036") else None,
         },
     }

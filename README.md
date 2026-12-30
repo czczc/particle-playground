@@ -7,7 +7,7 @@ Center (nuclides, levels, gamma rays, decays, cross sections) and the Particle
 Data Group (particles, their properties and the measurements behind them).
 
 So far: the data layer for nuclides and particles, a page for every nuclide and every particle, one
-search across both, the same data as JSON, and the fifteen apps.
+search across both, the same data as JSON, and the sixteen apps.
 
 ## Apps
 
@@ -42,6 +42,7 @@ uv run python -m playground.build apps decay-chains
 | `chart-of-nuclides` | `nuclear.sqlite`: NuDat; reads Decay Chains' tables for its γ lines | its nuclides in `apps.sqlite` |
 | `nuclide-trends` | nothing of its own | the chart's nuclides from its address of the API, with the chart's `core.js` for the formulas |
 | `reactor-antineutrinos` | `nuclear.sqlite`: ENDF/B-VIII.1 fission yields and decay data | its nuclides in `apps.sqlite` |
+| `double-beta` | the PDG file; the chart's Q values and Decay Chains' lines in `apps.sqlite` | nothing: the API works its data out on request (`playground/doublebeta.py`) |
 | `neutron-in-matter` | Los Alamos's tables of ENDF/B-VIII.1 at 293.6 K in `data/raw/lib81/` (`fetch lib81`); NIST's abundances from `nuclear.sqlite`; the chart's element names | its elements, nuclides and bound hydrogen in `apps.sqlite` |
 | `s-process` | the same tables; NuDat as the chart has it in `apps.sqlite`; solar abundances and a table to compare with from two papers (`fetch arxiv`) | its nuclides in `apps.sqlite` |
 | `shielding` | the photo-atomic sublibrary of ENDF/B-VIII.1 (`fetch photoat`); CapGam's lines from `nuclear.sqlite`; its neutrons are `neutron-in-matter`'s, its sources' lines the decay data in `nuclear.sqlite` | each element's photon cross sections and its nuclides' capture γ rays in `apps.sqlite`; what gets through a wall is worked out in the page |
@@ -91,6 +92,7 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/api/pdg-playbill/bill` | for Particle Experiments: the Listings' measurements counted by technique code, year and field, and who holds the Summary Table's values |
 | `/api/particle-flora/table` | for Particle Garden: 147 particles the PDG lists with its masses, widths and branching fractions, and the Particles app's table for channels it has no value for |
 | `/api/reactor-antineutrinos/nuclides` | for Reactor Antineutrinos: the fission products of four fuels with their yields, half-lives, decay modes and β⁻ branches, and the PDG's neutrino mixing values |
+| `/api/double-beta/data` | for Double Beta Decay: the natural isotopes that can decay by two β⁻, the PDG's half-lives and Majorana mass limits, the γ lines of natural uranium, thorium and potassium, and the neutrino mixing |
 | `/api/particle-pins/pins` | for Particle Pins: every particle entry with a mass, with its mass, its width or lifetime, quantum numbers and quark content, by the app's rules |
 | `/api/home/map` | for the home page's map: per nuclide its height (MeV) and half-life, the s-process and the decay of ²³⁸U as ways over the land, the nuclides that fission of ²³⁵U makes 5% or more of, and the mass and lifetime of every particle that has both |
 | `/api/chart-of-nuclides/chart` | for the Chart of Nuclides and Nuclide Trends: 45 numbers per nuclide of NuDat as columns, and per nuclide its half-life, decay modes, isomers and selected γ lines |

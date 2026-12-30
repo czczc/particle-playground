@@ -222,7 +222,7 @@ def test_apps_are_served_here():
     assert client.get("/no-such-app/").status_code == 404
 
 
-@pytest.mark.parametrize("folder", ["chart-of-nuclides", "nuclide-trends"])
+@pytest.mark.parametrize("folder", ["chart-of-nuclides", "nuclide-trends", "double-beta"])
 def test_a_page_has_what_its_script_asks_for(folder):
     """These pages are drawn by their scripts: every element the script looks up by its id is on the page."""
     from playground.apps import HERE
@@ -835,3 +835,29 @@ def test_particles_by_what_people_call_them():
     names = {pdgid: con.execute("SELECT name FROM pdgparticle WHERE pdgid = ?", (pdgid,)).fetchall() for pdgid, *_ in particles.NAMES}
     assert all(kinds[pdgid] == ("Q" if "quark" in name else "M" if re.search("pion|kaon|meson|K-", name) else kinds[pdgid]) for pdgid, _, name, *_ in particles.NAMES)
     assert len(names) == len(particles.NAMES) == len(set(particles.CALLED.values()))
+
+
+@apps_built
+def test_double_beta_decay_has_the_reviews_measurements_and_the_natural_lines():
+    data = client.get("/api/double-beta/data").json()
+    con = connect(PDG)
+    count = lambda pdgid: con.execute("SELECT count(*) FROM pdgmeasurement WHERE pdgid = ?", (pdgid,)).fetchone()[0]
+    assert (len(data["h0"]), len(data["h2"]), len(data["mass"])) == (count("S076H0N"), count("S076H2N"), count("S076MW")) == (46, 35, 25)
+    best = data["h0"][0]
+    assert (best["iso"], best["by"], best["t"], best["lim"], best["tr"], best["doi"]) == ("136Xe", "KamLAND-Zen", 3.8e26, "L", "", "10.1103/jkf6-48j8")
+    assert {k: data["mass"][0][k] for k in ("iso", "lo", "hi")} == {"iso": "136Xe", "lo": 0.028, "hi": 0.122}
+    # two half-lives the file has as text only, and none is without a number
+    te, se = (next(e for e in data["h2"] if e["ref"] == ref) for ref in ("Adams 2022B", "Arnold 2005A"))
+    assert (te["iso"], te["t"], te["up"]) == ("128Te", 2.19e24, pytest.approx(7e22)) and (se["t"], se["up"], se["both"]) == (0.96e20, pytest.approx(1.044e19, rel=1e-3), True)
+    assert all(e["t"] > 0 for e in data["h0"] + data["h2"])
+    iso = {i["id"]: i for i in data["iso"]}
+    assert len(iso) == 33 and (iso["76Ge"]["q"], iso["76Ge"]["to"], iso["48Ca"]["ab"]) == (2039.061, "Se", 0.187)
+    # a chain in equilibrium: 208Tl is on 36% of the ways down from 232Th, and 234Pa decays from its isomer
+    from playground import doublebeta
+    app_con = connect(APPDATA)
+    thorium, uranium = doublebeta.activities(app_con, (90, 142)), doublebeta.activities(app_con, (92, 146))
+    assert thorium[81, 127, 0] == pytest.approx(0.3592) and thorium[82, 126, 0] == pytest.approx(1, abs=1e-3) and uranium[82, 124, 0] == pytest.approx(1, abs=1e-3)
+    assert uranium[91, 143, 1] == pytest.approx(0.9933, abs=1e-4) and uranium[91, 143, 0] < 0.01
+    # the pages that lead there
+    links = lambda path: client.get(path).json()["links"]["Double Beta Decay"]
+    assert links("/api/nuclide/Ge-76") == "/double-beta/#i=76Ge" and links("/api/nuclide/U-238") is links("/api/nuclide/Cs-137") is None and links("/api/particle/S001") == "/double-beta/#v=mass"

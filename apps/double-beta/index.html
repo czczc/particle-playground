@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Double Beta Decay</title>
+<meta name="description" content="Double beta decay isotopes by decay energy above the γ lines of natural uranium, thorium and potassium, with half-life limits from PDG 2026 and the Majorana neutrino mass they reach.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../static/home-link.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Double Beta Decay</h1>
+  <div id="views" class="seg" role="group" aria-label="View">
+    <button type="button" data-v="lines" aria-pressed="true">Backgrounds</button><button type="button" data-v="mass" aria-pressed="false">Neutrino mass</button>
+  </div>
+  <p id="lede"></p>
+  <button type="button" id="b-about">About</button>
+  <a class="playground-home inline" href="../">Particle Playground</a>
+</header>
+<p id="wait"></p>
+
+<main id="lines" hidden>
+  <section id="strip" aria-label="The isotopes and the natural γ lines by energy"><svg id="s-strip"></svg><p id="tip" hidden></p></section>
+  <div class="lower">
+    <section id="zoom"><svg id="s-zoom" role="img" aria-label="The spectrum and the γ lines around the decay energy"></svg></section>
+    <aside>
+      <h2 id="name"></h2>
+      <dl id="facts"></dl>
+      <div class="two">
+        <div><label for="res">Energy resolution <output id="o-res" for="res"></output></label><input type="range" id="res" min="0" max="100" value="22"></div>
+        <div><label for="wide">Width of the view <output id="o-wide" for="wide"></output></label><input type="range" id="wide" min="20" max="300" step="5" value="120"></div>
+      </div>
+      <p id="more"></p>
+    </aside>
+  </div>
+</main>
+
+<main id="mass" hidden>
+  <section id="plot"><svg id="s-plot" role="img" aria-label="Effective Majorana mass against the mass of the lightest neutrino, with the excluded region above the bands of the two mass orderings"></svg></section>
+  <aside>
+    <div><h2>Best limits</h2><ul id="best"></ul></div>
+    <div class="ask">
+      <h2>A longer half-life</h2>
+      <div id="chips" class="chips" role="group" aria-label="Isotope"></div>
+      <label for="half">Half-life <output id="o-half" for="half"></output></label>
+      <input type="range" id="half" min="24" max="29" step="0.05" value="28">
+      <p id="reach" role="status"></p>
+    </div>
+  </aside>
+</main>
+<a class="playground-home foot" href="../">Particle Playground</a>
+
+<dialog id="about-d" closedby="any" aria-labelledby="about-h">
+  <h2 id="about-h">About</h2>
+  <div id="about"></div>
+  <p><button type="button" id="about-x">Close</button></p>
+</dialog>
+
+<script type="module">
+// The data are the site's: the Review's measurements, NuDat's Q values and abundances, and ENSDF's γ lines.
+import { ask, scripts } from '../static/app-data.js';
+const wait = document.querySelector('#wait');
+window.BETA_DATA = await ask('../api/double-beta/data', wait, 'the measurements');
+wait.remove();
+await scripts('core.js', 'app.js');
+</script>
+</body>
+</html>

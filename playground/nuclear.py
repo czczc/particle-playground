@@ -205,6 +205,7 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
         "Decay Chains": f"{apps.address('decay-chains', root)}#{a}{sym}" if any(s["decay_modes"] for s in out["states"]) else None,
         "Neutron Captures": f"{apps.address('capture-skyline', root)}#n={sym}{a}"
         if con.execute("SELECT 1 FROM capgam_dataset WHERE target_id = ?", (nid,)).fetchone() else None,
+        "Double Beta Decay": f"{apps.address('double-beta', root)}#i={a}{sym}" if z < 90 and any(m["mode"].startswith("2B-") for s in out["states"] for m in s["decay_modes"]) else None,
         "NuDat levels and gammas": f"{NUDAT}/getdataset.jsp?nucleus={plain}&unc=NDS" if "canGetLH" in links else None,
         "NuDat decay radiation": f"{NUDAT}/decaysearchdirect.jsp?nuc={plain}&unc=NDS" if "canGetDI" in links else None,
     }

@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
-from . import appdata, capture, fmt, history, homemap, materials, mixing, nuclear, particles, scheme
+from . import appdata, capture, doublebeta, fmt, history, homemap, materials, mixing, nuclear, particles, scheme
 from .apps import APPS, HERE as APPS_DIR, address, search as search_apps
 from .data import APPDATA, NUCLEAR, PDG, connect
 
@@ -421,6 +421,16 @@ def api_reactor(con: sqlite3.Connection = Depends(app_db), pdg: sqlite3.Connecti
     the library's continuous electron spectrum. `mix`: the Review's neutrino mixing, sin²θ₁₂, sin²θ₁₃, Δm²₂₁
     and δ, and [normal, inverted ordering] of sin²θ₂₃ and Δm²₃₂, and how it prints them."""
     return Response(json.dumps(appdata.reactor(con) | {"mix": mixing.neutrinos(pdg)}, ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+
+
+@app.get("/api/double-beta/data")
+def api_double_beta(con: sqlite3.Connection = Depends(app_db), pdg: sqlite3.Connection = Depends(pdg_db)) -> Response:
+    """Double Beta Decay. `iso`: the nuclides found in nature that can decay by two β⁻ at once, with `q` the Q value in keV
+    and `ab` the abundance in percent (NuDat). `h0`, `h2`, `mass`: the Review's measurements of the half-life in years
+    without and with neutrinos, and its limits on the effective Majorana mass, `lo` to `hi` eV by the nuclear matrix
+    elements. `lines`: the γ lines of natural uranium, thorium and potassium, [U, Th or K, nuclide, keV, photons per 100
+    decays of ²³⁸U, ²³²Th or ⁴⁰K in equilibrium] (ENSDF). `mix`: the Review's neutrino mixing."""
+    return Response(json.dumps(doublebeta.data(con, pdg), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
 
 
 @app.get("/api/neutron-in-matter/index")

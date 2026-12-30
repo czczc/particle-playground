@@ -1,0 +1,89 @@
+/* Chart paper: a green grid, blue-black ink, a pen for uranium and one for thorium. */
+:root {
+  color-scheme: light;
+  --paper: #f7f9ef; --grid: #cfe0c2; --grid2: #a9c79a; --ink: #18243d; --soft: #4d5a6e;
+  --u: #1f4fa3; --th: #c93a22; --mark: #ffd84d; --two: #9fb4d9;
+  --head: 'Barlow Condensed', 'Arial Narrow', sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; display: flex; flex-direction: column; min-height: 640px; background: var(--paper); color: var(--ink); font: 16px/1.4 Barlow, system-ui, sans-serif; font-variant-numeric: tabular-nums; }
+h1, h2, p, dl, dd, ul { margin: 0; padding: 0; }
+button { font: 600 16px/1.2 Barlow, sans-serif; color: var(--ink); background: #fff; border: 1.5px solid var(--ink); min-height: 34px; padding: 3px 12px; cursor: pointer; }
+button:hover { background: #eaf0dc; }
+[aria-pressed="true"] { background: var(--ink) !important; color: #fff; }
+:focus-visible { outline: 3px solid var(--th); outline-offset: 2px; }
+#wait { padding: 24px; }
+
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 10px 24px; border-bottom: 2px solid var(--ink); }
+h1 { font: 700 32px/1 var(--head); }
+#lede { color: var(--soft); flex: 1 1 22rem; line-height: 1.3; }
+.seg { display: flex; }
+.seg button + button { border-left: 0; }
+
+main { flex: 1; min-height: 0; display: grid; width: 100%; }
+svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+text { font-family: Barlow, sans-serif; font-size: 14px; fill: var(--ink); }
+.s { fill: var(--soft); font-size: 13px; }
+.b { font-weight: 700; }
+.c { font: 700 17px var(--head); }
+section { position: relative; }
+aside { padding: 12px 20px 14px; overflow: auto; }
+h2 { font: 700 27px/1 var(--head); margin-bottom: 7px; }
+
+/* the lines */
+#lines { grid-template-rows: minmax(0, 1.2fr) minmax(0, 1fr); }
+#strip { border-bottom: 2px solid var(--ink); }
+.lower { display: grid; grid-template-columns: minmax(0, 1fr) 410px; min-height: 0; }
+#zoom { border-right: 2px solid var(--ink); }
+.pin { cursor: pointer; }
+.pin:focus-visible { outline: none; }
+.pin:focus-visible .flag { stroke: var(--th); stroke-width: 3; }
+#tip { position: absolute; z-index: 3; pointer-events: none; background: var(--ink); color: #fff; padding: 4px 9px; font-size: 14px; white-space: nowrap; transform: translate(-50%, -130%); }
+dl div { display: flex; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--grid2); padding: 3px 0; line-height: 1.25; }
+dt { color: var(--soft); flex: none; }
+dd { text-align: right; font-weight: 600; }
+dd small, dd small a { font-weight: 400; color: var(--soft); font-size: 13px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0 18px; }
+label { display: block; font-weight: 600; margin-top: 9px; font-size: 15px; line-height: 1.2; }
+.two output { display: block; }
+output { color: var(--th); }
+input[type="range"] { width: 100%; height: 30px; margin: 0; accent-color: var(--ink); cursor: pointer; }
+#more { margin-top: 2px; }
+
+/* the mass */
+#mass { grid-template-columns: minmax(0, 1fr) 372px; }
+#plot { border-right: 2px solid var(--ink); }
+#mass aside { display: flex; flex-direction: column; gap: 14px; }
+#best { list-style: none; }
+#best button { display: grid; grid-template-columns: 58px 1fr; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--grid2); padding: 4px 0; font-weight: 500; line-height: 1.25; }
+#best button:hover { background: #eaf0dc; }
+#best b { font: 700 20px var(--head); }
+#best small { color: var(--soft); font-size: 13px; }
+#best .first b { color: var(--th); }
+.ask { margin-top: auto; border-top: 2px solid var(--ink); padding-top: 10px; }
+.chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chips button { font: 700 17px var(--head); padding: 2px 9px; min-height: 32px; }
+#reach b { display: block; font: 700 25px/1.1 var(--head); }
+
+/* about */
+dialog { border: 2px solid var(--ink); background: var(--paper); color: var(--ink); width: min(660px, 94vw); max-height: 86vh; padding: 18px 24px; }
+dialog::backdrop { background: rgb(24 36 61 / .5); }
+dialog p, dialog ul { margin: 0 0 10px; }
+dialog ul { padding-left: 20px; }
+dialog h3 { font: 700 20px/1.1 var(--head); margin: 14px 0 5px; }
+a { color: var(--ink); }
+
+@media (max-width: 860px) {
+  body { display: block; }
+  header { padding: 10px 16px; }
+  h1 { font-size: 28px; }
+  #lede { flex-basis: 100%; order: 5; }
+  main { display: block; }
+  #strip { height: 360px; }
+  .lower { display: block; }
+  #zoom { height: 330px; border-right: 0; border-bottom: 2px solid var(--ink); }
+  aside { padding: 14px 16px 20px; }
+  #plot { height: 500px; border-right: 0; border-bottom: 2px solid var(--ink); }
+}
