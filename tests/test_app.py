@@ -759,6 +759,8 @@ def test_stopping_power_asks_for_its_materials():
     assert client.get("/api/stopping-power/muons/hydrogen_gas").status_code == 404           # the PDG's site has no table of it
     assert client.get("/api/stopping-power/muons/unobtainium").status_code == 404
     assert 'href="/stopping-power/"' in client.get("/").text
+    page = client.get("/stopping-power/").text
+    assert re.findall(r"<summary>(.*?)</summary>", page) == ["Your own", "Reading the page", "Material properties", "Curve values", "Method", "Accuracy", "Data sources"]
 
 
 @apps_built

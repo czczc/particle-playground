@@ -1,13 +1,14 @@
 /* Stopping Power: the page. The calculation is core.js (window.STOP); this file asks, draws and writes.
    The picture is a frame from a bubble chamber: each particle's track as long as its range, to scale, with bubbles as
-   dense as its mean energy loss. Below it are the same numbers as a table, and the curves they are points of. */
+   dense as its mean energy loss. Under it are the same numbers as a table, and beside it the curves they are points of. */
 (function () {
   'use strict';
   const S = window.STOP, $ = s => document.querySelector(s), NS = 'http://www.w3.org/2000/svg';
   // a colour for each particle, in a fixed order; the second particle of a colour is dashed on the chart, rings on the film
   const LOOK = { mu: ['1', 0], pi: ['2', 0], K: ['3', 0], p: ['4', 0], d: ['5', 0], t: ['5', 1], alpha: ['6', 0], 'He-3': ['6', 1], 'e-': ['7', 0], 'e+': ['7', 1] };
   const FILM = ['', '#338ced', '#e76624', '#00a888', '#d28e05', '#e24d8b', '#0aac23', '#9887ef'];      // the dark set of style.css
-  const W = 900, H = 470, L = 66, R = 18, T = 12, B = 46, POINTS = 240;
+  const L = 62, R = 14, T = 10, B = 42, POINTS = 240;
+  let W = 640, H = 420;      // the chart's size, that of the room it has
   const state = {
     material: S.find('argon_liquid'), table: null, shown: new Set(['mu', 'pi', 'K', 'p', 'e-']), beam: 100, field: 0, depth: null,
     view: 'loss', per: 'length', radiative: true, xlog: true, ylog: true, zoom: null, cross: null,
@@ -48,9 +49,7 @@
   // ---- the frame: tracks in the chamber ----
 
   const chamber = $('#chamber'), pen = chamber.getContext('2d');
-  const hair = el('div', { class: 'hair', hidden: '' });
-  chamber.parentElement.style.position = 'relative';
-  Object.assign(hair.style, { position: 'absolute', insetBlock: '0', inlineSize: '1px', background: '#f0b04a', pointerEvents: 'none' });
+  const hair = el('div', { class: 'hair', 'aria-hidden': 'true', hidden: '' });
   chamber.parentElement.append(hair);
 
   // a stream of numbers between 0 and 1 that is the same every time for the same word: the bubbles stay where they are
@@ -107,7 +106,7 @@
     if (!list.length) {
       pen.fillStyle = '#a8a396'; pen.textAlign = 'center';
       pen.fillText(all.length ? 'No track at this energy. See the track data below.' : 'Tick a particle to send it in.', w / 2, h / 2);
-      reading(all);
+      reading();
       return;
     }
     for (const t of list) t.xy = path(t);
@@ -172,14 +171,13 @@
     }
     shot = { lanes, tracks: list, left: ml, scale, longest };
     databox(grid);
-    reading(all);
+    reading();
   }
 
   // the frame's data box
   function databox(grid) {
-    const M = state.material, item = (k, v) => el('span', {}, el('b', {}, k), v);
-    $('#databox').replaceChildren(item('Liquid', M.title), item('Density', `${fig(M.density)} g/cm³`), item('Beam', energy(state.beam)),
-      item('Field', state.field ? `${fig(state.field)} T` : 'none'), ...(grid ? [item('Grid', `${fig(grid, 3)} cm`)] : []));
+    const M = state.material;
+    $('#databox').replaceChildren(...[M.title, `${fig(M.density)} g/cm³`, energy(state.beam), state.field ? `${fig(state.field)} T` : '', grid ? `grid ${fig(grid, 3)} cm` : ''].filter(Boolean).map(t => el('span', {}, t)));
     $('#frame-cap').textContent = `Tracks of ${energy(state.beam)} particles in ${M.title} entering from the left`
       + (state.field ? `, in a magnetic field of ${fig(state.field)} T. Positive particles bend upwards.` : '.')
       + (state.radiative ? '' : ' Radiative loss is left out.');
@@ -195,18 +193,16 @@
     return { t: p[lo].t + f * (p[hi].t - p[lo].t), loss: p[lo].loss + f * (p[hi].loss - p[lo].loss) };
   }
 
-  // the line under the frame: every track's end, or every track at the hairline
-  function reading(all) {
-    const list = shot ? shot.tracks : [], out = [], s = state.depth;
-    if (shot && shot.lanes && s !== null) {
-      for (const t of list) { const here = along(t, s); out.push(here ? `${t.P.label} ${here.t > 0 ? energy(here.t, 3) : 'almost none'}, ${fig(here.loss, 3)} MeV/cm` : `${t.P.label} stops at ${fig(t.total, 3)} cm`); }
-      $('#read').textContent = `${fig(s, 3)} cm in: ${out.join(' · ')}`;
-      hair.style.insetInlineStart = `${shot.left + s * shot.scale}px`; hair.hidden = false;
-      return;
-    }
-    hair.hidden = true;
-    for (const t of all || []) out.push(t.why ? `${t.P.label} not drawn` : `${t.P.label} ${fig(t.total, 3)} cm`);
-    $('#read').textContent = out.length ? `Range ${out.join(' · ')}` : '';
+  // every track at the hairline: its energy and loss there beside it, or that it has stopped
+  function reading() {
+    const s = state.depth, on = Boolean(shot && shot.lanes && s !== null), said = $('#read');
+    hair.hidden = !on;
+    if (!on) { said.textContent = shot && shot.lanes ? 'Point along a track to read the particle there.' : ''; return; }
+    const x = shot.left + s * shot.scale, words = shot.tracks.map(t => { const here = along(t, s); return here ? `${here.t > 0 ? energy(here.t, 3) : 'almost none'}, ${fig(here.loss, 3)} MeV/cm` : 'stopped'; });
+    hair.style.insetInlineStart = `${x}px`;
+    hair.classList.toggle('back', x > chamber.clientWidth * 0.6);
+    hair.replaceChildren(...words.map((w, i) => { const tag = el('span', {}, w); tag.style.insetBlockStart = `${shot.tracks[i].lane}px`; return tag; }));
+    said.replaceChildren(`${fig(s, 3)} cm in`, el('span', { class: 'visually-hidden' }, `. ${shot.tracks.map((t, i) => `${t.P.label} ${words[i]}`).join('. ')}`));
   }
 
   function depthAt(e) {
@@ -226,7 +222,7 @@
     else if (e.key === 'Escape') state.depth = null;
     else return;
     e.preventDefault();
-    reading(state.depth === null ? tracks() : null);
+    reading();
   });
   new ResizeObserver(() => picture()).observe(chamber);
   document.fonts?.ready.then(() => picture());
@@ -235,8 +231,8 @@
 
   function sheet() {
     const M = state.material, u = units(), rho = density(), table = $('#sheet');
-    $('#sheet-cap').textContent = `A beam of ${energy(state.beam)} in ${M.title}${state.radiative ? '' : ', without radiative loss'}`;
-    table.tHead.replaceChildren(el('tr', {}, ...['Particle', 'Momentum', 'βγ', `To electrons, ${u.loss}`, `Radiative, ${u.loss}`, `In all, ${u.loss}`, `Range, ${u.range}`].map(t => el('th', { scope: 'col' }, t))));
+    $('#sheet-cap').textContent = `At ${energy(state.beam)}, with energy loss in ${u.loss} and range in ${u.range}${state.radiative ? '' : ', without radiative loss'}`;
+    table.tHead.replaceChildren(el('tr', {}, ...['Particle', 'Momentum', 'βγ', 'To electrons', 'Radiative', 'Total', 'Range'].map(t => el('th', { scope: 'col' }, t))));
     table.tBodies[0].replaceChildren(...S.particles.filter(P => state.shown.has(P.name)).map(P => {
       const t = state.beam, lo = S.lowest(P), hi = S.highest(P), name = el('th', { scope: 'row' }, mark(P), P.label);
       if (t < lo || t > hi) return el('tr', {}, name, el('td', { colspan: 6, class: 'words' }, t < lo ? `formulas start at ${energy(lo, 3)}` : `formulas end at ${energy(hi, 3)}`));
@@ -264,6 +260,8 @@
       for (const m of few ? [1, 2, 5] : [1]) { const v = +(d * m).toPrecision(12); if (v >= lo * 0.9999 && v <= hi * 1.0001) out.push(v); }
     return out.length >= 3 ? out : linearTicks(lo, hi);
   }
+  // a tick's number, shorter than a reading: 10⁵ for 1.00×10⁵, 1.5×10⁵ for 1.50×10⁵
+  const tick = v => fig(v, 3).replace(/\.?0+×/, '×').replace(/^1×/, '');
   function bounds(lo, hi, log) {
     if (!(hi > lo)) { hi = lo * 1.1 || 1; lo = lo * 0.9; }
     if (log && hi / lo > 20) return [10 ** Math.floor(Math.log10(lo) + 1e-9), 10 ** Math.ceil(Math.log10(hi) - 1e-9)];
@@ -306,7 +304,7 @@
     const what = { loss: 'Mean energy loss', range: 'Range', left: 'Mean energy loss against remaining range' }[state.view];
     $('#caption').textContent = `${what} in ${M.title}, ${fig(M.density)} g/cm³${state.radiative ? '' : ', without radiative loss'}`;
     svg.replaceChildren();
-    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    W = Math.max(280, svg.clientWidth); H = Math.max(220, svg.clientHeight);
     $('#legend').replaceChildren();
     drawn = null;
     notes(list);
@@ -333,11 +331,15 @@
     const grid = g('g', {}), text = g('g', { 'aria-hidden': 'true' });
     for (const v of ticks(y[0], y[1], state.ylog)) {
       grid.append(g('line', { class: 'grid', x1: L, x2: W - R, y1: py(v), y2: py(v) }));
-      text.append(g('text', { x: L - 8, y: py(v) + 4, 'text-anchor': 'end' }, fig(v, 3)));
+      text.append(g('text', { x: L - 8, y: py(v) + 4, 'text-anchor': 'end' }, tick(v)));
     }
+    let free = 0;                 // where the last label under the chart ends
     for (const v of ticks(x[0], x[1], state.xlog)) {
       grid.append(g('line', { class: 'grid', x1: px(v), x2: px(v), y1: T, y2: H - B }));
-      text.append(g('text', { x: px(v), y: H - B + 18, 'text-anchor': px(v) > W - R - 30 ? 'end' : px(v) < L + 20 ? 'start' : 'middle' }, state.view === 'left' ? fig(v, 3) : energy(v, 3)));
+      const word = state.view === 'left' ? tick(v) : energy(v, 3), wide = word.length * 7.3, from = Math.min(W - R - wide, Math.max(L - 4, px(v) - wide / 2));
+      if (from < free) continue;
+      free = from + wide + 8;
+      text.append(g('text', { x: from, y: H - B + 17 }, word));
     }
     text.append(g('text', { x: (L + W - R) / 2, y: H - 6, 'text-anchor': 'middle' }, state.view === 'left' ? `range left, ${u.range}` : 'kinetic energy'));
     text.append(g('text', { x: 14, y: (T + H - B) / 2, 'text-anchor': 'middle', transform: `rotate(-90 14 ${(T + H - B) / 2})` }, state.view === 'range' ? `range, ${u.range}` : `energy loss, ${u.loss}`));
@@ -353,7 +355,7 @@
     if (marks.length) {
       const [colour] = LOOK.mu;
       for (const q of marks) svg.append(g('circle', { class: `dot f${colour}`, cx: px(q[0]).toFixed(1), cy: py(q[1]).toFixed(1), r: 2.6 }));
-      $('#legend').append(el('li', {}, g('svg', { viewBox: '0 0 36 16', 'aria-hidden': 'true' }, g('circle', { class: `dot f${colour}`, cx: 18, cy: 8, r: 4.5 })), 'PDG muon table'));
+      $('#legend').append(el('li', {}, g('svg', { viewBox: '0 0 36 16', 'aria-hidden': 'true' }, g('circle', { class: `dot f${colour}`, cx: 18, cy: 8, r: 4.5 })), 'PDG muon'));
     }
     svg.append(g('rect', { class: 'band', id: 'band', y: T, height: H - T - B, visibility: 'hidden' }), g('line', { class: 'cross', id: 'cross', y1: T, y2: H - B, visibility: 'hidden' }));
     if (state.cross !== null && (state.cross < x[0] || state.cross > x[1])) state.cross = null;
@@ -366,8 +368,8 @@
     if (!drawn) return;
     const v = state.cross, u = units(), line = $('#cross');
     for (const c of drawn.list) c.out.textContent = v === null ? '' : fig(c.at(v));
-    if (v === null) { $('#at').textContent = 'Point at the chart or use the arrow keys to read the curves.'; line?.setAttribute('visibility', 'hidden'); return; }
-    $('#at').textContent = state.view === 'left' ? `With ${fig(v)} ${u.range} left in ${u.loss}` : `At ${energy(v)}, in ${state.view === 'range' ? u.range : u.loss}:`;
+    if (v === null) { $('#at').textContent = 'Point at the chart to read the curves, or drag to zoom in.'; line?.setAttribute('visibility', 'hidden'); return; }
+    $('#at').textContent = state.view === 'left' ? `With ${fig(v)} ${u.range} left in ${u.loss}` : `At ${energy(v)}, in ${state.view === 'range' ? u.range : u.loss}`;
     line.setAttribute('x1', drawn.px(v)); line.setAttribute('x2', drawn.px(v)); line.setAttribute('visibility', 'visible');
   }
 
@@ -424,7 +426,9 @@
         + (M.minimum ? ` (PDG table ${fig(M.minimum)} MeV cm²/g at ${energy(M.minimum_t)})` : '')],
     ];
     if (M.critical) rows.push(['Muon critical energy (PDG table)', energy(M.critical)]);
-    if (M.name !== 'own') rows.push(['More', el('a', { class: 'ours', href: `../material/${encodeURIComponent(M.name)}` }, 'Material page')]);
+    const page = $('#more');
+    page.hidden = M.name === 'own';
+    page.href = `../material/${encodeURIComponent(M.name)}`;
     $('#mat').replaceChildren(...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
   }
 
@@ -535,8 +539,10 @@
       said.hidden = true; said.removeAttribute('role');
       field.value = ''; fieldSaid.hidden = true; field.removeAttribute('aria-invalid');
       choose(M);
+      $('#own').open = false;
     } catch (e) { said.textContent = e.message; said.setAttribute('role', 'alert'); said.hidden = false; }
   });
+  $('#own').addEventListener('keydown', e => { if (e.key === 'Escape') { $('#own').open = false; $('#own summary').focus(); } });
   for (const id of ['#own-lines', '#own-density', '#own-i']) $(id).addEventListener('input', e => e.target.removeAttribute('aria-invalid'));
 
   // ---- the beam, the field, and what to show ----
@@ -625,6 +631,7 @@
   svg.addEventListener('pointerup', release);
   svg.addEventListener('pointercancel', release);
   svg.addEventListener('dblclick', () => zoom(null));
+  new ResizeObserver(() => draw()).observe(svg);
   $('#whole').addEventListener('click', () => { zoom(null); svg.focus(); });
   svg.addEventListener('keydown', e => {
     if (!drawn) return;

@@ -8,8 +8,9 @@ The page is a frame of bubble-chamber film on a scanning table (a liquid-argon c
 chamber): the particles ticked come in from the left at one kinetic energy, each track is as long as the particle's
 range, to the scale of the fiducial grid, and its bubbles are as dense as the mean loss there, so a track thickens
 towards its end. With a magnetic field the tracks bend by their momentum at each point and curl in. Under the frame
-are the same numbers as a table (the scan sheet) and the curves they are points of (the range–energy chart), which
-can be zoomed, set to logarithmic or linear axes, and drawn with or without radiative loss. The picture draws the
+are the same numbers as a table (the scan sheet) and beside it the curves they are points of (the range–energy chart),
+all on one screen from 62rem of width up. The hairline on the film gives each track's energy and loss at that depth. The
+curves can be zoomed, set to logarithmic or linear axes, and drawn with or without radiative loss. The picture draws the
 mean loss only: no scattering, no spread, no δ rays, decays or interactions.
 
 - `core.js`: the calculation, no drawing. A heavy particle's loss to electrons is the Bethe formula in the form the
