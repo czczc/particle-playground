@@ -836,6 +836,7 @@ def test_search_finds_the_apps():
     assert client.get("/api/suggest", params={"q": "spallation"}).json()[0]["note"] == "in Activity" and "In Activity. What cosmic-ray muons" in client.get("/search?q=spallation").text
     assert ask("level scheme")[0] == ("app", "Level scheme", "/neutron-captures/#v=scheme") and "/neutron-captures/#v=scheme" in [x[2] for x in ask("cascade")]
     assert {"/neutron-captures/#in=200-5", "/neutron-captures/#v=find&in=scintillator_LAB-400-5"} <= {x[2] for x in ask("sum peak")}
+    assert ask("inverse beta") == [("app", "Detector", "/reactor-antineutrinos/")] and [x[2] for x in ask("fission") if x[0] == "app"] == ["/fission-sands/", "/reactor-antineutrinos/#v=products"]
     from playground.apps import APPS, VIEWS
     assert set(VIEWS) <= {a[0] for a in APPS}
     # an app of that name stands at the top of the page, one that only mentions it at the end

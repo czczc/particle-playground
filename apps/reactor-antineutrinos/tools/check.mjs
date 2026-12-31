@@ -143,5 +143,17 @@ for (let f = 0; f < 4; f++) {
   ok(Math.abs(x / y - 1) < 1e-9, 'the window and the smeared spectrum disagree');
   ok(RNU.blur(0) === null && RNU.smear(null, S) === S, 'a perfect detector changes nothing');
 }
+// 8. events a day at JUNO from its nine cores (arXiv:2204.13249, table 2: 15.1 from Taishan and 29.0 from Yangjiang a day after a
+// selection that keeps 82.2%), with its fuel shares and 1.44e33 free protons
+{
+  const fr = [0.58, 0.07, 0.30, 0.05], S = RNU.spectrum(M, RNU.weights(M, fr, 3.156e7, 0, false)), mix = window.RNU_DATA.mix;
+  const day = (cores) => { const g = RNU.reach(cores, mix, false); let s = 0; for (let i = 0; i < NE; i++) s += S[i] * RNU.SIGMA[i] * g[i]; return s * RNU.fissions(fr) * 1.44e33 * 86400; };
+  for (const [name, cores, want] of [['Taishan', [[4.6, 52.77], [4.6, 52.64]], 15.1], ['Yangjiang', [[2.9, 52.74], [2.9, 52.82], [2.9, 52.41], [2.9, 52.49], [2.9, 52.11], [2.9, 52.19]], 29.0]]) {
+    const got = day(cores.map(([p, km]) => ({ p, km })));
+    console.log(`8. JUNO from ${name}: ${got.toFixed(1)} a day before selection, published ${(want / 0.822).toFixed(1)}`);
+    ok(Math.abs(got * 0.822 / want - 1) < 0.05, `events at JUNO from ${name}`);
+  }
+  ok(Math.abs(RNU.protons(30 * 1.008 / 246.43) * 2e4 / 1.44e33 - 1) < 0.03, 'free protons in 20 kt of scintillator');
+}
 console.log(fail ? fail + ' FAILED' : 'checks passed');
 process.exit(fail ? 1 : 0);

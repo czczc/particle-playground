@@ -102,6 +102,23 @@
     return out;
   }
 
+  /* ---------- cores and a detector ---------- */
+
+  const EFIS = [202.36, 205.99, 211.12, 214.26];   // MeV per fission of the four fuels, Ma et al., Phys. Rev. C 88, 014605 (2013)
+  // fissions a second in a core of 1 GW thermal, for four fission fractions that add up to 1
+  const fissions = (fr) => 1e9 / (fr.reduce((s, x, f) => s + x * EFIS[f], 0) * 1.602176634e-13);
+  // free protons in a ton of a material that has this share of hydrogen by mass
+  const protons = (h) => h * 6.02214076e29 / 1.008;
+  // cores as {p: GW, km}: the sum of power over 4 pi L^2 (GW per cm^2) times the survival, by bin. Without `mix` nothing oscillates
+  function reach(cores, mix, inverted) {
+    const out = new Float64Array(NE);
+    for (const { p, km } of cores) {
+      const k = p / (4 * Math.PI * (km * 1e5) ** 2), s = mix ? survival(mix, km * 1000, inverted) : null;
+      for (let i = 0; i < NE; i++) out[i] += k * (s ? s[i] : 1);
+    }
+    return out;
+  }
+
   /* ---------- energy resolution ---------- */
 
   const PROMPT = DELTA - ME;                     // the antineutrino's energy less what the positron leaves in the detector, keV
@@ -398,7 +415,7 @@
 
   const api = {
     ME, DE, NE, IBD_THR, SIGMA, SYM, FISSILE, ibd, label, plain, isBeta,
-    pFermi, addBranchNu, branchElectron, build, decaysPerFission, weights, spectrum, totals, contributors, survival, blur, smear, accepted, PROMPT,
+    pFermi, addBranchNu, branchElectron, build, decaysPerFission, weights, spectrum, totals, contributors, survival, fissions, protons, reach, blur, smear, accepted, PROMPT,
     rng, sampler, follow, drawEnergy,
   };
   root.RNU = api;

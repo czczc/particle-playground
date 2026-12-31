@@ -1,4 +1,4 @@
-# Reactor antineutrinos: every one has a parent
+# Reactor Antineutrinos
 
 > In Particle Playground this app's data is built from the site's databases:
 > `uv run python -m playground.build apps reactor-antineutrinos`. Where the text below speaks of downloading
@@ -11,32 +11,42 @@
 > Find a nuclide suggests nuclides as you type. The names come from the site (`/api/suggest?kind=nuclide`, shown by the
 > site's `static/suggest.js`); the page keeps those it can open (the fission products followed, isomers after their ground state) and writes each with its own half-life.
 
-The two typefaces come from Google Fonts.
+The reactor antineutrino spectrum by the summation method, at a detector and by fission product. The typeface comes from Google Fonts.
 
-The reactor antineutrino spectrum by the summation method, taken apart: which fission
-products send which antineutrinos, for any mix of the four fuels, any running time and
-any time since shutdown. Sand falls one fission at a time (a simulation) and grows into
-the exact hill; layers are the wait since the fission, or the sixteen leading parents.
+Two views share one state. **Detector** has a list of cores (power, distance), a target (tons and material) and an energy
+resolution. It gives the events a day by energy, one layer a fuel, the ratio to no oscillation for both mass orderings, and the
+nuclides behind the range dragged across a plot. **Fission products** has the spectrum with the leading nuclides of that range
+as layers, curves on a logarithmic scale or shares, for what is emitted, what is detectable (times the inverse beta decay
+cross section) or what the detector of the first view sees, a list of the nuclides, and one of them with its spectrum, yields and branches.
 
-At a detector the spectrum is weighted by the inverse beta decay cross section and by the survival of ν̄e over the
-distance chosen: three flavours in vacuum, averaged over each 10 keV bin, with the mixing values of the 2026 *Review of
-Particle Physics* (`mix` in the page's data, read from the PDG's file) for either mass ordering. Moving the distance
-turns the picture to the full detectable spectrum, with a dashed line for no oscillation. NuGlass
-(https://czczc.github.io/nuglass/) gives the same survival within 4 × 10⁻⁵ without matter. With matter of 2.6 g/cm³
-the yield would be 1.2% higher at 52.5 km and 0.3% higher at 180 km.
+Below the plots a slider, with Play, follows the spectrum from the running reactor to 100 years after its shutdown. The time it ran
+before is asked for only then: while running the page takes a year, and the events after a day or for ever are within 0.5% of that.
+The plot's height follows the fall in steps of about 3.
 
-An energy resolution r at 1 MeV spreads the positron's visible energy E (the antineutrino's less 0.78 MeV) by r/√E,
-and the picture is then by reconstructed energy: the layers, the sand, the contributors in a window and the CSV's last
-column. The buttons take measured values: JUNO 3.4% (⁶⁸Ge at the centre, arXiv:2511.14590), KamLAND 6.4%
-(arXiv:1303.4667), Daya Bay 8.7% (a = 0.016, b = 0.081, c = 0.026 of arXiv:1610.04802 at 1 MeV). The line for the other
-ordering uses the PDG's splittings for that ordering, without the fit an experiment makes.
+A link remembers what is set: `#site=TAO` or `#c=Name,GW,km;...&t=20&h=lab&r=8` for cores and a detector of one's own (`t` tons,
+`h` the material, `r` the resolution in % at 1 MeV), `f` the four fission shares, `off` the seconds since the shutdown and `on` the seconds it ran before (`ever` for no end), `o=io` the inverted
+ordering, `w` the energy range, `v=products` with `s` the spectrum (`emit`, `seen`), `y` the scale (`log`, `share`) and `k` the nuclide.
+
+Until 2026-12-31 the page was the sand simulation that is now Fission Sands (`apps/fission-sands/`), which loads this folder's
+`core.js`. A link made then has `m=sand` or `m=exact` in it, and the page sends it there.
+
+The events are fissions a second (thermal power over the energy per fission) × antineutrinos per fission × cross section ×
+survival / 4πL², summed over the cores, × free protons. The survival is three flavours in vacuum, averaged over each 10 keV bin,
+with the mixing values of the 2026 *Review of Particle Physics* (`mix` in the page's data, read from the PDG's file). NuGlass
+(https://czczc.github.io/nuglass/) gives the same survival within 4 × 10⁻⁵ without matter. With matter of 2.6 g/cm³ the yield
+would be 1.2% higher at 52.5 km and 0.3% higher at 180 km. An energy resolution r at 1 MeV spreads the positron's visible energy
+E (the antineutrino's less 0.78 MeV) by r/√E, and all that a detector sees is then by reconstructed energy.
+
+JUNO's cores are table 2 of arXiv:2204.13249, with Daya Bay's as one, and its resolution of 3.4% is from arXiv:2511.14590 (⁶⁸Ge at the
+centre). That paper has 15.1 events a day from Taishan and 29.0 from Yangjiang after a selection that keeps 82.2%, so 18.4 and
+35.3 before it; the page has 18.1 and 34.8. TAO's 44 m is from its talk at ICHEP 2024 (its design report of 2020 has 30 m).
 
 ## Files
 
 - `index.html`, `style.css`, `app.js`: the page (drawing and controls).
 - `core.js`: the numbers, no drawing. Beta shapes, the chains (closed solution per
-  nuclide as a sum of exponentials), the spectrum, the inverse beta decay cross section,
-  the fission-by-fission sampler. Used by the page and by the tools.
+  nuclide as a sum of exponentials), the spectrum, the inverse beta decay cross section, survival, resolution, cores,
+  the fission-by-fission sampler. Used by the page, by Fission Sands and by the tools.
 - `data.js`: 1,324 nuclides: yields for four fuels, half-lives, decay modes, beta
   branches, and what each file says its beta data rest on (`src`: total absorption
   intensities, total absorption mean energies only, or electron spectra). Built by the

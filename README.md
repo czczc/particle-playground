@@ -43,6 +43,7 @@ uv run python -m playground.build apps decay-chains
 | `chart-of-nuclides` | `nuclear.sqlite`: NuDat; reads Decay Chains' tables for its γ lines | its nuclides in `apps.sqlite` |
 | `nuclide-trends` | nothing of its own | the chart's nuclides from its address of the API, with the chart's `core.js` for the formulas |
 | `reactor-antineutrinos` | `nuclear.sqlite`: ENDF/B-VIII.1 fission yields and decay data | its nuclides in `apps.sqlite` |
+| `fission-sands` | nothing of its own | the nuclides of `reactor-antineutrinos` from its address of the API, with that app's `core.js` |
 | `double-beta` | the PDG file; the chart's Q values and Decay Chains' lines in `apps.sqlite` | nothing: the API works its data out on request (`playground/doublebeta.py`) |
 | `detector-response` | ENSDF's level schemes and NuDat's branchings in `nuclear.sqlite`; the cross sections of `neutron-in-matter` and `shielding`, the cascades of `capture-skyline` | nothing: the API works a source out on request (`playground/response.py`) |
 | `neutron-in-matter` (no page: the neutrons of Shielding and Detector Response) | Los Alamos's tables of ENDF/B-VIII.1 at 293.6 K in `data/raw/lib81/` (`fetch lib81`); NIST's abundances from `nuclear.sqlite`; the chart's element names | its elements, nuclides and bound hydrogen in `apps.sqlite` |
@@ -104,7 +105,7 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/api/pdg-history/index`, `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: the tree of identifiers; every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
 | `/api/pdg-playbill/bill` | for Particle Experiments: the Listings' measurements counted by technique code, year and field, and who holds the Summary Table's values |
 | `/api/particle-flora/table` | for Particle Garden: 147 particles the PDG lists with its masses, widths and branching fractions, and the Particles app's table for channels it has no value for |
-| `/api/reactor-antineutrinos/nuclides` | for Reactor Antineutrinos: the fission products of four fuels with their yields, half-lives, decay modes and β⁻ branches, and the PDG's neutrino mixing values |
+| `/api/reactor-antineutrinos/nuclides` | for Reactor Antineutrinos and Fission Sands: the fission products of four fuels with their yields, half-lives, decay modes and β⁻ branches, and the PDG's neutrino mixing values |
 | `/api/double-beta/data` | for Double Beta Decay: the natural isotopes that can decay by two β⁻, the PDG's half-lives and Majorana mass limits, the γ lines of natural uranium, thorium and potassium, and the neutrino mixing |
 | `/api/particle-pins/pins` | for Particle Pins: every particle entry with a mass, with its mass, its width or lifetime, quantum numbers and quark content, by the app's rules |
 | `/api/home/map` | for the home page's map: per nuclide its height (MeV) and half-life, the s-process and the decay of ²³⁸U as ways over the land, the nuclides that fission of ²³⁵U makes 5% or more of, and the mass and lifetime of every particle that has both |
@@ -136,8 +137,8 @@ puts the pages together from what Stopping Power, Shielding and the neutron engi
 `playground/passage.py` has the physics. Radiation lengths are Tsai's formula, as the PDG calculates them; ranges are those of the
 Stopping Power app, written again in Python. A page is worked out when it is first asked for and kept in memory.
 `static/suggest.js` adds the suggestions to any search form marked `data-suggest`; without it the form still searches.
-Three apps load it too, for the box that takes a nuclide (Decay Chains' Start from, the Chart of Nuclides' Find,
-Reactor Antineutrinos' Find a nuclide): the app keeps the suggestions it can open, writes each with its own
+Four apps load it too, for the box that takes a nuclide (Decay Chains' Start from, the Chart of Nuclides' Find,
+Find a nuclide in Reactor Antineutrinos and Fission Sands): the app keeps the suggestions it can open, writes each with its own
 half-life, and choosing one does what the box's button does. The other apps' boxes already list matches from
 their own data as you type. Links are
 written with the prefix the site is served under, so it works at `/` and behind a proxy at a sub-path.

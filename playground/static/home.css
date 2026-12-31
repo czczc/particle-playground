@@ -29,7 +29,7 @@
 .map { position: relative; container-type: size; overflow: hidden; background: var(--sea); }
 .land, .land > canvas, .land > svg { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; }
 .land > canvas { cursor: crosshair; }
-.land > svg, .spot, .degree, .water { pointer-events: none; }
+.land > svg, .spot, .degree { pointer-events: none; }
 .leads path { stroke: var(--ink); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
 .spot { position: absolute; inline-size: 15px; block-size: 15px; translate: -50% -50%; border-radius: 50%; background: #fff; border: 4px solid var(--deep); }
 .degree { position: absolute; translate: -50% 0; font-size: 0.875rem; line-height: 1.4; white-space: nowrap; }
@@ -45,14 +45,13 @@
 :is(.place, .islands) .sign { inline-size: clamp(23px, 3.8cqh, 26px); block-size: clamp(23px, 3.8cqh, 26px); }
 
 .place { position: absolute; z-index: 2; }
-.place em, .water { font: italic 500 clamp(0.875rem, 2.4cqh, 1.06rem)/1.15 Raised, "Source Serif 4", Georgia, serif; }
+.place em { font: italic 500 clamp(0.875rem, 2.4cqh, 1.06rem)/1.15 Raised, "Source Serif 4", Georgia, serif; }
 .place em { display: block; margin-block-end: 1px; white-space: nowrap; font-size: clamp(0.8rem, 1.95cqh, 0.9rem); color: var(--coast); }        /* quieter than the apps' names */
 .place.left { translate: -100% 0; text-align: end; }
 .place.left .go { flex-direction: row-reverse; }
-.water { position: absolute; margin: 0; color: var(--coast); }
 .all { display: none; }
 
-.islands { position: absolute; z-index: 3; inset: auto 0 0 auto; inline-size: clamp(24rem, 33%, 32rem); block-size: clamp(12rem, 32%, 16rem); display: flex; flex-direction: column; padding: 0.8cqh 0.8rem 0.6cqh; background: var(--shoal); border: solid var(--coast); border-width: 2px 0 0 2px; }
+.islands { position: absolute; z-index: 3; inset: auto var(--gutter) var(--gutter) auto; inline-size: clamp(24rem, 33%, 32rem); block-size: clamp(11rem, 32%, 16rem); display: flex; flex-direction: column; padding: 0.8cqh 0.8rem 0.6cqh; background: var(--shoal); border: 2px solid var(--coast); border-radius: 8px; }
 .home .islands h2 { font: 800 clamp(0.9rem, 2.5cqh, 1.12rem)/1.2 var(--text); margin: 0; }
 .islands > svg { flex: 1; min-block-size: 0; inline-size: 100%; margin-block: 2px 4px; }
 .islands text { font: 13px var(--text); fill: var(--ink); }
@@ -97,12 +96,12 @@
   .map { container-type: inline-size; overflow: visible; }
   .intro { position: static; inline-size: auto; padding: 0.25rem var(--gutter) 0; }
   .intro p { font-size: 0.94rem; }
-  .intro .go, .place, .water, .leads, .islands nav, .legend .more { display: none; }
+  .intro .go, .place, .leads, .islands nav, .legend .more { display: none; }
   .land { position: relative; inset: auto; block-size: clamp(200px, min(66.5vw, 100dvh - 460px), 600px); }
   .spot { inline-size: 9px; block-size: 9px; border-width: 2px; }
   .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.7rem, 1fr)); column-gap: 0.75rem; padding: 0.4rem var(--gutter) 0.5rem; }
   .all .go { min-block-size: 40px; font-size: 0.9rem; white-space: normal; }
-  .islands { position: static; inline-size: auto; block-size: auto; padding: 0.75rem var(--gutter); border-width: 2px 0 0; }
+  .islands { position: static; inline-size: auto; block-size: auto; margin: 0.4rem var(--gutter) var(--gutter); padding: 0.75rem 0.8rem; }
   .islands > svg { flex: none; block-size: 190px; }
 }
 @media not (min-width: 37.5rem) { .degree { display: none; } }

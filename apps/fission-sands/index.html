@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fission Sands</title>
+<meta name="description" content="Fissions fall as sand and grow into the reactor antineutrino spectrum. Layers show the time since the fission or the fission product. Calculated by summation from ENDF/B-VIII.1 fission yields and decay data. Choose the fuel mix, running time and cooling time to get the spectrum and inverse beta decay yield, and a distance to see the oscillated spectrum and event rate.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Source+Sans+3:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/home-link.css">
+<link rel="icon" href="../static/icon.svg" type="image/svg+xml">
+</head>
+<body>
+<main class="stage" id="stage">
+  <canvas id="c" role="img" aria-label="Antineutrino spectrum as a layered hill. Horizontal axis is energy and vertical axis is antineutrinos per fission. Colours show the time from fission to emission."></canvas>
+
+  <header class="plate">
+    <h1>Fission Sands</h1>
+    <p class="tag">the reactor antineutrino spectrum</p>
+    <p class="how">Each grain is one antineutrino placed at its energy. Its colour is the time from fission to emission.</p>
+  </header>
+
+  <section class="trace" id="trace" aria-label="The last fission followed"></section>
+
+  <div class="pour" id="pour">
+    <button type="button" id="b-run">Pause</button>
+    <button type="button" id="b-one">One fission</button>
+    <button type="button" id="b-again">Start again</button>
+    <span id="count"></span>
+  </div>
+  <div class="tip" id="tip" hidden></div>
+  <p class="loading" id="loading"></p>
+</main>
+
+<aside class="panel" aria-label="Controls and readings">
+  <section>
+    <h2>Show</h2>
+    <div class="seg" role="radiogroup" aria-label="Sand or full spectrum">
+      <label><input type="radio" name="mode" value="sand" checked><span>Sand by fission</span></label>
+      <label><input type="radio" name="mode" value="exact"><span>Full spectrum</span></label>
+    </div>
+    <div class="seg four" role="radiogroup" aria-label="What is drawn">
+      <label><input type="radio" name="view" value="emit" checked><span>Emitted</span></label>
+      <label><input type="radio" name="view" value="log"><span>Emitted, log</span></label>
+      <label><input type="radio" name="view" value="det"><span>Detectable</span></label>
+      <label><input type="radio" name="view" value="share"><span>Shares</span></label>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="Layer colours">
+      <label><input type="radio" name="layers" value="wait" checked><span>Layers by delay</span></label>
+      <label><input type="radio" name="layers" value="parent"><span>Layers by parent</span></label>
+    </div>
+    <p class="note" id="view-note"></p>
+  </section>
+
+  <section>
+    <h2>Fuel <span class="sub">share of fissions, %</span></h2>
+    <div class="fuel">
+      <label>²³⁵U <input type="number" id="f0" min="0" max="100" step="0.1" value="100" inputmode="decimal"></label>
+      <label>²³⁸U <input type="number" id="f1" min="0" max="100" step="0.1" value="0" inputmode="decimal"></label>
+      <label>²³⁹Pu <input type="number" id="f2" min="0" max="100" step="0.1" value="0" inputmode="decimal"></label>
+      <label>²⁴¹Pu <input type="number" id="f3" min="0" max="100" step="0.1" value="0" inputmode="decimal"></label>
+    </div>
+    <div class="chips" id="presets">
+      <button type="button" data-f="100,0,0,0">²³⁵U alone</button>
+      <button type="button" data-f="0,0,100,0">²³⁹Pu alone</button>
+      <button type="button" data-f="57.1,7.6,29.9,5.4">Power reactor</button>
+    </div>
+    <p class="note" id="fuel-note"></p>
+  </section>
+
+  <section>
+    <h2>Time</h2>
+    <label class="sl" for="t-on">Run time <output id="o-on" for="t-on"></output></label>
+    <input type="range" id="t-on" min="0" max="18" step="1" value="18">
+    <label class="sl" for="t-off">Time since the reactor stopped <output id="o-off" for="t-off"></output></label>
+    <input type="range" id="t-off" min="0" max="18" step="1" value="0">
+    <p class="note" id="time-note"></p>
+  </section>
+
+  <section>
+    <h2>At a detector</h2>
+    <label class="sl at" for="d-l">Distance <input type="number" id="d-l" min="0" max="1000" step="any" value="1" inputmode="decimal"> km</label>
+    <input type="range" id="d-s" min="0" max="1000" step="1" value="0" aria-label="Distance on a logarithmic scale">
+    <div class="chips" id="sites">
+      <button type="button" data-l="1.66" data-r="8.7">Daya Bay far hall</button>
+      <button type="button" data-l="52.5" data-r="3.4">JUNO</button>
+      <button type="button" data-l="180" data-r="6.4">KamLAND</button>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="Neutrino mass ordering">
+      <label><input type="radio" name="order" value="no" checked><span>Normal ordering</span></label>
+      <label><input type="radio" name="order" value="io"><span>Inverted ordering</span></label>
+    </div>
+    <label class="check"><input type="checkbox" id="d-c"> Show the other ordering as a line</label>
+    <label class="sl" for="d-r">Energy resolution at 1 MeV <output id="o-r" for="d-r"></output></label>
+    <input type="range" id="d-r" min="0" max="10" step="0.1" value="0">
+    <div class="det">
+      <label>Thermal power, GW <input type="number" id="d-p" min="0" step="0.1" value="2.9" inputmode="decimal"></label>
+      <label>Free protons, ×10³⁰ <input type="number" id="d-n" min="0" step="0.1" value="1" inputmode="decimal"></label>
+    </div>
+    <p class="big" id="d-out"></p>
+    <p class="note">The buttons set the distance and the measured resolution. Oscillation in vacuum, one reactor and 100% efficiency. 10³⁰ free protons is about 13.6 t of C₁₈H₃₀ scintillator.</p>
+    <p class="see"><a class="ours" href="../reactor-antineutrinos/">Several cores in Reactor Antineutrinos</a></p>
+    <p class="see"><a class="ours" href="https://czczc.github.io/nuglass/" target="_blank" rel="noopener">Oscillations in NuGlass</a></p>
+  </section>
+
+  <section>
+    <h2>Per fission</h2>
+    <dl class="read">
+      <div><dt>Antineutrinos</dt><dd id="r-n"></dd></div>
+      <div><dt>above 1.806 MeV</dt><dd id="r-above"></dd></div>
+      <div><dt>Inverse beta decay yield</dt><dd id="r-ibd"></dd></div>
+      <div><dt>Mean energy</dt><dd id="r-mean"></dd></div>
+    </dl>
+  </section>
+
+  <section>
+    <h2>Main contributors</h2>
+    <div class="win">
+      <label>from <input type="number" id="w-a" min="0" max="13" step="0.05" value="5" inputmode="decimal"></label>
+      <label>to <input type="number" id="w-b" min="0" max="13" step="0.05" value="7" inputmode="decimal"></label>
+      <span>MeV</span>
+    </div>
+    <p class="note" id="who-sum"></p>
+    <ol class="who" id="who"></ol>
+    <p class="note" id="marked" hidden>Marked in the spectrum <b id="marked-name"></b>. <button type="button" id="b-unmark">Stop marking</button></p>
+    <div class="row">
+      <button type="button" id="b-copy">Copy this list</button>
+      <button type="button" id="b-more">Show more</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>Find a nuclide</h2>
+    <form class="find" id="find" data-suggest="../api/suggest?kind=nuclide&amp;limit=24">
+      <input type="text" id="q" placeholder="92Rb, Y-96, Cs142…" autocomplete="off" spellcheck="false" aria-label="Nuclide">
+      <button type="submit">Open</button>
+    </form>
+    <p class="note" id="find-note" role="status"></p>
+  </section>
+
+  <section class="last">
+    <div class="row">
+      <button type="button" id="b-csv">Download the spectrum (CSV)</button>
+      <button type="button" id="b-about">Sources and accuracy</button>
+    </div>
+    <a class="playground-home flow" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
+  </section>
+</aside>
+
+<dialog id="nuc-d" closedby="any" aria-labelledby="nuc-h">
+  <div class="in">
+    <button type="button" class="x" data-close>Close</button>
+    <h2 id="nuc-h"></h2>
+    <div id="nuc-b"></div>
+  </div>
+</dialog>
+
+<dialog id="about-d" closedby="any" aria-labelledby="about-h">
+  <div class="in">
+    <button type="button" class="x" data-close>Close</button>
+    <h2 id="about-h">Sources and accuracy</h2>
+    <div id="about-b"></div>
+  </div>
+</dialog>
+
+<script type="module">
+// The nuclides are the site's (its tables reactor_antineutrinos_*, which its tools
+// work out and store). app.js reads them as it starts, so the scripts are loaded once they are here.
+import { ask, scripts } from '../static/app-data.js';
+const wait = document.querySelector('#loading');           // the page's own notice; app.js takes it away once the hill is built
+window.RNU_DATA = await ask('../api/reactor-antineutrinos/nuclides', wait, 'the nuclides');
+wait.textContent = `Adding up ${window.RNU_DATA.nuc.length.toLocaleString('en-US')} nuclides…`;
+await scripts('../reactor-antineutrinos/core.js', 'app.js');
+</script>
+<script src="../static/suggest.js" defer></script>
+</body>
+</html>

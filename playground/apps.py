@@ -18,7 +18,7 @@ APPS = [
     ("nuclide-trends", "Nuclide Trends", "Separation energies, Q values, half-lives and first excited states as curves along elements, isotones and isobars.", "NuDat 3"),
     ("decay-chains", "Decay Chains", "Decay network of any nuclide or isomer with branchings, energies and γ lines.", "NuDat 3, ENSDF"),
     ("neutron-captures", "Neutron Captures", "Capture γ rays of any material, which of them come together, and the isotopes that fit measured peaks.", "CapGam, ENSDF"),
-    ("reactor-antineutrinos", "Reactor Antineutrinos", "The reactor antineutrino spectrum by fission product, and what reaches a detector after oscillation.", "ENDF/B-VIII.1"),
+    ("reactor-antineutrinos", "Reactor Antineutrinos", "Events a day in a detector from any set of reactor cores, and the fission products that send them.", "ENDF/B-VIII.1"),
     ("double-beta", "Double Beta Decay", "Double beta isotopes among the natural γ lines, their half-life limits, and the neutrino mass these reach.", "PDG 2026, NuDat 3, ENSDF"),
     ("detector-response", "Detector Response", "What a detector sees of a decay, a γ ray or a neutron, from inside and outside, and in what order.", "ENSDF, ENDF/B-VIII.1"),
     ("kinematics", "Kinematics", "Thresholds, open channels, energies and angles of any reaction or decay.", "NuDat 3, ENSDF, PDG 2026"),
@@ -28,6 +28,7 @@ APPS = [
     ("stopping-power", "Stopping Power", "Range and energy loss of charged particles in liquid argon and other materials.", "PDG 2026"),
     ("hadron-cross-sections", "Hadron Cross Sections", "Measured cross sections of pions, kaons and nucleons on protons and nuclei.", "PDG 2026, HEPData"),
     ("neutrino-cross-sections", "Neutrino Cross Sections", "Neutrino interactions by process and energy, with measurements, and the ratio of any two.", "PDG 2026, HEPData, GENIE, MARLEY"),
+    ("fission-sands", "Fission Sands", "Fissions fall as sand and grow into the reactor antineutrino spectrum.", "ENDF/B-VIII.1"),
     ("capture-skyline", "Capture Skyline", "Thermal-neutron capture γ rays drawn as a city at night, and one nucleus capture by capture.", "CapGam, ENSDF"),
     ("particle-pins", "Particle Pins", "Particles by mass and lifetime, or by spin and mass squared.", "PDG 2026"),
     ("particle-flora", "Particle Garden", "Particle decays drawn as plants, with momentum, energy and flight length at any speed.", "PDG 2026"),
@@ -37,7 +38,7 @@ APPS = [
 
 # The apps to look around in more than to work with. The home page lists them by themselves, after the others,
 # and leaves them off its map
-GALLERY = ("s-process", "capture-skyline", "particle-flora", "pdg-playbill", "particle-pins")
+GALLERY = ("s-process", "fission-sands", "capture-skyline", "particle-flora", "pdg-playbill", "particle-pins")
 
 # What a visitor may look for inside an app: (title as the app has it, one line, where it is in the app, other words for it)
 VIEWS = {
@@ -56,8 +57,8 @@ VIEWS = {
         ("Isotones", "Curves along nuclides of the same neutron number.", "by=n", ""),
         ("Isobars", "Curves along nuclides of the same mass number, with the mass parabolas.", "by=a", "parabola")],
     "reactor-antineutrinos": [
-        ("Detectable", "The spectrum that inverse beta decay sees, after oscillation.", "v=det", "IBD inverse beta decay oscillation"),
-        ("Shares", "What each fission product adds to the spectrum.", "v=share", "")],
+        ("Detector", "Reactor antineutrino events a day by energy after oscillation, for your cores and detector.", "", "IBD inverse beta decay oscillation JUNO TAO mass ordering"),
+        ("Fission products", "What each fission product adds to the reactor antineutrino spectrum.", "v=products", "")],
     "double-beta": [
         ("Backgrounds", "Double beta isotopes at their decay energies above the natural γ lines.", "", ""),
         ("Neutrino mass", "The neutrino mass that a half-life limit reaches.", "v=mass", "Majorana effective")],
