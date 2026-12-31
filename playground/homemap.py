@@ -26,7 +26,7 @@ PLACES = [
     # (name, the nuclide's N and Z, the label's corner in N and Z, the side of its corner the label is on, apps)
     ("Gadolinium-157", 93, 64, 62, 69, "left", ["capture-skyline"]),
     ("Lead-208", 126, 82, 95, 88.5, "left", ["shielding"]),
-    ("Iron-56", 30, 26, 24, 45.5, "left", ["s-process", "activity"]),
+    ("Iron-56", 30, 26, 24, 43, "left", ["activity"]),
     ("Germanium-76", 44, 32, 42, 55.5, "left", ["double-beta"]),
     ("Uranium-238", 146, 92, 156, 89, "right", ["decay-chains"]),
     ("Iodine-137", 84, 53, 101, 57, "right", ["reactor-antineutrinos"]),
@@ -36,11 +36,11 @@ PLACES = [
     ("Lithium-7", 4, 3, 12.5, 25.5, "left", ["kinematics"]),
 ]
 WHOLE = "chart-of-nuclides"                                                      # the app that is the map itself
-ISLANDS = ["particle-pins", "particle-flora", "pdg-history", "pdg-playbill"]     # the apps on the particles
+ISLANDS = ["pdg-history"]                                                        # the apps on the particles
 
 # An app's sign: the path of a drawing 24 units square, stroked.
 SIGNS = {
-    "chart-of-nuclides": "M4 20h4v-4h4v-4h4V8h4V4M4 20V4M4 20h16",
+    "chart-of-nuclides": "M3 15h6v6H3zM9 9h6v6H9zM15 3h6v6h-6z",
     "nuclide-trends": "M4 4v16h16M7 6c1 6 5 5 6 9M12 5c1 5 5 5 7 9",
     "decay-chains": "M5 4v5h7v5h7v6M16 17l3 3 3-3",
     "capture-skyline": "M3 21V11h5v10M8 21V4h6v17M14 21v-8h6v8M11 8v1M11 12v1",

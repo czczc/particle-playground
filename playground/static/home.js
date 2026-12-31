@@ -153,10 +153,10 @@ function islands() {
     + discs(7, '--sea') + discs(4, '--coast') + discs(3, '--slope') + discs(4, '--coast', named) + discs(3, '--slope', named)
     + [...spots.filter((p) => !NAMED[p.id]), ...named].map((p) => `<a href="${root}/particle/${p.id}" tabindex="-1"><circle cx="${p.x}" cy="${p.y}" r="5" fill="transparent"><title>${text(p.name)}, ${mass(p.m)}</title></circle></a>`).join('')
     + named.map(({ id, x, y }) => {
-      const [name, side, down = 0] = w > 480 || id !== 'S126' ? NAMED[id] : ['H', 1];
-      return `<text class="known" x="${x + 8 * side}" y="${y + 4.5 + down}" text-anchor="${side < 0 ? 'end' : 'start'}">${name}</text>`;
+      const [name, side, down = 0] = w > 520 || id !== 'S126' ? NAMED[id] : ['H', 1];
+      return `<text class="known" x="${x + (HEIGHT[id] ? 6 : 8) * side}" y="${y + 4.5 + down}" text-anchor="${side < 0 ? 'end' : 'start'}">${name}</text>`;
     }).join('')
-    + (w > 480 ? `<text class="known" x="${x(172.6e9) + 8}" y="${y(4e-25) + 4.5}">W Z t</text>` : '');
+    + (w > 520 ? `<text class="known" x="${x(172.6e9) + 8}" y="${y(4e-25) + 4.5}">W Z t</text>` : '');
 }
 
 // ---- what is under the pointer ----

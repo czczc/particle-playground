@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 
 from playground import homemap
 from playground.app import app
-from playground.apps import APPS
+from playground.apps import APPS, GALLERY
 from playground.data import APPDATA, NUCLEAR, PDG, connect
 
 client = TestClient(app, follow_redirects=False)
@@ -13,19 +13,21 @@ built = pytest.mark.skipif(not (NUCLEAR.exists() and PDG.exists()), reason="data
 apps_built = pytest.mark.skipif(not (NUCLEAR.exists() and APPDATA.exists()), reason="data/apps.sqlite not built (python -m playground.build apps)")
 
 
-def test_every_app_has_one_place_and_a_sign():
+def test_every_app_has_a_sign_and_one_place_on_the_map_or_in_the_gallery():
     placed = [folder for p in homemap.PLACES for folder in p[-1]] + homemap.ISLANDS + [homemap.WHOLE]
     folders = [folder for folder, *_ in APPS]
-    assert sorted(placed) == sorted(folders)
+    assert sorted([*placed, *GALLERY]) == sorted(folders)
     assert set(folders) <= set(homemap.SIGNS)
 
 
 @built
-def test_the_page_links_every_app_from_the_map_and_from_the_list():
+def test_the_page_links_every_app_from_the_list_and_all_but_the_gallery_from_the_map():
     under = "/twister/particle-playground"
     text = TestClient(app, root_path=under).get("/").text
     for folder, title, *_ in APPS:
-        assert text.count(f'href="{under}/{folder}/"') == 3, title           # at its place, in the narrow page's grid, in the list
+        assert text.count(f'href="{under}/{folder}/"') == (1 if folder in GALLERY else 3), title           # at its place, in the narrow page's grid, in the list
+    first, last = text[text.index('id="apps"'):].split('id="gallery"')
+    assert all((f"/{folder}/" in last) == (folder in GALLERY) != (f"/{folder}/" in first) for folder, *_ in APPS)
     assert f'data-map="{under}/api/home/map"' in text and f'href="{under}/static/home.css"' in text
     assert '<h1 class="seesaw"><i class="saw" aria-hidden="true"></i>Particle Playground</h1>' in text
     assert "home.css" not in client.get("/nuclide/Cs-137").text

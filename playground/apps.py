@@ -29,10 +29,14 @@ APPS = [
     ("hadron-cross-sections", "Hadron Cross Sections", "Measured cross sections of pions, kaons and nucleons on protons and nuclei.", "PDG 2026, HEPData"),
     ("neutrino-cross-sections", "Neutrino Cross Sections", "Neutrino interactions by process and energy, with measurements, and the ratio of any two.", "PDG 2026, HEPData, GENIE, MARLEY"),
     ("particle-pins", "Particle Pins", "Particles by mass and lifetime, or by spin and mass squared.", "PDG 2026"),
-    ("particle-flora", "Particle Garden", "Particle decays drawn as plants, with a fork for each decay channel.", "PDG 2026"),
+    ("particle-flora", "Particle Garden", "Particle decays drawn as plants, with momentum, energy and flight length at any speed.", "PDG 2026"),
     ("pdg-history", "PDG History", "How values in the Review of Particle Physics changed over the editions.", "PDG 2026"),
-    ("pdg-playbill", "Particle Experiments", "The experiments behind the Review of Particle Physics as a playbill.", "PDG 2026"),
+    ("pdg-playbill", "Particle Experiments", "What each experiment measured for the Review of Particle Physics, by year and field, as a playbill.", "PDG 2026"),
 ]
+
+# The apps to look around in more than to work with. The home page lists them by themselves, after the others,
+# and leaves them off its map
+GALLERY = ("s-process", "particle-flora", "pdg-playbill", "particle-pins")
 
 # What a visitor may look for inside an app: (title as the app has it, one line, where it is in the app, other words for it)
 VIEWS = {

@@ -1,6 +1,9 @@
 {% extends "base.html" %}
 {% macro sign(key) %}<span class="sign"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="{{ map.SIGNS[key] }}"/></svg></span>{% endmacro %}
 {% macro go(folder, text="") %}<a class="go" href="{{ apps[folder].url }}" data-line="{{ apps[folder].line }}">{{ sign(folder) }}<span>{{ text }}{{ apps[folder].title }}</span></a>{% endmacro %}
+{% macro item(folder) %}{% set a = apps[folder] %}<li>{{ sign(folder) }}<div><a href="{{ a.url }}">{{ a.title }}</a>
+      <p>{{ a.line }}</p>
+      <p class="from">{{ a.data }}</p></div></li>{% endmacro %}
 {% block scheme %}light{% endblock %}
 {% block head %}
 
@@ -40,18 +43,18 @@
     {%- endfor %}
     <p class="water" style="left: {{ map.across(128) }}%; top: {{ map.down(64) }}%">No nuclide known</p>
     <nav class="all" aria-label="The apps">
-      {%- for folder in apps %}
+      {%- for folder in apps if folder not in gallery %}
       {{ go(folder) }}
       {%- endfor %}
     </nav>
     <aside class="islands" aria-labelledby="islands">
-      <h2 id="islands">The particle islands</h2>
-      <svg role="img" aria-label="The particles by mass and lifetime, from the neutrinos to the top quark"></svg>
+      <header><h2 id="islands">The particle islands</h2>
       <nav aria-label="The apps on the particles">
         {%- for folder in map.ISLANDS %}
         {{ go(folder) }}
         {%- endfor %}
-      </nav>
+      </nav></header>
+      <svg role="img" aria-label="The particles by mass and lifetime, from the neutrinos to the top quark"></svg>
     </aside>
     <div class="tip" hidden></div>
   </div>
@@ -68,10 +71,8 @@
 <section class="things" aria-labelledby="apps">
   <h2 id="apps">Apps and pages</h2>
   <ul>
-    {%- for folder, a in apps.items() %}
-    <li>{{ sign(folder) }}<div><a href="{{ a.url }}">{{ a.title }}</a>
-      <p>{{ a.line }}</p>
-      <p class="from">{{ a.data }}</p></div></li>
+    {%- for folder in apps if folder not in gallery %}
+    {{ item(folder) }}
     {%- endfor %}
     <li>{{ sign("nuclide") }}<div><a href="{{ root }}/nuclide/Cs-137">Nuclide pages</a>
       <p>Half-life, isomers, levels, decay radiation, neutron cross sections and fission yields.</p>
@@ -85,6 +86,12 @@
     <li>{{ sign("particle") }}<div><a href="{{ root }}/particle/S010">Particle pages</a>
       <p>Summary Table values and decay modes from the Review of Particle Physics.</p>
       <p class="from">Example K<sup>±</sup></p></div></li>
+  </ul>
+  <h2 id="gallery">Gallery</h2>
+  <ul>
+    {%- for folder in gallery %}
+    {{ item(folder) }}
+    {%- endfor %}
   </ul>
 </section>
 {% endblock %}

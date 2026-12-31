@@ -52,17 +52,13 @@
 .water { position: absolute; margin: 0; color: var(--coast); }
 .all { display: none; }
 
-.islands { position: absolute; z-index: 3; inset: auto 0 0 auto; inline-size: 43.5%; block-size: 40%; display: flex; flex-direction: column; padding: 1.4cqh 0.9rem 1cqh; background: var(--shoal); border: solid var(--coast); border-width: 2px 0 0 2px; }
+.islands { position: absolute; z-index: 3; inset: auto 0 0 auto; inline-size: clamp(24rem, 33%, 32rem); block-size: clamp(12rem, 32%, 16rem); display: flex; flex-direction: column; padding: 0.8cqh 0.8rem 0.6cqh; background: var(--shoal); border: solid var(--coast); border-width: 2px 0 0 2px; }
 .home .islands h2 { font: 800 clamp(0.9rem, 2.5cqh, 1.12rem)/1.2 var(--text); margin: 0; }
 .islands > svg { flex: 1; min-block-size: 0; inline-size: 100%; margin-block: 2px 4px; }
 .islands text { font: 13px var(--text); fill: var(--ink); }
 .islands .known { font-weight: 800; paint-order: stroke; stroke: var(--sea); stroke-width: 3px; stroke-linejoin: round; }
 .islands .stable { fill: var(--sea); }
-.islands nav { display: grid; grid-template-columns: auto auto; column-gap: 0.9rem; margin-block-start: 0.6rem; }
-@media (min-width: 80rem) {
-  .islands nav { display: flex; justify-content: space-between; column-gap: 0.4rem; }
-  .islands .go { gap: 0.3rem; font-size: clamp(0.8rem, 1cqw, 1rem); }
-}
+.islands header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 
 .tip { position: absolute; z-index: 5; max-inline-size: 17rem; padding: 0.45rem 0.7rem; background: var(--deep); color: #fff; font-size: 0.875rem; line-height: 1.35; pointer-events: none; }
 .tip.kept { pointer-events: auto; }
@@ -82,6 +78,7 @@
 /* ---- the list below, and the footer ---- */
 .things { padding: clamp(1.5rem, 3vw, 2.75rem) var(--gutter); }
 .home .things h2 { font: 800 clamp(1.5rem, 2.4vw, 2.1rem)/1.1 var(--text); letter-spacing: -0.02em; margin: 0 0 1.1rem; }
+.home .things h2 + ul + h2 { margin-block-start: clamp(1.8rem, 3vw, 2.6rem); padding-block-start: clamp(1.2rem, 2vw, 1.8rem); border-block-start: 1px solid var(--rule); }
 .things ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 18rem), 1fr)); gap: 1.4rem 2rem; }
 .things li { display: flex; gap: 0.9rem; }
 .things li > div { flex: 1; min-inline-size: 0; }

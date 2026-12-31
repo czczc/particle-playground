@@ -13,7 +13,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
 from . import activity, appdata, capture, doublebeta, fmt, history, homemap, kinematics, materials, mixing, nuclear, own, particles, response, scheme
-from .apps import APPS, ENGINE, HERE as APPS_DIR, SUCCESSOR, address, search as search_apps
+from .apps import APPS, ENGINE, GALLERY, HERE as APPS_DIR, SUCCESSOR, address, search as search_apps
 from .data import APPDATA, NUCLEAR, PDG, connect
 
 HERE = Path(__file__).parent
@@ -632,7 +632,7 @@ def api_home_map(con: sqlite3.Connection = Depends(app_db), pdg: sqlite3.Connect
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
 def home(request: Request):
     listed = {folder: {"url": address(folder, prefix(request)), "title": title, "line": line, "data": data} for folder, title, line, data in APPS}
-    return page(request, "home.html", apps=listed, places=homemap.places(), map=homemap, materials=len(materials.materials()))
+    return page(request, "home.html", apps=listed, gallery=GALLERY, places=homemap.places(), map=homemap, materials=len(materials.materials()))
 
 
 @app.get("/search", response_class=HTMLResponse, include_in_schema=False)
