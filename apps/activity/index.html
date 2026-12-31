@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Activity</title>
-<meta name="description" content="Neutron activation of any material, through irradiation and cooling, with the nuclides made and their γ rays. And the radioactivity of detector parts from uranium, thorium, potassium and cobalt.">
+<meta name="description" content="Neutron activation of any material, through irradiation and cooling, with the nuclides made and their γ rays. And the radioactive impurities of detector parts, from uranium, thorium, potassium and cobalt. And the isotopes that cosmic-ray muons make in underground detectors.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
@@ -16,7 +16,7 @@
 <body>
 <header class="app-header">
   <h1>Activity</h1>
-  <div id="views" class="seg" role="group" aria-label="View"><button type="button" data-v="beam" aria-pressed="true">Irradiation</button><button type="button" data-v="parts" aria-pressed="false">Detector parts</button></div>
+  <div id="views" class="seg" role="group" aria-label="View"><button type="button" data-v="beam" aria-pressed="true">Irradiation</button><button type="button" data-v="parts" aria-pressed="false">Detector impurity</button><button type="button" data-v="muons" aria-pressed="false">Muon spallation</button></div>
   <button type="button" class="tool right" command="show-modal" commandfor="about">About</button>
   <a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
 </header>
@@ -54,23 +54,48 @@
   <div class="spectrum"><svg id="lines" role="img" aria-label="γ rays a day against energy. Drag an edge of the window to move it."></svg></div>
 </main>
 
+<div class="bar" id="mu-bar" hidden>
+  <span><label for="medium">Detector</label><select id="medium"></select><input id="tonnes" autocomplete="off" spellcheck="false" aria-label="Mass, as 20 kt or 5 t" aria-describedby="mu-note"></span>
+  <span><label for="site">at</label><select id="site"></select><span id="own-depth" hidden><input id="depth" type="number" min="0.8" max="8" step="any" aria-label="Depth under a flat surface in km of water" aria-describedby="mu-note"> <span class="u">km of water</span></span></span>
+  <span><label for="veto">Veto</label><input id="veto" autocomplete="off" spellcheck="false" aria-describedby="mu-note"><select id="near" aria-label="Where the veto applies"><option value="near">within 3 m of the track</option><option value="all">in the whole detector</option></select><span id="own-area" hidden><input id="area" type="number" min="0" step="any" aria-label="Area in which a muon starts the veto, m²"> <span class="u">m²</span></span></span>
+  <span id="own-q"><label for="least">Q over</label><input id="least" type="number" min="0" step="any"><span class="u">MeV</span></span>
+  <p id="mu-note" role="status"></p>
+</div>
+<main id="muons" hidden>
+  <div class="fig"><div id="mu-top"><div id="mu-show" class="seg" role="group" aria-label="Drawn by"><button type="button" data-s="life" aria-pressed="true">Half-life</button><button type="button" data-s="energy" aria-pressed="false">Energy</button></div><p id="mu-key"><span data-c="n"><i style="background:#c8372d"></i>β⁻ and neutron</span><span data-c="β⁻"><i style="background:#2867c4"></i>β⁻</span><span data-c="β⁺"><i style="background:#14865e"></i>β⁺</span><span data-c="EC"><i style="background:#9a4fb8"></i>electron capture</span><span data-c="1"><i class="ring"></i>made, measured</span><span data-c="0"><i class="ring dash"></i>made, calculated</span><span><i style="background:#1a2333"></i>left after the veto</span></p><div id="mu-win" hidden><select id="alone" aria-label="The energy counted"><option value="all">β and γ rays</option><option value="beta">β alone</option></select><span><label for="from">Window</label><input id="from" type="number" min="0" max="21" step="any" aria-describedby="mu-note"><label for="to">to</label><input id="to" type="number" min="0" max="21" step="any" aria-describedby="mu-note"><span class="u">MeV</span></span><span><i class="dash"></i>as made</span><span><i></i>left after the veto</span></div></div><svg id="cloud" tabindex="0" role="img" aria-label="Atoms made by muons against half-life, and what the veto leaves. Drag, or use the arrow keys, to change the time of the veto."></svg></div>
+  <aside>
+    <table id="mu-say"></table>
+    <div class="scroll"><table id="mu-list"></table></div>
+    <div id="mu-one"></div>
+    <p id="mu-limits"></p>
+  </aside>
+</main>
+
 <dialog id="about" class="app-notes" closedby="any" aria-labelledby="about-h">
 <div class="top"><h2 id="about-h">About</h2><button type="button" command="close" commandfor="about">Close</button></div>
   <h3>Irradiation</h3>
   <p>The sample is a material from the list, a formula such as <b>Gd2O3</b>, or elements by mass such as <b>Fe 70 Cr 20 Ni 10 Co 0.05</b>. Times are written as <b>6 h</b>, <b>3 d</b> or <b>1 y</b>.</p>
   <p>The drawing has the time in the beam on the left and the cooling after it on a logarithmic scale. Drag through it to see what is there at that time. Choose a nuclide in the list to see how it is made and its γ rays.</p>
   <p>The reactor choice has 4% of the thermal flux as epithermal neutrons for each unit of ln E, and 15% as neutrons of the fission spectrum. <b>Your own</b> takes each part by itself.</p>
-  <h3>Detector parts</h3>
+  <h3>Detector impurity</h3>
   <p>Enter the mass and the contamination of each part. The uranium and thorium chains are in equilibrium. If ²²⁶Ra was measured, its column sets the activity from there down, and uranium counts for the part above. The last column is for a nuclide of your choice.</p>
   <p>Drag the edges of the yellow window to count the γ rays in it. These are the γ rays given off, before any of them is absorbed.</p>
+  <h3>Muon spallation</h3>
+  <p>Choose what the detector is made of, its mass and the laboratory. Rings show how much of each isotope muons make, and dots what a veto after each muon leaves. Drag the line to change the length of the veto.</p>
+  <p>The veto covers the whole detector, or 3 m around the muon's track. KamLAND found 92% of ¹²B within 3 m, and this share is used for all isotopes. For the whole detector the muons are counted through a sphere of its mass, or through the area you enter.</p>
+  <p>What is left is counted in a day of live time. An isotope that lives for years decays at this rate only after years underground.</p>
+  <p><b>Energy</b> draws the spectra of the decays. Coloured lines are isotopes after the veto. Drag the edges of the yellow window to count the decays in it. The energy is that of the β with its γ rays, and with the two of 511 keV for a positron, where nothing escapes. <b>β alone</b> leaves the γ rays out, as for tracks in liquid argon. No resolution is applied. Neutrons, protons and α particles from a decay are left out, and so are the decays of the daughters.</p>
+  <p><b>Another depth</b> is under a flat surface. A mountain lets more muons through than a mine of the same depth.</p>
   <h3>Method</h3>
   <p>Cross sections are averaged over the full tables of ENDF/B-VIII.1. That is the value at 0.0253 eV, the resonance integral from 0.5 eV to 100 keV, the average over neutrons from fission of ²³⁵U, and the values at 14.1 and 2.45 MeV. The reactions are (n,γ), (n,2n), (n,3n), (n,p), (n,α), (n,np), (n,d), (n,t) and (n,nα). Half-lives and decays are from NuDat 3, γ rays and positrons from ENSDF, isotopes from NIST and materials from the PDG.</p>
+  <p>Spallation rates are the published ones of KamLAND for scintillator, with ⁸He from Daya Bay and ⁹Li from its fit to five experiments, Super-Kamiokande for water and EXO-200 for xenon, with FLUKA or Geant4 calculations where nothing is measured. They are multiplied by the ratio of the muon fluxes and by the ratio of the mean muon energies to a power. The powers are KamLAND's and Daya Bay's for scintillator, and 0.77 for the rest, as Daya Bay finds for neutrons. Fluxes and energies are the laboratories' own where they exist, and Mei and Hime's otherwise. Calculated rates can be wrong by a factor of 2 to 4. The spectra are made of the β branches and levels in ENSDF, with the allowed shape or that of a unique forbidden decay.</p>
+  <p>Papers: <a href="https://arxiv.org/abs/0907.0066">KamLAND</a>, <a href="https://arxiv.org/abs/2402.05383">Daya Bay, ⁸He and ⁹Li</a>, <a href="https://arxiv.org/abs/1802.08048">Double Chooz</a>, <a href="https://arxiv.org/abs/2204.09215">RENO</a>, <a href="https://arxiv.org/abs/2301.09307">KamLAND-Zen</a>, <a href="https://arxiv.org/abs/1304.7381">Borexino</a>, <a href="https://arxiv.org/abs/1509.08168">Super-Kamiokande</a>, <a href="https://arxiv.org/abs/1402.4687">Li and Beacom</a>, <a href="https://arxiv.org/abs/1811.07912">Zhu, Li and Beacom</a>, <a href="https://arxiv.org/abs/1512.06835">EXO-200</a>, <a href="https://arxiv.org/abs/1802.05040">GERDA</a>, <a href="https://arxiv.org/abs/1711.00588">Daya Bay, neutrons</a>, <a href="https://arxiv.org/abs/1805.04163">Hyper-Kamiokande</a>, <a href="https://arxiv.org/abs/2104.02565">JUNO</a>, <a href="https://arxiv.org/abs/1602.07742">Majorana</a>, <a href="https://arxiv.org/abs/2007.15925">Jinping</a>, <a href="https://arxiv.org/abs/0902.2776">SNO</a>, <a href="https://arxiv.org/abs/astro-ph/0512125">Mei and Hime</a>.</p>
   <h3>Left out</h3>
   <ul>
     <li><b>Isomers.</b> The library does not say how often a reaction ends in an isomer, so all of it goes to the ground state. The page marks the nuclides where a longer-lived isomer is missing. This matters for silver and indium in particular.</li>
     <li><b>Self-shielding.</b> The flux is the same throughout the sample. The page gives the thickness that halves thermal neutrons when it is small.</li>
     <li><b>Burn-up.</b> The targets are not used up, and what is made is not activated again. The page says when more than 1% of an isotope would be gone.</li>
-    <li><b>Fission</b> of uranium and thorium, and activation by protons or cosmic rays.</li>
+    <li><b>Fission</b> of uranium and thorium, and activation by protons or by cosmic rays at the surface.</li>
   </ul>
 </dialog>
 <a class="playground-home foot" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
@@ -80,7 +105,7 @@ import { ask, scripts } from '../static/app-data.js';
 const wait = document.querySelector('#wait');
 window.ACT_DATA = await ask('../api/activity/data', wait, 'the cross sections and decays');
 wait.textContent = '';
-await scripts('core.js', 'app.js');
+await scripts('core.js', 'muons.js', 'app.js');
 </script>
 </body>
 </html>

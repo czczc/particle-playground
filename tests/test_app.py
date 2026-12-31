@@ -827,7 +827,14 @@ def test_search_finds_the_apps():
     assert ask("s-process") == [("app", "The s-process", "/s-process/")]
     assert not [x for q in ("K", "pi", "cs", "argon", "the") for x in ask(q) if x[0] == "app"]
     found = lambda q: [(x["title"], x["named"]) for x in client.get("/api/search", params={"q": q}).json()["apps"]]
-    assert found("neutron")[:2] == [("Neutron Captures", True), ("Detector Response", False)] and ("A Neutron in Matter", True) not in found("neutron in matter") and found("isotones") == [("Nuclide Trends", False)]
+    assert found("neutron")[:3] == [("Neutron Captures", True), ("Neutrons", True), ("Irradiation", True)] and ("Detector Response", False) in found("neutron") and ("A Neutron in Matter", True) not in found("neutron in matter") and found("isotones") == [("Isotones", True), ("Nuclide Trends", False)]
+    # the views in an app, by name or by what else people call them, but not for the app's own name
+    assert ask("spallation") == [("app", "Muon spallation", "/activity/#v=muons")] == ask("cosmogenic") and ask("activity") == [("app", "Activity", "/activity/")]
+    assert [x[1] for x in ask("radioactivity")] == ["Irradiation", "Detector impurity", "Muon spallation"]
+    assert ask("impurity") == [("app", "Detector impurity", "/activity/#v=parts")] and ("app", "Neutrino mass", "/double-beta/#v=mass") in ask("neutrino mass") and ("app", "Compare two", "/neutrino-cross-sections/#v=compare") in ask("ratio")
+    assert client.get("/api/suggest", params={"q": "spallation"}).json()[0]["note"] == "in Activity" and "In Activity. What cosmic-ray muons" in client.get("/search?q=spallation").text
+    from playground.apps import APPS, VIEWS
+    assert set(VIEWS) <= {a[0] for a in APPS}
     # an app of that name stands at the top of the page, one that only mentions it at the end
     top, end = client.get("/search?q=particle").text, client.get("/search?q=argon").text
     assert 'id="s-apps"' in top and 0 < end.index('id="s-materials"') < end.index('id="s-apps"')
@@ -959,6 +966,18 @@ def test_activity_gets_cross_sections_decays_and_materials():
     heavy = next(m for m in d["mat"] if m[0] == "deuterium_dioxide_liquid")
     assert [p[2:] for p in heavy[4] if p[0] == "H"] == [[2]] and all(sum(p[1] for p in m[4]) == pytest.approx(1, abs=3e-3) for m in d["mat"])        # as the PDG rounds them
     assert 'href="/activity/#m=copper_Cu"' in client.get("/material/copper_Cu").text
+
+
+@apps_built
+def test_activity_gets_what_muons_make():
+    d = client.get("/api/activity/data").json()
+    assert set(d["muons"]) == {"ls", "water", "argon", "xenon", "germanium"} and len(d["sites"]) == 10
+    lithium = d["muons"]["ls"]["9Li"]
+    assert lithium[0] == pytest.approx(0.033 * 260 ** 0.76 * 1.289, abs=0.01) and lithium[9:] == [0.178, pytest.approx(13.607), "β⁻", 0.51]
+    assert d["muons"]["ls"]["8He"][0] < lithium[0] / 30                                 # Daya Bay's, not KamLAND's older one
+    assert {k for m in d["muons"].values() for k in m} == set(d["branches"]) and all(sum(b[0] for b in v[1]) == pytest.approx(1, abs=2e-3) for v in d["branches"].values())
+    assert d["branches"]["16N"][0] == 8 and [0.66152, 4.291, 6.1299, 0] == [pytest.approx(x, abs=2e-3) for x in d["branches"]["16N"][1][2]]
+    assert d["muons"]["germanium"]["77m1Ge"][9] == pytest.approx(53.7) and d["muons"]["ls"]["11C"][11] == "β⁺" and d["muons"]["ls"]["7Be"][11] == "EC"
 
 
 def test_the_notes_of_an_app_are_in_a_dialog():

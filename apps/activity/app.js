@@ -92,10 +92,12 @@
   }
 
   /* ---------- the state in the address, and the parts kept in the browser ---------- */
-  function draw() { $('#bar').hidden = $('#beam').hidden = S.view !== 'beam'; $('#parts').hidden = S.view !== 'parts'; for (const b of $$('#views button')) b.setAttribute('aria-pressed', b.dataset.v === S.view); if (S.view === 'beam') drawBeam(); else { drawTable(); drawParts(); } address(); }
+  function draw() { $('#bar').hidden = $('#beam').hidden = S.view !== 'beam'; $('#parts').hidden = S.view !== 'parts'; $('#mu-bar').hidden = $('#muons').hidden = S.view !== 'muons'; for (const b of $$('#views button')) b.setAttribute('aria-pressed', b.dataset.v === S.view); if (S.view === 'beam') drawBeam(); else if (S.view === 'muons') muons.draw(); else { drawTable(); drawParts(); } address(); }
+  const again = () => S.view === 'beam' ? drawBeam() : S.view === 'muons' ? muons.draw() : drawParts();
   function address() {
     const q = new URLSearchParams();
     if (S.view === 'parts') { q.set('v', 'parts'); q.set('u', P.unit); q.set('x', P.other); q.set('w', P.win.join('-')); q.set('p', P.rows.map(r => r.map((x, i) => i ? plainNum(x) : x.replace(/[,;]/g, ' ')).join(',')).join(';')); }
+    else if (S.view === 'muons') { q.set('v', 'muons'); muons.write(q); }
     else { q.set('m', S.mix); q.set('g', S.g); q.set('f', S.spec === 'own' ? S.own.map(sci).join(',') : S.spec); if (S.spec !== 'own') q.set('n', sci(S.flux)); q.set('on', S.on); q.set('t', +(S.at - S.on).toPrecision(4)); if (S.held) q.set('k', A.plain(S.held)); }
     history.replaceState(null, '', '#' + q);
   }
@@ -125,7 +127,8 @@
     el.addEventListener('blur', () => { shut(); if (el.value !== was) { was = el.value; if (choose(el.value)) { S.held = null; renew(); } } });
     box.addEventListener('mousedown', e => e.preventDefault()); box.addEventListener('click', e => { const o = e.target.closest('[role=option]'); if (o) pick(o); }); }
 
-  const drag = (el, f) => { const go = (e, start) => f(e.clientX - el.getBoundingClientRect().left, start); el.addEventListener('pointerdown', e => { if (e.button) return; el.setPointerCapture(e.pointerId); go(e, true); }); let next = 0; el.addEventListener('pointermove', e => { if (el.hasPointerCapture(e.pointerId)) { cancelAnimationFrame(next); next = requestAnimationFrame(() => go(e, false)); } }); };
+  const drag = (el, f) => { const go = (e, start) => { const b = el.getBoundingClientRect(); f(e.clientX - b.left, start, e.clientY - b.top); }; el.addEventListener('pointerdown', e => { if (e.button) return; el.setPointerCapture(e.pointerId); go(e, true); }); let next = 0; el.addEventListener('pointermove', e => { if (el.hasPointerCapture(e.pointerId)) { cancelAnimationFrame(next); next = requestAnimationFrame(() => go(e, false)); } }); };
+  const muons = window.MUONS(A, { INK, HUE, clamp, esc, slug, drag, address });
   drag($('#curves'), x => $('#curves').go?.(x));
   $('#curves').addEventListener('keydown', e => { const s = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (s) { e.preventDefault(); S.at = timeAt(clamp(place(S.at) + s * 0.01, 0.002, 1)); drawBeam(); address(); } });
   $('#list').addEventListener('click', e => { const t = e.target.closest('[data-k]'); if (t) { S.k = S.held = t.dataset.k; drawBeam(); address(); } });
@@ -139,7 +142,7 @@
 
   function open() {
     const q = new URLSearchParams(location.hash.slice(1)), f = q.get('f') || 'reactor', at = (k, or) => { const v = parseFloat(q.get(k)); return v >= 0 && isFinite(v) ? v : or; };
-    S.view = q.get('v') === 'parts' ? 'parts' : 'beam'; if (!choose(q.get('m') || START)) { choose(START); say(`No sample “${q.get('m')}”`, '#mix'); }
+    S.view = ['parts', 'muons'].includes(q.get('v')) ? q.get('v') : 'beam'; if (S.view === 'muons') muons.read(q); if (!choose(q.get('m') || START)) { choose(START); say(`No sample “${q.get('m')}”`, '#mix'); }
     S.g = at('g', 10) || 10; S.on = clamp(at('on', DAY) || DAY, 1e-3, 1000 * A.YEAR); const cool = parseFloat(q.get('t')); S.at = isFinite(cool) && S.on + cool > 0 ? S.on + cool : S.on + DAY;
     if (f.includes(',')) { S.spec = 'own'; S.own = [0, 1, 2, 3, 4].map(i => { const v = +f.split(',')[i]; return v >= 0 && v < 1e20 ? v : 0; }); } else { S.spec = SPECTRA[f] && f !== 'own' ? f : 'reactor'; S.flux = at('n', SPECTRA[S.spec][2]) || SPECTRA[S.spec][2]; }
     S.held = (k => k && Object.keys(A.S).find(x => A.plain(x) === k))(q.get('k')) || null; S.k = S.held;
@@ -148,8 +151,8 @@
     const w = (q.get('w') || '').split('-').map(Number); if (w.length === 2 && w[0] >= 0 && w[1] > w[0] && w[1] <= 3000) P.win = w;
     const note = $('#note').textContent; irradiate(); fields(); draw(); if (note) say(note, '#mix');
   }
-  let sized = 0; addEventListener('resize', () => { cancelAnimationFrame(sized); sized = requestAnimationFrame(() => S.view === 'beam' ? drawBeam() : drawParts()); });
+  let sized = 0; addEventListener('resize', () => { cancelAnimationFrame(sized); sized = requestAnimationFrame(again); });
   addEventListener('hashchange', open);
-  window.ACTIVITY_APP = { S, P, A };
-  open(); document.fonts?.ready.then(() => S.view === 'beam' ? drawBeam() : drawParts());
+  window.ACTIVITY_APP = { S, P, A, U: muons.U };
+  open(); document.fonts?.ready.then(again);
 })();

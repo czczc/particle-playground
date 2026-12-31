@@ -61,7 +61,7 @@
 
   // ---- what is chosen ----
 
-  const state = { view: 'strata', nu: 'numu', mat: 'argon', range: 'gev', E: 2.5, points: 'cc', whole: false, nu2: 'numubar', mat2: 'argon', process: 'cc' };
+  const state = { view: new URLSearchParams(location.hash.slice(1)).get('v') === 'compare' ? 'compare' : 'strata', nu: 'numu', mat: 'argon', range: 'gev', E: 2.5, points: 'cc', whole: false, nu2: 'numubar', mat2: 'argon', process: 'cc' };
   let hot = null;                       // the measured point under the pointer
 
   // the measured points of a neutrino as σ/E in 10⁻³⁸ cm²/GeV: all charged current, or the quasi-elastic ones, which

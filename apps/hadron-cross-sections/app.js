@@ -58,7 +58,7 @@
 
   // ---- what is chosen ----
 
-  const state = { view: 'nucleons', pair: 'pi', on: 'p', range: 'low', w: 1.51, beam: 'pi-', p: 20, nucleus: 'Ar', T: 200 };
+  const state = { view: new URLSearchParams(location.hash.slice(1)).get('v') === 'nuclei' ? 'nuclei' : 'nucleons', pair: 'pi', on: 'p', range: 'low', w: 1.51, beam: 'pi-', p: 20, nucleus: 'Ar', T: 200 };
 
   // ---- on nucleons ----
 

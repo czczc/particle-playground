@@ -1,4 +1,4 @@
-// Radioactivity of a sample: what neutrons make of it, and what it holds from nature. Seconds, becquerel, grams, neutrons
+// Radioactivity of a sample: what neutrons make of it, what it holds from nature, and what muons make underground. Seconds, becquerel, grams, neutrons
 // per cm² and second. No drawing. The page and tools/check.mjs give it the answer of /api/activity/data.
 (root => {
   const NA = 6.02214076e23, YEAR = 31557600;
@@ -83,13 +83,55 @@
     // becquerel in a gram of the natural element
     const natural = (s, A) => lam(A + s) * NA / mass(s, A)[1] * share(s, A);
 
-    // ---- detector parts ----
+    // ---- impurities of detector parts ----
     const UNIT = { U: natural('U', 238) * 1e3 * 1e-12 * 1e3, Th: natural('Th', 232) * 1e3 * 1e-12 * 1e3, K: natural('K', 40) * 1e3 * 1e-9 * 1e3 };        // mBq/kg of ²³⁸U, ²³²Th and ⁴⁰K in a ppt, a ppt and a ppb
     const U5 = natural('U', 235) / natural('U', 238);
     // the γ rays and decays of a becquerel of each kind: {rays: [{E, k, per}], decays}
     const kind = heads => { const rays = [], out = { rays, decays: 0 }; for (const [head, much, until] of heads) for (const [k, f] of Object.entries(chain(head, until))) { out.decays += much * f; for (const [E, I] of photons(k)) rays.push({ E, k, per: much * f * I / 100 }); } return out; };
     const KINDS = { U: kind([['238U', 1, '226Ra'], ['235U', U5]]), Ra: kind([['226Ra', 1]]), Th: kind([['232Th', 1]]), K: kind([['40K', 1]]) }, other = {};
     const kinds = o => ({ ...KINDS, X: other[o] ??= kind([[o, 1]]) });
+
+    // ---- cosmic-ray muons underground ----
+    // `window`: the MeV the energy view counts in at first, for ββ decay around its Q value. `area`, m²: where a muon counts for the veto; without one, the cross-section of a sphere of the detector's mass
+    const MEDIA = { ls: { name: 'Liquid scintillator', density: 0.86, tonnes: 1000, window: [0.7, 12] }, water: { name: 'Water', density: 1, tonnes: 22500, window: [3.5, 20] }, argon: { name: 'Liquid argon', density: 1.396, tonnes: 10000, window: [5, 20] }, xenon: { name: 'Enriched xenon', density: 2.95, tonnes: 5, area: 100, window: [2.3, 2.6] }, germanium: { name: 'Enriched germanium', density: 5.32, tonnes: 1, area: 100, window: [1.94, 2.14] } };
+    const crossing = (medium, tonnes) => MEDIA[medium].area || Math.PI * (3 * tonnes / MEDIA[medium].density / (4 * Math.PI)) ** (2 / 3);
+    // under a flat overburden of h km of water: muons per cm² and s, and their mean energy in GeV (Mei and Hime, equations 4 and 9)
+    const flat = h => ({ flux: 67.97e-6 * Math.exp(-h / 0.285) + 2.071e-6 * Math.exp(-h / 0.698), energy: 693 * (1 - Math.exp(-0.4 * h)) / 1.77 });
+    const TUBE = 3, INSIDE = 0.916;                          // m around a muon's track, and the share of ¹²B KamLAND finds in there
+    // what muons make a day, and what is left in a live day by a veto of so many seconds after each muon, in the whole detector or near the track
+    function spallation({ medium, tonnes, flux, energy, veto, near, area }) {
+      const tube = near && Math.PI * TUBE ** 2 < area, hits = flux * area * 1e4, cut = tube ? INSIDE : 1;
+      const rows = Object.entries(DATA.muons[medium]).map(([k, [rate, spread, f, E, power, measured, source, published, other, half, q, kind, neutron]]) => { const s = tonnes / 1000 * flux / f * (energy / E) ** power, made = rate * s; return { k, made, spread: spread && spread * s, left: made * (1 - cut + cut * 2 ** (-veto / half)), measured, source, published, other, half, q, kind, neutron }; });
+      return { rows: rows.sort((a, b) => b.made - a.made), hits, tube, live: Math.exp(-(tube ? flux * Math.PI * TUBE ** 2 * 1e4 : hits) * veto) };
+    }
+
+    // The energy a decay leaves where nothing escapes, in bins of BIN MeV up to 21 MeV: the β's with its γ rays, and with the two of
+    // an annihilation, or (alone) the β's by itself. The β spectra are Detector Response's: phase space, Fermi's function of a point
+    // nucleus, and the shape of a unique forbidden decay. {bins: share of the decays in each, none: the share that leaves nothing, as a capture without γ rays}
+    const ME = 0.51099895, BIN = 0.02, BINS = 1050, spectra = {};
+    function lnGamma(x, y) {                                 // ln|Γ(x + iy)| (Lanczos)
+      const C = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5]; let re = 1.000000000190015, im = 0;
+      for (let j = 0; j < 6; j++) { const a = x + 1 + j, m = a * a + y * y; re += C[j] * a / m; im -= C[j] * y / m; }
+      return (x + 0.5) * Math.log(Math.hypot(x + 5.5, y)) - y * Math.atan2(y, x + 5.5) - (x + 5.5) + 0.5 * Math.log(re * re + im * im) + 0.5 * Math.log(2 * Math.PI) - Math.log(Math.hypot(x, y));
+    }
+    const SHAPE = [() => 1, (p, q) => p * p + q * q, (p, q) => p ** 4 + 10 / 3 * p * p * q * q + q ** 4, (p, q) => p ** 6 + 7 * p ** 4 * q * q + 7 * p * p * q ** 4 + q ** 6];
+    function betas(z) {                                      // the part that is the same for all branches, by the middle of each bin
+      const g = Math.sqrt(1 - (z / 137.036) ** 2); return Array.from({ length: BINS }, (_, i) => { const W = (i + 0.5) * BIN + ME, p = Math.sqrt(W * W - ME * ME), y = z / 137.036 * W / p; return [p, W * Math.pow(p, 2 * g - 1) * Math.exp(Math.PI * y + 2 * lnGamma(g, y))]; });
+    }
+    const common = {};
+    function energies(k, alone) {
+      const id = k + (alone ? ' β' : ''); if (spectra[id]) return spectra[id];
+      const [z, list] = DATA.branches[k], bins = new Float64Array(BINS), base = common[z] ??= betas(z); let none = 0;
+      for (const [share, Q, more, u] of list) {
+        if (!Q) { if (alone || !more) none += share; else bins[Math.min(BINS - 1, Math.floor(more / BIN))] += share; continue; }
+        const n = Math.max(1, Math.ceil(Q / BIN)), f = [], at = alone ? 0 : more / BIN, i0 = Math.floor(at), part = at - i0;
+        for (let i = 0; i < n; i++) { const T = (i + 0.5) * BIN, q = Q - T; f.push(q > 0 ? base[i][1] * q * q * SHAPE[Math.min(u, 3)](base[i][0], q) : 0); }
+        const sum = f.reduce((a, b) => a + b, 0) || (f[0] = 1); f.forEach((x, i) => { const s = share * x / sum; if (i + i0 < BINS) bins[i + i0] += s * (1 - part); if (i + i0 + 1 < BINS) bins[i + i0 + 1] += s * part; });
+      }
+      return spectra[id] = { bins, none };
+    }
+    // the share of the decays between two energies in MeV
+    function within(k, a, b, alone) { const { bins } = energies(k, alone); let s = 0; for (let i = Math.max(0, Math.floor(a / BIN)); i < BINS && i * BIN < b; i++) s += bins[i] * Math.max(0, Math.min(1, (b - i * BIN) / BIN) - Math.max(0, (a - i * BIN) / BIN)); return s; }
 
     // ---- numbers ----
     const num = (x, d = 3) => { if (!(Math.abs(x) > 0)) return '0'; const e = Math.floor(Math.log10(Math.abs(+x.toPrecision(d)))); if (e >= 6 || e < -3) return `${(x / 10 ** e).toFixed(d - 1)} × 10${raise(e)}`; return e > d - 1 ? (+x.toPrecision(d)).toLocaleString('en') : x.toFixed(d - 1 - e); };
@@ -98,8 +140,8 @@
     const unit = (L, x, d) => { const u = L.find(q => x >= 0.9995 * q[0]) || L.at(-1); return `${num(x / u[0], d)} ${u[1]}`; };
     const time = (t, d = 3) => t > 0 ? unit(TIMES, t, d) : '0 s', bq = (x, d = 3) => x > 0 ? unit(BQ, x, d) : '0 Bq';
     // a time as typed: "6 h", "3 d", "1.5 y"; days without a unit
-    const typed = text => { const m = text.trim().match(/^(\d*\.?\d+(?:e[+-]?\d+)?)\s*(y|yr|years?|a|mo|months?|w|weeks?|d|days?|h|hr|hours?|min|minutes?|m|s|sec|seconds?)?$/i); if (!m) return null; const u = (m[2] || 'd').toLowerCase(); return +m[1] * (u.startsWith('mo') ? YEAR / 12 : { y: YEAR, a: YEAR, w: 604800, d: 86400, h: 3600, m: 60, s: 1 }[u[0]]); };
-    return { DATA, S, YEAR, half, lam, pretty, plain, sample, make, limits, net, step, after, chain, photons, natural, UNIT, kinds, num, tidy, time, bq, typed, by };
+    const typed = text => { const m = text.trim().match(/^(\d*\.?\d+(?:e[+-]?\d+)?)\s*(y|yr|years?|a|mo|months?|w|weeks?|d|days?|h|hr|hours?|min|minutes?|ms|m|s|sec|seconds?)?$/i); if (!m) return null; const u = (m[2] || 'd').toLowerCase(); return +m[1] * (u.startsWith('mo') ? YEAR / 12 : u === 'ms' ? 1e-3 : { y: YEAR, a: YEAR, w: 604800, d: 86400, h: 3600, m: 60, s: 1 }[u[0]]); };
+    return { DATA, S, YEAR, half, lam, pretty, plain, sample, make, limits, net, step, after, chain, photons, natural, UNIT, kinds, MEDIA, crossing, flat, spallation, energies, within, BIN, num, tidy, time, bq, typed, by };
   }
   if (typeof module !== 'undefined') module.exports = core; else root.ACTIVITY = core;
 })(typeof window === 'undefined' ? globalThis : window);

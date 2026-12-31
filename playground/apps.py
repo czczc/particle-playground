@@ -22,7 +22,7 @@ APPS = [
     ("double-beta", "Double Beta Decay", "Double beta isotopes among the natural γ lines, their half-life limits, and the neutrino mass these reach.", "PDG 2026, NuDat 3, ENSDF"),
     ("detector-response", "Detector Response", "What a detector sees of a decay, a γ ray or a neutron, from inside and outside, and in what order.", "ENSDF, ENDF/B-VIII.1"),
     ("kinematics", "Kinematics", "Thresholds, open channels, energies and angles of any reaction or decay.", "NuDat 3, ENSDF, PDG 2026"),
-    ("activity", "Activity", "What neutrons make of a sample, how it decays afterwards, and the radioactivity of detector parts.", "ENDF/B-VIII.1, NuDat 3, ENSDF"),
+    ("activity", "Activity", "What neutrons make of a sample, the impurities of detector parts, and the isotopes muons make underground.", "ENDF/B-VIII.1, NuDat 3, ENSDF"),
     ("s-process", "The s-process", "Slow neutron capture from iron to lead compared with solar abundances.", "ENDF/B-VIII.1"),
     ("shielding", "Shielding", "Send γ rays or neutrons through a wall and see what gets through.", "ENDF/B-VIII.1"),
     ("stopping-power", "Stopping Power", "Range and energy loss of charged particles in liquid argon and other materials.", "PDG 2026"),
@@ -33,6 +33,47 @@ APPS = [
     ("pdg-history", "PDG History", "How values in the Review of Particle Physics changed over the editions.", "PDG 2026"),
     ("pdg-playbill", "Particle Experiments", "The experiments behind the Review of Particle Physics as a playbill.", "PDG 2026"),
 ]
+
+# What a visitor may look for inside an app: (title as the app has it, one line, where it is in the app, other words for it)
+VIEWS = {
+    "chart-of-nuclides": [
+        ("γ lines", "The strongest γ rays of each nuclide in its square.", "l=gamma", ""),
+        ("Neutrons", "Capture and fission cross sections, separation energies and fission yields in the squares.", "l=neutron", ""),
+        ("Masses", "Mass excess, separation energies and Q values in the squares.", "l=mass", ""),
+        ("Levels", "The first excited states in the squares.", "l=level", "")],
+    "nuclide-trends": [
+        ("Isotones", "Curves along nuclides of the same neutron number.", "by=n", ""),
+        ("Isobars", "Curves along nuclides of the same mass number, with the mass parabolas.", "by=a", "parabola")],
+    "reactor-antineutrinos": [
+        ("Detectable", "The spectrum that inverse beta decay sees, after oscillation.", "v=det", "IBD inverse beta decay oscillation"),
+        ("Shares", "What each fission product adds to the spectrum.", "v=share", "")],
+    "double-beta": [
+        ("Backgrounds", "Double beta isotopes at their decay energies above the natural γ lines.", "", ""),
+        ("Neutrino mass", "The neutrino mass that a half-life limit reaches.", "v=mass", "Majorana effective")],
+    "detector-response": [
+        ("Inside and outside", "What a detector sees of a source inside it and outside it.", "", ""),
+        ("First and second", "The prompt and the delayed signal of a source.", "v=pair", "prompt delayed coincidence")],
+    "kinematics": [
+        ("Open channels", "What a beam can make on a target, with thresholds.", "", "threshold"),
+        ("Detector hall", "What a detector at any angle sees of a reaction.", "v=hall", "")],
+    "activity": [
+        ("Irradiation", "What neutrons make of a sample, in the beam and as it cools.", "", "neutron activation cooling radioactivity"),
+        ("Detector impurity", "γ rays from uranium, thorium, potassium and cobalt in detector parts.", "v=parts", "impurities radiopurity contamination radioactivity"),
+        ("Muon spallation", "What cosmic-ray muons make in an underground detector, by half-life and by energy.", "v=muons", "cosmogenic cosmic rays veto underground radioactivity")],
+    "s-process": [
+        ("One exposure", "Abundances after a single exposure to neutrons.", "m=flash", ""),
+        ("A star's mix", "Abundances from a mix of exposures.", "m=mix", ""),
+        ("Solar minus s-process", "What the s-process leaves for the r-process.", "v=rest", "r-process residual")],
+    "hadron-cross-sections": [
+        ("Nucleons", "Cross sections on protons, neutrons and deuterons.", "", ""),
+        ("Nuclei", "Cross sections on nuclei, with slow pions.", "v=nuclei", "nucleus")],
+    "neutrino-cross-sections": [
+        ("Processes", "Cross sections by process and energy.", "", ""),
+        ("Compare two", "The ratio of any two neutrino cross sections.", "v=compare", "ratio")],
+    "particle-pins": [
+        ("Mass and lifetime", "Particles by mass and lifetime.", "", ""),
+        ("Spin and mass²", "Particles by spin and mass squared.", "v=spin", "Regge trajectory")],
+}
 
 # The neutron engine of Shielding and Detector Response keeps the folder of the app it was made for. Detector Response
 # took that app's place, so its old address leads there.
@@ -45,14 +86,22 @@ def words(text: str) -> list[str]:
 
 def search(q: str, root: str = "") -> list[dict]:
     """The apps with a word that begins with each word asked for: in the title or the folder's name (`named`), those whose
-    title begins with the text first, then those with it in their line on the home page. From three letters on."""
+    title begins with the text first, then those with it in their line on the home page. From three letters on. After the
+    apps of each kind their views (`app`: the app a view is in), which an app's own name does not bring up."""
     asked, out = words(q), []
     if len("".join(asked)) < 3:
         return []
-    begins = lambda text: all(any(w.startswith(a) if len(a) > 1 else w == a for w in words(text)) for a in asked)
+    has = lambda a, text: any(w.startswith(a) if len(a) > 1 else w == a for w in words(text))
+    begins = lambda text: all(has(a, text) for a in asked)
+    starts = lambda title: " ".join(words(title)).startswith(" ".join(asked))
     for folder, title, line, _ in APPS:
+        url = address(folder, root)
         named = begins(f"{title} {folder}")
         if named or begins(f"{title} {line}"):
-            first = " ".join(words(title)).startswith(" ".join(asked))
-            out.append((not first, not named, {"title": title, "line": line, "url": address(folder, root), "first": first, "named": named}))
-    return [x for *_, x in sorted(out, key=lambda x: x[:2])]
+            out.append({"title": title, "app": None, "line": line, "url": url, "first": starts(title), "named": named})
+        for view, about, place, more in VIEWS.get(folder, []):
+            own = f"{view} {more}"
+            called = not named and begins(f"{own} {title}") and any(has(a, own) for a in asked)
+            if called or (not named and begins(about)):
+                out.append({"title": view, "app": title, "line": about, "url": url + (f"#{place}" if place else ""), "first": called and starts(view), "named": called})
+    return sorted(out, key=lambda x: (not x["first"], not x["named"], x["app"] is not None))

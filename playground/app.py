@@ -266,7 +266,7 @@ def api_suggest(request: Request, q: str, limit: int = 8, kind: str | None = Que
         return [x for x in nuclear.suggest(n, q, root, limit + 2) if x["kind"] == "nuclide"][:limit]      # past the two elements
     found = particles.suggest(p, q, root)
     first = [x for x in found if x.pop("exact")]
-    apps = [(x["first"], {"kind": "app", "label": x["title"], "note": "app", "url": x["url"]}) for x in search_apps(q, root) if x["named"]]
+    apps = [(x["first"], {"kind": "app", "label": x["title"], "note": f"in {x['app']}" if x["app"] else "app", "url": x["url"]}) for x in search_apps(q, root) if x["named"]]
     return (first + [x for begins, x in apps if begins] + nuclear.suggest(n, q, root) + materials.suggest(q, root)
             + [x for begins, x in apps if not begins] + [x for x in found if x not in first])[:limit]
 
@@ -282,7 +282,7 @@ def found(q: str, n: sqlite3.Connection, p: sqlite3.Connection, root: str = "") 
 @app.get("/api/search")
 def api_search(request: Request, q: str, n: sqlite3.Connection = Depends(nuclear_db), p: sqlite3.Connection = Depends(pdg_db)) -> dict:
     """Elements and materials by name, nuclides by name or element, gamma rays and beta-minus endpoints by energy,
-    particles by name, and the site's apps by name or by their line on the home page."""
+    particles by name, and the site's apps and the views in them by name or by the line on each."""
     return found(q, n, p, prefix(request))
 
 

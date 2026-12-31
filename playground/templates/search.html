@@ -17,7 +17,7 @@
 <section aria-labelledby="s-apps">
   <h2 id="s-apps">Apps</h2>
   <ul class="hits wide">
-    {% for x in found.apps %}<li><a href="{{ x.url }}"><b>{{ x.title }}</b> <span>{{ x.line }}</span></a></li>{% endfor %}
+    {% for x in found.apps %}<li><a href="{{ x.url }}"><b>{{ x.title }}</b> <span>{% if x.app %}In {{ x.app }}. {% endif %}{{ x.line }}</span></a></li>{% endfor %}
   </ul>
 </section>
 {% endmacro %}
