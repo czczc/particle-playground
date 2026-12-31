@@ -44,6 +44,7 @@ uv run python -m playground.build apps decay-chains
 | `nuclide-trends` | nothing of its own | the chart's nuclides from its address of the API, with the chart's `core.js` for the formulas |
 | `reactor-antineutrinos` | `nuclear.sqlite`: ENDF/B-VIII.1 fission yields and decay data | its nuclides in `apps.sqlite` |
 | `fission-sands` | nothing of its own | the nuclides of `reactor-antineutrinos` from its address of the API, with that app's `core.js` |
+| `nuclide-island` | nothing of its own | the nuclides of `decay-chains` and, for a fission, of `reactor-antineutrinos` from their addresses of the API, with those apps' `core.js` |
 | `double-beta` | the PDG file; the chart's Q values and Decay Chains' lines in `apps.sqlite` | nothing: the API works its data out on request (`playground/doublebeta.py`) |
 | `detector-response` | ENSDF's level schemes and NuDat's branchings in `nuclear.sqlite`; the cross sections of `neutron-in-matter` and `shielding`, the cascades of `capture-skyline` | nothing: the API works a source out on request (`playground/response.py`) |
 | `neutron-in-matter` (no page: the neutrons of Shielding and Detector Response) | Los Alamos's tables of ENDF/B-VIII.1 at 293.6 K in `data/raw/lib81/` (`fetch lib81`); NIST's abundances from `nuclear.sqlite`; the chart's element names | its elements, nuclides and bound hydrogen in `apps.sqlite` |
@@ -67,7 +68,7 @@ the shapes they were written for: NuDat's records, and ENSDF datasets and ENDF f
 returned them.
 `uv run pytest` checks the apps too (`tests/test_apps.py`): what four of them are given against the
 databases, and every app's calculations. Those are JavaScript that runs in the browser, so their checks
-are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node. Twelve of them ask the site for data as
+are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node. Thirteen of them ask the site for data as
 their pages do (PDG History's reads `data/work/`, since it goes over every entry): pytest starts a site for them; run by hand they ask
 `http://127.0.0.1:8000`, or the address in `PLAYGROUND`.
 

@@ -11,6 +11,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;600;800&family=Source+Serif+4:ital,wght@1,500&display=swap">
 <link rel="stylesheet" href="{{ root }}/static/home.css">
+<link rel="stylesheet" href="{{ root }}/static/flight.css">
+<link rel="expect" href="#islands" blocking="render">
+<script src="{{ root }}/static/flight.js" data-page="home"></script>
 <script src="{{ root }}/static/home.js" type="module"></script>
 {%- endblock %}
 {% block body %} class="home"{% endblock %}
@@ -21,6 +24,7 @@
     <div class="intro">
       <p>{{ "{:,}".format(about.nuclides) }} nuclides, {{ materials }} materials and {{ about.particles }} particles to look up, and {{ apps|length }} apps to explore them.</p>
       {{ go(map.WHOLE) }}
+      <a class="go fly" href="{{ root }}/nuclide-island/#fly" data-line="The same map as a 3D island.">{{ sign("nuclide-island") }}<span>Fly over in 3D</span></a>
       <p class="status"></p>
     </div>
     <div class="land">

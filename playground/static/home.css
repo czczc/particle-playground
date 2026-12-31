@@ -50,6 +50,9 @@
 .place.left { translate: -100% 0; text-align: end; }
 .place.left .go { flex-direction: row-reverse; }
 .all { display: none; }
+:is(.intro, .place, .islands, .leads, .ways, .spot, .degree, .legend) { transition: opacity 0.3s; }
+:is(.leaving, .arriving) :is(.intro, .place, .islands, .leads, .ways, .spot, .degree, .legend) { opacity: 0; }        /* the land alone, for the flight */
+.leaving :is(.intro, .place, .islands, .leads, .ways, .spot, .degree, .legend) { transition-duration: 0.15s; }
 
 .islands { position: absolute; z-index: 3; inset: auto var(--gutter) var(--gutter) auto; inline-size: clamp(24rem, 33%, 32rem); block-size: clamp(11rem, 32%, 16rem); display: flex; flex-direction: column; padding: 0.8cqh 0.8rem 0.6cqh; background: var(--shoal); border: 2px solid var(--coast); border-radius: 8px; }
 .home .islands h2 { font: 800 clamp(0.9rem, 2.5cqh, 1.12rem)/1.2 var(--text); margin: 0; }
@@ -96,7 +99,7 @@
   .map { container-type: inline-size; overflow: visible; }
   .intro { position: static; inline-size: auto; padding: 0.25rem var(--gutter) 0; }
   .intro p { font-size: 0.94rem; }
-  .intro .go, .place, .leads, .islands nav, .legend .more { display: none; }
+  .intro .go:not(.fly), .place, .leads, .islands nav, .legend .more { display: none; }
   .land { position: relative; inset: auto; block-size: clamp(200px, min(66.5vw, 100dvh - 460px), 600px); }
   .spot { inline-size: 9px; block-size: 9px; border-width: 2px; }
   .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.7rem, 1fr)); column-gap: 0.75rem; padding: 0.4rem var(--gutter) 0.5rem; }

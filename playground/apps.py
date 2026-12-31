@@ -23,6 +23,7 @@ APPS = [
     ("detector-response", "Detector Response", "What a detector sees of a decay, a γ ray or a neutron, from inside and outside, and in what order.", "ENSDF, ENDF/B-VIII.1"),
     ("kinematics", "Kinematics", "Thresholds, open channels, energies and angles of any reaction or decay.", "NuDat 3, ENSDF, PDG 2026"),
     ("activity", "Activity", "What neutrons make of a sample, the impurities of detector parts, and the isotopes muons make underground.", "ENDF/B-VIII.1, NuDat 3, ENSDF"),
+    ("nuclide-island", "Nuclide Island", "The chart of nuclides as a 3D island, where β decays and the fragments of a fission run downhill.", "NuDat 3, ENSDF, ENDF/B-VIII.1"),
     ("s-process", "The s-process", "Slow neutron capture from iron to lead compared with solar abundances.", "ENDF/B-VIII.1"),
     ("shielding", "Shielding", "Send γ rays or neutrons through a wall and see what gets through.", "ENDF/B-VIII.1"),
     ("stopping-power", "Stopping Power", "Range and energy loss of charged particles in liquid argon and other materials.", "PDG 2026"),
@@ -38,7 +39,7 @@ APPS = [
 
 # The apps to look around in more than to work with. The home page lists them by themselves, after the others,
 # and leaves them off its map
-GALLERY = ("s-process", "fission-sands", "capture-skyline", "particle-flora", "pdg-playbill", "particle-pins")
+GALLERY = ("nuclide-island", "s-process", "fission-sands", "capture-skyline", "particle-flora", "pdg-playbill", "particle-pins")
 
 # What a visitor may look for inside an app: (title as the app has it, one line, where it is in the app, other words for it)
 VIEWS = {
@@ -62,6 +63,10 @@ VIEWS = {
     "double-beta": [
         ("Backgrounds", "Double beta isotopes at their decay energies above the natural γ lines.", "", ""),
         ("Neutrino mass", "The neutrino mass that a half-life limit reaches.", "v=mass", "Majorana effective")],
+    "nuclide-island": [
+        ("Decays", "The way of a nuclide down to a stable one, decay by decay.", "", "valley of stability 3D"),
+        ("Fission", "Uranium or plutonium splits, and both fragments decay to stable nuclides.", "f=235U", "fragments split"),
+        ("One mass number", "The island cut at one mass number, with its mass parabolas.", "a=132", "isobars parabola slice")],
     "detector-response": [
         ("Inside and outside", "What a detector sees of a source inside it and outside it.", "", ""),
         ("First and second", "The prompt and the delayed signal of a source.", "v=pair", "prompt delayed coincidence")],

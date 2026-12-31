@@ -203,3 +203,17 @@ new ResizeObserver(() => { clearTimeout(waiting); waiting = setTimeout(() => { h
 scale();
 relief();
 islands();
+
+// ---- up to Nuclide Island, which opens over this land as it lies here ----
+
+const fly = $('.fly'), { FLIGHT } = window;
+fly.addEventListener('click', (e) => {
+  if (FLIGHT.calm.matches || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;        // then it is a link like any other
+  e.preventDefault();
+  hide();
+  const b = land.getBoundingClientRect();
+  FLIGHT.land = { x: b.x, y: b.y, w: b.width, h: b.height, up: scrollY, W: innerWidth, H: innerHeight };
+  FLIGHT.leave('island', fly.href, 150);
+});
+fly.addEventListener('pointerenter', () => { for (const a of ['api/decay-chains/nuclides', 'decay-chains/core.js', 'nuclide-island/core.js', 'nuclide-island/land.js', 'nuclide-island/app.js']) fetch(`${root}/${a}`).catch(() => {}); }, { once: true });
+FLIGHT.arrived();

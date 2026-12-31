@@ -33,6 +33,17 @@ def test_the_page_links_every_app_from_the_list_and_all_but_the_gallery_from_the
     assert "home.css" not in client.get("/nuclide/Cs-137").text
 
 
+@built
+def test_the_flight_to_the_island_and_back():
+    """The home page and Nuclide Island show the same land where they meet: both have the flight's script and the frame."""
+    home, isle = client.get("/").text, client.get("/nuclide-island/").text
+    assert 'href="/nuclide-island/#fly"' in home and 'flight.js" data-page="home"' in home and "flight.css" in home
+    assert 'flight.js" data-page="island"' in isle and "flight.css" in isle and 'id="landing"' in isle
+    script, f = client.get("/nuclide-island/app.js").text, homemap.FRAME
+    assert f"FRAME = {{ n0: {f['n0']}, z1: {f['z1']}, w: {f['w']}, h: {f['h']} }}" in script
+    assert client.get("/static/flight.js").status_code == client.get("/static/flight.css").status_code == 200
+
+
 @apps_built
 def test_the_heights_are_masses_above_the_most_bound_isobar():
     d = client.get("/api/home/map").json()

@@ -223,7 +223,7 @@ def test_apps_are_served_here():
     assert client.get("/no-such-app/").status_code == 404
 
 
-@pytest.mark.parametrize("folder", ["chart-of-nuclides", "nuclide-trends", "double-beta", "detector-response", "kinematics", "activity", "neutron-captures"])
+@pytest.mark.parametrize("folder", ["chart-of-nuclides", "nuclide-trends", "double-beta", "detector-response", "kinematics", "activity", "neutron-captures", "nuclide-island"])
 def test_a_page_has_what_its_script_asks_for(folder):
     """These pages are drawn by their scripts: every element the script looks up by its id is on the page."""
     from playground.apps import HERE
@@ -836,7 +836,7 @@ def test_search_finds_the_apps():
     assert client.get("/api/suggest", params={"q": "spallation"}).json()[0]["note"] == "in Activity" and "In Activity. What cosmic-ray muons" in client.get("/search?q=spallation").text
     assert ask("level scheme")[0] == ("app", "Level scheme", "/neutron-captures/#v=scheme") and "/neutron-captures/#v=scheme" in [x[2] for x in ask("cascade")]
     assert {"/neutron-captures/#in=200-5", "/neutron-captures/#v=find&in=scintillator_LAB-400-5"} <= {x[2] for x in ask("sum peak")}
-    assert ask("inverse beta") == [("app", "Detector", "/reactor-antineutrinos/")] and [x[2] for x in ask("fission") if x[0] == "app"] == ["/fission-sands/", "/reactor-antineutrinos/#v=products"]
+    assert ask("inverse beta") == [("app", "Detector", "/reactor-antineutrinos/")] and [x[2] for x in ask("fission") if x[0] == "app"] == ["/fission-sands/", "/reactor-antineutrinos/#v=products", "/nuclide-island/#f=235U"]
     from playground.apps import APPS, VIEWS
     assert set(VIEWS) <= {a[0] for a in APPS}
     # an app of that name stands at the top of the page, one that only mentions it at the end

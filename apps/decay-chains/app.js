@@ -425,7 +425,7 @@
     if (u.me != null) rows.push(['Mass excess', `${u.meSyst ? '≈ ' : ''}${E.keV(u.me + st.e)} keV`]);
     if (st.s) rows.push(['Isomer at', `${st.e} keV`]); else if (u.ab != null) rows.push(['Abundance', u.ab + '%']);
     if (sa) rows.push(['Activity', `${E.count(sa)} Bq/g`]);
-    const links = [u.z ? `<a class="ours" href="../nuclide/${u.sym}-${u.a}">Nuclide page</a>` : '',
+    const links = [u.z ? `<a class="ours" href="../nuclide/${u.sym}-${u.a}">Nuclide page</a><a class="ours" href="../nuclide-island/#p=${st.name}">Nuclide Island</a>` : '',
       u.z && u.hasLevels ? `<a href="https://www.nndc.bnl.gov/nudat3/getdataset.jsp?nucleus=${u.a}${u.sym}&amp;unc=NDS" target="_blank" rel="noopener">NuDat levels</a>` : '',
       u.z && u.hasDecay ? `<a href="https://www.nndc.bnl.gov/nudat3/decaysearchdirect.jsp?nuc=${u.a}${u.sym}&amp;unc=NDS" target="_blank" rel="noopener">NuDat decay radiation</a>` : ''].join('');
     $('#card').innerHTML = `<div class="top"><h2>${nameHTML(st)}</h2><p class="zn">Z = ${u.z}<br>N = ${u.n}</p></div>

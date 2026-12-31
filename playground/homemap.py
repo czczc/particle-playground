@@ -52,6 +52,7 @@ SIGNS = {
     "detector-response": "M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M9 14h.1M13 12h.1M15 16h.1",
     "kinematics": "M2 12h9M11 12l9-7M11 12l7 7M16 5h4v4M18 15v4h-4",
     "activity": "M4 4v16h16M4 17l4-9c1-2 3-2 4 0 1 4 3 7 8 8M9 4v1M13 5v1M17 7v1",
+    "nuclide-island": "M2 20h20M4 20l5-10 3 5 3-9 5 14M7.5 13l1.5 1 1.5-1M13.5 10l1.5 1 1.5-1",
     "s-process": "M3 20h5v-5h5v-5h5V4M15 6l3-3 3 3",
     "shielding": "M10 3v18M15 3v18M2 8h8M2 12h8M2 16h8M15 12h7",
     "stopping-power": "M2 12h3M7 12h2M11 12h1.5M14 12h1M16.5 12h.5M18 12h3M21 9v6",

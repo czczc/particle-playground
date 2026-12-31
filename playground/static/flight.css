@@ -1,0 +1,4 @@
+/* The flight between the home page's map and Nuclide Island: static/flight.js says how. */
+@media (prefers-reduced-motion: no-preference) { @view-transition { navigation: auto; } }
+::view-transition-group(root), ::view-transition-old(root), ::view-transition-new(root) { animation-duration: 0.3s; }
+.arriving::view-transition-group(root), .arriving::view-transition-old(root), .arriving::view-transition-new(root) { animation-play-state: paused; }

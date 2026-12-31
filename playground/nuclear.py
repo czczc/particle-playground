@@ -205,6 +205,7 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
         "Chart of Nuclides": f"{apps.address('chart-of-nuclides', root)}#p={a}{sym}",
         "Nuclide Trends": f"{apps.address('nuclide-trends', root)}#p={a}{sym}" if z else None,
         "Decay Chains": f"{apps.address('decay-chains', root)}#{a}{sym}" if any(s["decay_modes"] for s in out["states"]) else None,
+        "Nuclide Island": f"{apps.address('nuclide-island', root)}#p={a}{sym}" if z else None,
         "Detector Response": f"{apps.address('detector-response', root)}#s={a}{sym}"
         if z and any(s["decay_modes"] for s in out["states"]) and response.chain(con, f"{a}{sym}")["nodes"][0]["modes"] else None,
         "Kinematics": f"{apps.address('kinematics', root)}#{beam}{a}{sym}" if z and (beam := kinematics.opens(con, nid)) else None,

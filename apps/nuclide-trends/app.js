@@ -230,7 +230,7 @@ function card() {                                              // the chosen nuc
   const i = S.pin, r = E.row(i), z = E.Z[i], ab = E.col.ab[i];
   $('#who').style.setProperty('--tint', MODE[E.cls(i)]);
   $('#who').innerHTML = `<h2>${nameHTML(i)}</h2><p><b>${esc(r.hl || (r.md.length ? 'Half-life not given' : 'No decay data'))}</b>${r.md.length ? `, ${decayHTML(i)}` : ''}</p>${ab > 0 ? `<p>${E.sig(ab, 6)}% of natural ${E.DATA.names[z]}</p>` : ''}
-    <p class="go">${z ? `<a class="ours" href="../nuclide/${E.sym(z)}-${T.A(i)}">Nuclide page</a>` : ''}<a class="ours" href="../chart-of-nuclides/index.html#p=${E.plain(i)}">Chart of Nuclides</a>${z && r.md.length ? `<a class="ours" href="../decay-chains/index.html#${E.plain(i)}">Decay Chains</a>` : ''}</p>`;
+    <p class="go">${z ? `<a class="ours" href="../nuclide/${E.sym(z)}-${T.A(i)}">Nuclide page</a>` : ''}<a class="ours" href="../chart-of-nuclides/index.html#p=${E.plain(i)}">Chart of Nuclides</a>${z && r.md.length ? `<a class="ours" href="../decay-chains/index.html#${E.plain(i)}">Decay Chains</a>` : ''}${z ? `<a class="ours" href="../nuclide-island/#p=${E.plain(i)}">Nuclide Island</a>` : ''}</p>`;
 }
 const drawPlot = surface($('#c'), (g, w, h) => plot(canvasPen(g), w, h, now())), drawStrip = surface($('#s'), strip);
 const paint = () => { side(); drawPlot(); drawStrip(); };
