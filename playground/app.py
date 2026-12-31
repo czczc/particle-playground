@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
-from . import appdata, capture, doublebeta, fmt, history, homemap, kinematics, materials, mixing, nuclear, own, particles, response, scheme
+from . import activity, appdata, capture, doublebeta, fmt, history, homemap, kinematics, materials, mixing, nuclear, own, particles, response, scheme
 from .apps import APPS, ENGINE, HERE as APPS_DIR, SUCCESSOR, address, search as search_apps
 from .data import APPDATA, NUCLEAR, PDG, connect
 
@@ -466,6 +466,13 @@ def api_response_reactions(name: str, con: sqlite3.Connection = Depends(nuclear_
     if found := response.reactions(con, name):
         return found
     raise HTTPException(404, f"No such reactions of {name!r}")
+
+
+@app.get("/api/activity/data")
+def api_activity(con: sqlite3.Connection = Depends(app_db), nuclear: sqlite3.Connection = Depends(nuclear_db)) -> Response:
+    """Activity: what neutrons make of the isotopes found in nature, how that and nature's own chains decay, and the
+    materials, as playground/activity.py describes them."""
+    return Response(json.dumps(activity.data(con, nuclear), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
 
 
 @app.get("/api/kinematics/data")

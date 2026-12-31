@@ -222,7 +222,7 @@ def test_apps_are_served_here():
     assert client.get("/no-such-app/").status_code == 404
 
 
-@pytest.mark.parametrize("folder", ["chart-of-nuclides", "nuclide-trends", "double-beta", "detector-response", "kinematics"])
+@pytest.mark.parametrize("folder", ["chart-of-nuclides", "nuclide-trends", "double-beta", "detector-response", "kinematics", "activity"])
 def test_a_page_has_what_its_script_asks_for(folder):
     """These pages are drawn by their scripts: every element the script looks up by its id is on the page."""
     from playground.apps import HERE
@@ -890,7 +890,7 @@ def test_double_beta_decay_has_the_reviews_measurements_and_the_natural_lines():
 
 def test_the_plain_headers_are_one():
     """The apps with a plain header have the shared one, the name first and the way back to the site last."""
-    for folder in ("chart-of-nuclides", "nuclide-trends", "decay-chains", "double-beta", "neutrino-cross-sections", "hadron-cross-sections", "stopping-power", "shielding", "detector-response", "kinematics"):
+    for folder in ("chart-of-nuclides", "nuclide-trends", "decay-chains", "double-beta", "neutrino-cross-sections", "hadron-cross-sections", "stopping-power", "shielding", "detector-response", "kinematics", "activity"):
         page = client.get(f"/{folder}/").text
         header = re.search(r'<header class="app-header.*?</header>', page, re.S)[0]
         assert re.match(r"<header[^>]*>\s*<h1>", header) and header.rstrip().endswith('<a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>\n</header>'), folder
@@ -945,9 +945,25 @@ def test_kinematics_gets_masses_decays_and_levels():
     assert links("/api/particle/S010") == "/kinematics/#b=321" and links("/api/particle/S016") is None
 
 
+@apps_built
+def test_activity_gets_cross_sections_decays_and_materials():
+    d = client.get("/api/activity/data").json()
+    capture = {r[0]: r for r in d["xs"]["59Co"]}[102]
+    assert capture[1] == pytest.approx(37.17, abs=0.05) and capture[2] == pytest.approx(75.8, abs=0.5)                 # the full table's: the thinned one gives 81.5
+    assert sum(len(v[1]) for v in d["iso"].values()) == len(d["xs"]) + 1 == 288 and "4He" not in d["xs"] and d["iso"]["Co"] == [27, [[59, pytest.approx(58.9332), 1.0]]]
+    states = d["st"]
+    assert states["60Co"][3] == pytest.approx(5.271 * 31557600, rel=1e-3) and [g[0] for g in states["60Co"][5][:2]] == [1332.49, 1173.23] and states["60Co"][6] == 0
+    assert states["22Na"][6] == pytest.approx(0.9, abs=0.01) and states["64Cu"][6] == pytest.approx(0.175, abs=0.003)
+    assert states["116In"][7][0] == "116m1In" and ["99m1Tc", 0.8778] in states["99Mo"][4] and states["206Pb"][3] is None
+    assert all(way[0] in states for s in states.values() for way in s[4]) and set(d["others"]) <= set(states)
+    heavy = next(m for m in d["mat"] if m[0] == "deuterium_dioxide_liquid")
+    assert [p[2:] for p in heavy[4] if p[0] == "H"] == [[2]] and all(sum(p[1] for p in m[4]) == pytest.approx(1, abs=3e-3) for m in d["mat"])        # as the PDG rounds them
+    assert 'href="/activity/#m=copper_Cu"' in client.get("/material/copper_Cu").text
+
+
 def test_the_notes_of_an_app_are_in_a_dialog():
     """What an app says about itself opens from its header, so that the app itself fits the window."""
-    for folder, dialogs in {"detector-response": ["about"], "kinematics": ["about"], "shielding": ["about"], "stopping-power": ["values", "about"], "neutrino-cross-sections": ["about"], "hadron-cross-sections": ["points", "about"]}.items():
+    for folder, dialogs in {"detector-response": ["about"], "kinematics": ["about"], "activity": ["about"], "shielding": ["about"], "stopping-power": ["values", "about"], "neutrino-cross-sections": ["about"], "hadron-cross-sections": ["points", "about"]}.items():
         page = client.get(f"/{folder}/").text
         header = re.search(r'<header class="app-header.*?</header>', page, re.S)[0]
         assert re.findall(r'command="show-modal" commandfor="(\w+)"', header) == dialogs, folder

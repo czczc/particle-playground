@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Activity</title>
+<meta name="description" content="Neutron activation of any material, through irradiation and cooling, with the nuclides made and their γ rays. And the radioactivity of detector parts from uranium, thorium, potassium and cobalt.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../static/home-link.css">
+<link rel="icon" href="../static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/app-header.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>Activity</h1>
+  <div id="views" class="seg" role="group" aria-label="View"><button type="button" data-v="beam" aria-pressed="true">Irradiation</button><button type="button" data-v="parts" aria-pressed="false">Detector parts</button></div>
+  <button type="button" class="tool right" command="show-modal" commandfor="about">About</button>
+  <a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
+</header>
+<p id="wait" role="status"></p>
+
+<div class="bar" id="bar" hidden>
+  <span class="pick"><label for="mix">Sample</label><input id="mix" role="combobox" aria-expanded="false" aria-controls="l-mix" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="note"><ul id="l-mix" class="names" role="listbox" aria-label="Materials" hidden></ul></span>
+  <span><input id="grams" type="number" min="0" step="any" aria-label="Mass of the sample in grams"><span class="u">g</span></span>
+  <span><label for="spec">Neutrons</label><select id="spec"></select></span>
+  <span id="one-flux"><input id="flux" autocomplete="off" spellcheck="false" aria-label="Flux, neutrons per square centimetre and second" aria-describedby="note"><span class="u">/cm² s</span></span>
+  <span id="own-flux" hidden><button type="button" id="own-b" popovertarget="own">Set the flux</button></span>
+  <span><label for="on">for</label><input id="on" autocomplete="off" spellcheck="false" aria-label="Time in the beam, as 6 h or 3 d" aria-describedby="note"></span>
+  <p id="note" role="status"></p>
+</div>
+<div id="own" popover><p>Neutrons per cm² and second</p><div id="own-f"></div></div>
+
+<main id="beam" hidden>
+  <div class="fig"><svg id="curves" tabindex="0" role="img" aria-label="Activity against time in the beam and after it. Drag, or use the arrow keys, to move through time."></svg></div>
+  <aside>
+    <p id="total"></p>
+    <div class="scroll"><table id="list"></table></div>
+    <div id="one"></div>
+    <p id="limits"></p>
+  </aside>
+</main>
+
+<main id="parts" hidden>
+  <div class="top">
+    <div>
+      <table id="table"><thead></thead><tbody></tbody></table>
+      <div class="under"><button type="button" id="add">Add a part</button><span id="units" class="seg" role="group" aria-label="Unit of uranium, thorium and potassium"><button type="button" data-u="ppt">ppt</button><button type="button" data-u="bq">mBq/kg</button></span><span id="key"></span></div>
+    </div>
+    <div><p id="say"></p><div id="bars"></div></div>
+  </div>
+  <div class="spectrum"><svg id="lines" role="img" aria-label="γ rays a day against energy. Drag an edge of the window to move it."></svg></div>
+</main>
+
+<dialog id="about" class="app-notes" closedby="any" aria-labelledby="about-h">
+<div class="top"><h2 id="about-h">About</h2><button type="button" command="close" commandfor="about">Close</button></div>
+  <h3>Irradiation</h3>
+  <p>The sample is a material from the list, a formula such as <b>Gd2O3</b>, or elements by mass such as <b>Fe 70 Cr 20 Ni 10 Co 0.05</b>. Times are written as <b>6 h</b>, <b>3 d</b> or <b>1 y</b>.</p>
+  <p>The drawing has the time in the beam on the left and the cooling after it on a logarithmic scale. Drag through it to see what is there at that time. Choose a nuclide in the list to see how it is made and its γ rays.</p>
+  <p>The reactor choice has 4% of the thermal flux as epithermal neutrons for each unit of ln E, and 15% as neutrons of the fission spectrum. <b>Your own</b> takes each part by itself.</p>
+  <h3>Detector parts</h3>
+  <p>Enter the mass and the contamination of each part. The uranium and thorium chains are in equilibrium. If ²²⁶Ra was measured, its column sets the activity from there down, and uranium counts for the part above. The last column is for a nuclide of your choice.</p>
+  <p>Drag the edges of the yellow window to count the γ rays in it. These are the γ rays given off, before any of them is absorbed.</p>
+  <h3>Method</h3>
+  <p>Cross sections are averaged over the full tables of ENDF/B-VIII.1. That is the value at 0.0253 eV, the resonance integral from 0.5 eV to 100 keV, the average over neutrons from fission of ²³⁵U, and the values at 14.1 and 2.45 MeV. The reactions are (n,γ), (n,2n), (n,3n), (n,p), (n,α), (n,np), (n,d), (n,t) and (n,nα). Half-lives and decays are from NuDat 3, γ rays and positrons from ENSDF, isotopes from NIST and materials from the PDG.</p>
+  <h3>Left out</h3>
+  <ul>
+    <li><b>Isomers.</b> The library does not say how often a reaction ends in an isomer, so all of it goes to the ground state. The page marks the nuclides where a longer-lived isomer is missing. This matters for silver and indium in particular.</li>
+    <li><b>Self-shielding.</b> The flux is the same throughout the sample. The page gives the thickness that halves thermal neutrons when it is small.</li>
+    <li><b>Burn-up.</b> The targets are not used up, and what is made is not activated again. The page says when more than 1% of an isotope would be gone.</li>
+    <li><b>Fission</b> of uranium and thorium, and activation by protons or cosmic rays.</li>
+  </ul>
+</dialog>
+<a class="playground-home foot" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
+
+<script type="module">
+import { ask, scripts } from '../static/app-data.js';
+const wait = document.querySelector('#wait');
+window.ACT_DATA = await ask('../api/activity/data', wait, 'the cross sections and decays');
+wait.textContent = '';
+await scripts('core.js', 'app.js');
+</script>
+</body>
+</html>

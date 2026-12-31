@@ -402,7 +402,7 @@ def links(m: dict, root: str = "") -> dict:
     power = apps.address("stopping-power", root)
     if r := m.get("recipe"):
         return {"Stopping Power": f"{power}#{own.query(r)}"}
-    out = {"Stopping Power": f"{power}#m={quote(m['name'])}"}
+    out = {"Stopping Power": f"{power}#m={quote(m['name'])}", "Activity": f"{apps.address('activity', root)}#m={quote(m['name'])}"}
     if m["name"] in DETECTORS:
         out["Detector Response"] = f"{apps.address('detector-response', root)}#d={DETECTORS[m['name']]}"
     return out
