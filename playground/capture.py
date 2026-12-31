@@ -49,3 +49,31 @@ def skyline(con: sqlite3.Connection) -> dict:
     sym = {z: nist[z, nat[z][0][0]]["symbol"] for z in nat} | {1: "H"}       # NIST lists hydrogen's isotopes as H, D, T
     read = con.execute("SELECT version FROM source WHERE name = 'capgam'").fetchone()[0]
     return {"baked": read, "ds": ds, "el": dict(sorted(names.items())), "nat": nat, "sym": sym}
+
+
+def separation(con: sqlite3.Connection) -> dict[str, float]:
+    """The energy of a capture, keV, by target (40Ar): NuDat's neutron separation energy of the nuclide made, for the isotopes found in nature."""
+    return {f"{r['a']}{r['symbol']}": num(r["value"]) for r in con.execute("""SELECT i.a, n.symbol, v.value FROM nist_isotope i JOIN nuclide n ON n.z = i.z AND n.a = i.a + 1
+        JOIN nuclide_value v ON v.nuclide_id = n.id AND v.quantity = 'separationEnergies.neutronSeparationEnergy' WHERE i.abundance > 0""")}
+
+
+COEFFICIENTS: dict[str, dict[int, float]] = {}       # worked out once: it takes most of a second
+
+
+def conversion(con: sqlite3.Connection, app: sqlite3.Connection) -> dict[str, dict[int, float]]:
+    """The total conversion coefficients the level schemes lack and ENSDF has in another dataset of the same nuclide, its
+    adopted levels first: CapGam's name of the dataset -> place among the scheme's gamma rays -> coefficient. Taken within
+    0.4 keV, and from 0.01 on. Without them a line such as the 89 keV of 156Gd would count as a photon every time."""
+    if COEFFICIENTS:
+        return COEFFICIENTS
+    known = {}
+    for r in con.execute("""SELECT c.file_name AS file, d.kind, g.energy, g.cc FROM capgam_dataset c JOIN ensdf_dataset d ON d.nuclide_id = c.product_id
+                            JOIN ensdf_gamma g ON g.dataset_id = d.id WHERE g.cc >= 0.01 AND g.energy > 0"""):
+        known.setdefault(r["file"], []).append((r["energy"], r["kind"] != "adopted", r["cc"]))
+    out = {}
+    for g in app.execute("SELECT file, idx, energy_text FROM capture_skyline_gamma WHERE cc IS NULL AND ri > 0"):
+        e = float(g["energy_text"].split()[0])
+        if near := [(abs(x - e) > 0.15, other, abs(x - e), cc) for x, other, cc in known.get(g["file"], []) if abs(x - e) < 0.4]:
+            out.setdefault(g["file"], {})[g["idx"]] = num(min(near)[3])
+    COEFFICIENTS.update(out)
+    return out

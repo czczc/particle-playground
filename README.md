@@ -7,7 +7,7 @@ Center (nuclides, levels, gamma rays, decays, cross sections) and the Particle
 Data Group (particles, their properties and the measurements behind them).
 
 So far: the data layer for nuclides and particles, a page for every nuclide and every particle, one
-search across both, the same data as JSON, and the sixteen apps.
+search across both, the same data as JSON, and the apps.
 
 ## Apps
 
@@ -39,6 +39,7 @@ uv run python -m playground.build apps decay-chains
 | `pdg-playbill` | what `pdg-history`'s build leaves in `data/work/` | its counts in `apps.sqlite` |
 | `decay-chains` | `nuclear.sqlite`: NuDat and the ENSDF decay datasets | its nuclides and lines in `apps.sqlite` |
 | `capture-skyline` | `nuclear.sqlite`: CapGam, NIST and the ENSDF capture datasets | the API packs its datasets from `nuclear.sqlite`; its level schemes in `apps.sqlite` |
+| `neutron-captures` | ENSDF's levels of ¹⁵⁶Gd and ¹⁵⁸Gd, CapGam and `capture-skyline`'s schemes, for a model of the γ rays that no list has | `capture_continuum` in `apps.sqlite`; `capture-skyline`'s datasets and level schemes from the API, with that app's `core.js` and `cascade-core.js` |
 | `chart-of-nuclides` | `nuclear.sqlite`: NuDat; reads Decay Chains' tables for its γ lines | its nuclides in `apps.sqlite` |
 | `nuclide-trends` | nothing of its own | the chart's nuclides from its address of the API, with the chart's `core.js` for the formulas |
 | `reactor-antineutrinos` | `nuclear.sqlite`: ENDF/B-VIII.1 fission yields and decay data | its nuclides in `apps.sqlite` |
@@ -77,8 +78,8 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/nuclide/Cs-137` | a nuclide, with its decay scheme drawn from ENSDF (or its own lowest levels, or the decays NuDat names): ground state and isomers, energies and cross sections, a plot of its neutron cross sections against energy, decay radiation, ENDF decay data, what its fission makes, how much of it fission makes, adopted levels. `137Cs` and `cs137` lead to the same page. |
 | `/particle/S010` | a particle entry of the Review of Particle Physics, by PDG identifier: Summary Table values and decay modes, the modes drawn as wide as they are frequent. `K+` and `321` lead to the same page. The neutrinos and the quarks have their mixing (`playground/mixing.py`); the quarks' numbers are copied from the 2026 review "CKM Quark-Mixing Matrix". |
 | `/element/Ar` | an element: its isotopes drawn by half-life, the natural ones with their thermal neutron cross sections, the radioisotopes that live a day or longer, and the materials that contain it. `argon` and `18` lead to the same page. |
-| `/material/argon_liquid` | a material of the PDG's Atomic and Nuclear Properties of Materials (356 of the file's 359, without three that check its own code): how far photons, neutrons, electrons, muons and protons go in it against their energy, its composition, radiation length, critical energy, Molière radius, and tables of photon attenuation and neutron free paths |
-| `/materials` | all 356 materials by kind with density, radiation length and minimum ionization, each kind folded under its most used ones, those the reader saved before them, and a box to leave only some |
+| `/material/argon_liquid` | a material of the PDG's Atomic and Nuclear Properties of Materials (356 of the file's 359, without three that check its own code) or one of six liquids of detectors (`LIQUIDS` in `playground/materials.py`, worked out from their recipes): how far photons, neutrons, electrons, muons and protons go in it against their energy, its composition, radiation length, critical energy, Molière radius, and tables of photon attenuation and neutron free paths |
+| `/materials` | all 362 materials by kind with density, radiation length and minimum ionization, each kind folded under its most used ones, those the reader saved before them, and a box to leave only some |
 | `/material/own?made=H2O+90+%2B+NaCl+10&density=1.07&state=liquid&name=Brine` | the same page for a material of the reader's own (`playground/own.py`): the whole recipe is in the address, a mean excitation energy `i` in eV if they have one, up to 12 elements. Without a recipe, the form to make one and the list of those saved. Saving is `static/own.js`, in the reader's browser only; Stopping Power and Shielding list them |
 | `/search?q=` | a nuclide, an element, a material, a particle by its symbol or name (`K+`, `muon`), an app or a view in one by its name or its line (`playground/apps.py`), or the energy in keV of a gamma ray or a β⁻ endpoint |
 | `/api/nuclide/{name}`, `/api/element/{name}`, `/api/material/{name}`, `/api/particle/{name}`, `/api/gammas?energy=&tolerance=`, `/api/betas?endpoint=&tolerance=`, `/api/search?q=` | the same as JSON; `/docs` describes them |
@@ -98,7 +99,8 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/api/hadron-cross-sections/data` | for Hadron Cross Sections: every measured point (beam momentum and its bin, cross section, errors, reference) of nine beams on 29 targets, set by set, with the PDG's fit of 2016, each target's material and density, and each nucleus's rms charge radius |
 | `/api/neutrino-cross-sections/data` | for Neutrino Cross Sections: the constants its calculations take, the deep-inelastic cross sections on a nucleon from 50 GeV to 5 × 10¹¹ GeV as Cooper-Sarkar, Mertsch and Sarkar calculated them, five materials with their atoms, GENIE's cross sections on their six nuclei by kind of interaction from 100 MeV to 912 GeV, MARLEY's strengths of ⁴⁰Ar → ⁴⁰K, measurements averaged over a spectrum (the neutrinos, the value and how it is given, errors, energies, reference), and every measured point (neutrino energy and its bin, the value as the source gives it, errors, reference), set by set |
 | `/api/decay-chains/nuclides`, `/api/decay-chains/lines?states=`, `/api/decay-chains/lines/near?energy=&window=&kind=&least=` | for Decay Chains: every nuclide with its half-life, modes, isomers and isomer feeding; the γ and α lines of the decays of the states asked for; the lines near an energy |
-| `/api/capture-skyline/datasets`, `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Neutron Captures: every CapGam dataset with its lines, cross section and the product's neutron separation energy, packed from the CapGam and NIST tables; the level schemes there are, in brief; one of them whole |
+| `/api/neutron-captures/data`, `/api/neutron-captures/events/{target}` | for Neutron Captures: the materials made of elements found in nature, by mass, thermal capture cross sections, conversion coefficients the schemes lack, and the continuum of gadolinium; whole captures on `155Gd` and `157Gd` drawn from its model |
+| `/api/capture-skyline/datasets`, `/api/capture-skyline/levels`, `/api/capture-skyline/levels/{dataset}` | for Neutron Captures and Capture Skyline: every CapGam dataset with its lines, cross section and the product's neutron separation energy, packed from the CapGam and NIST tables; the level schemes there are, in brief; one of them whole |
 | `/api/pdg-history/index`, `/api/pdg-history/entry/{root}`, `/api/pdg-history/stats` | for PDG History: the tree of identifiers; every value, measurement and reference under one particle or section, read from the PDG file; the report card's statistics |
 | `/api/pdg-playbill/bill` | for Particle Experiments: the Listings' measurements counted by technique code, year and field, and who holds the Summary Table's values |
 | `/api/particle-flora/table` | for Particle Garden: 147 particles the PDG lists with its masses, widths and branching fractions, and the Particles app's table for channels it has no value for |
@@ -122,9 +124,11 @@ links are in the page (`playground/homemap.py` has where each stands), and work 
 `static/entry.js` draws the figure at the head of a nuclide's or a particle's page from what the page carries, chosen by
 `playground/scheme.py`: of a large decay the 9 busiest levels and 14 strongest γ rays among them, of a particle at most
 its 12 largest modes. The tables below hold what they held, and work without it.
-`static/app-header.css` is the header of the eleven apps that have a plain one (Detector Response, Kinematics, Activity, Chart of Nuclides, Nuclide Trends, Decay Chains, Double Beta Decay, the two cross-section apps, Stopping Power, Shielding): the name at the left edge, what to look at beside it, tools and the way back to the site at the right end, 58 px high. The apps drawn as something else keep their own.
+`static/app-header.css` is the header of the twelve apps that have a plain one (Neutron Captures, Detector Response, Kinematics, Activity, Chart of Nuclides, Nuclide Trends, Decay Chains, Double Beta Decay, the two cross-section apps, Stopping Power, Shielding): the name at the left edge, what to look at beside it, tools and the way back to the site at the right end, 58 px high. The apps drawn as something else keep their own.
 What an app says about itself, and its long tables, are dialogs of the class `app-notes` in the same file, opened from the header by `command` and `commandfor` without a script, so that the app fits one window from 1280 × 720 up.
 
+`static/raised.css` has larger digits for superscripts and subscripts written as characters (¹⁵⁷Gd): put `Raised` before the font's name
+in a new app. `playground/build/raised.py` made its two files from Fira Sans (SIL Open Font License, `static/raised-LICENSE.txt`).
 `static/matter.js` draws the figure of an element's and of a material's page. `playground/materials.py` finds them and
 puts the pages together from what Stopping Power, Shielding and the neutron engine keep in `apps.sqlite`;
 `playground/passage.py` has the physics. Radiation lengths are Tsai's formula, as the PDG calculates them; ranges are those of the

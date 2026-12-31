@@ -99,7 +99,8 @@
           if ((u -= mu[2]) < 0) { out.push({ p, e: electron(g, p, d, E), w: 'gamma', t }); break; }
           if ((u -= mu[3]) < 0) {
             const T = E - 2 * ME, x = R(), v = isotropic(R);
-            out.push({ p, e: electron(g, p, d, x * T) + electron(g, p, d, (1 - x) * T), w: 'gamma', t });
+            const two = [electron(g, p, d, x * T), electron(g, p, d, (1 - x) * T)];
+            out.push({ p, e: two[0] + two[1], two, w: 'gamma', t });
             stack.push([ME, p, v], [ME, p, v.map(c => -c)]);
             break;
           }

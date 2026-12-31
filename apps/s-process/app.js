@@ -361,7 +361,7 @@ function slipHTML(u) {
   if (u.betaIsomer && !M.branch.has(u)) out.push(`<p class="fine">Its isomer (${u.iso[0][1]}) β-decays and is not followed here.</p>`);
   const plain = u.a + u.el, links = [`<a class="btn" href="../chart-of-nuclides/index.html#p=${plain}">Chart of nuclides</a>`];
   if (!u.stable) links.push(`<a class="btn" href="../decay-chains/index.html#${plain}">Decay chain</a>`);
-  if (u.tower) links.push(`<a class="btn" href="../capture-skyline/index.html#n=${u.el}${u.a}">Capture γ rays</a>`);
+  if (u.tower) links.push(`<a class="btn" href="../neutron-captures/#t=${u.a}${u.el}">Capture γ rays</a>`);
   links.push(`<a class="btn" href="../nuclide/${u.el}-${u.a}">Its page</a>`);
   out.push(`<div class="links">${links.join('')}</div>`);
   return out.join('');

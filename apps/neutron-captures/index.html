@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neutron Captures</title>
+<meta name="description" content="The γ rays of thermal-neutron capture in any material or nuclide, which of them come in the same capture, and the isotopes that fit measured peaks.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../static/home-link.css">
+<link rel="icon" href="../static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/app-header.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>Neutron Captures</h1>
+  <div id="views" class="seg" role="group" aria-label="View"><button type="button" data-v="bench" aria-pressed="true">Spectrum</button><button type="button" data-v="scheme" aria-pressed="false">Level scheme</button><button type="button" data-v="find" aria-pressed="false">Find a line</button></div>
+  <button type="button" class="tool right" command="show-modal" commandfor="about">About</button>
+  <a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
+</header>
+<p id="wait" role="status"></p>
+
+<div class="bar" id="bar" hidden>
+  <span class="pick" id="f-mix"><label for="mix">Target</label><input id="mix" role="combobox" aria-expanded="false" aria-controls="l-mix" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="note"><ul id="l-mix" class="names" role="listbox" aria-label="Materials and nuclides" hidden></ul></span>
+  <span id="f-iso" hidden><label for="iso">Isotope</label><select id="iso"></select></span>
+  <span id="f-cut" hidden><span>At least</span><span id="cut" class="seg" role="group" aria-label="γ rays per 100 captures, at least"></span><span class="u" id="cut-u">per 100 captures</span></span>
+  <span id="f-peaks"><label for="peaks">Your peaks</label><input id="peaks" autocomplete="off" spellcheck="false" placeholder="167 1187 4745" aria-describedby="note"><span class="u">keV</span></span>
+  <span id="f-tol"><label for="tol">within</label><input id="tol" type="number" min="0.05" max="50" step="any"><span class="u">keV</span></span>
+  <span id="f-only"><label for="only">Only</label><input id="only" autocomplete="off" spellcheck="false" placeholder="any element" aria-describedby="note"></span>
+  <span id="f-as"><span id="as" class="seg" role="group" aria-label="Shown as"><button type="button" data-as="lines" aria-pressed="true">Each γ ray</button><button type="button" data-as="sum" aria-pressed="false">In a detector</button></span><span id="scale" class="seg" role="group" aria-label="Vertical scale"><button type="button" data-y="log" aria-pressed="true">Log</button><button type="button" data-y="lin" aria-pressed="false">Linear</button></span><span id="f-own" class="seg" hidden><button type="button" id="own" aria-pressed="false"></button></span></span>
+  <span id="f-det" hidden><span id="into"><label for="det">Spread through</label><select id="det"></select></span><span id="itself"></span><input id="size" type="number" min="1" max="10000" step="any" aria-label="Width and height of the detector in cm"><span class="u">cm wide and high,</span><label for="sigma">σ</label><input id="sigma" type="number" min="0.02" max="100" step="any" aria-label="Energy resolution at 1 MeV in percent"><span class="u">% at 1 MeV</span></span>
+  <button type="button" id="whole" hidden>Whole range</button>
+  <button type="button" id="pdf" hidden>Save PDF</button>
+  <p id="note" role="status"></p>
+</div>
+
+<main id="bench" hidden>
+  <div class="fig"><svg id="lines" tabindex="0" role="img" aria-label="γ rays per 100 captures against energy. Click a line to choose it, drag across a range to enlarge it, or step through the lines with the arrow keys."></svg></div>
+  <div class="low">
+    <section><div class="top"><h2>Who captures</h2><button type="button" id="all" hidden>All isotopes</button></div><div class="scroll"><table id="who"></table></div><p id="left" class="warn"></p></section>
+    <section><div class="top"><h2 id="title"></h2><button type="button" id="back" hidden>All γ rays</button></div><p id="sub"></p><svg id="scheme" role="img" aria-label="The levels of the nucleus made, with the chosen γ ray and those that come with it"></svg></section>
+    <section><div id="tab" class="seg" role="group" aria-label="Beside the scheme"><button type="button" data-tab="list" aria-pressed="true">γ rays</button><button type="button" data-tab="paths" aria-pressed="false">Decay paths</button></div><p id="cover"></p><div class="scroll" id="list"><table id="with"></table></div><div class="scroll ways" id="ways" hidden></div></section>
+  </div>
+</main>
+
+<main id="levels" hidden>
+  <section><div class="top"><h2 id="l-title"></h2><span id="l-sub"></span><button type="button" id="l-back" hidden>All γ rays</button></div><div class="scroll" id="sheet" tabindex="0" role="img" aria-label="The level scheme"></div></section>
+  <section><div class="ways" id="l-ways"></div></section>
+</main>
+
+<main id="find" hidden>
+  <div class="scroll" id="rows"></div>
+  <div id="axis"><span></span><svg></svg><span></span></div>
+</main>
+
+<dialog id="about" class="app-notes" closedby="any" aria-labelledby="about-h">
+<div class="top"><h2 id="about-h">About</h2><button type="button" command="close" commandfor="about">Close</button></div>
+  <h3>Spectrum</h3>
+  <p>The target is a material from the list, a nuclide such as <b>40Ar</b>, a formula such as <b>Gd2O3</b>, or parts by mass such as <b>H2O 99.9 Gd 0.1</b>. The lines are the γ rays per 100 captures of thermal neutrons in it.</p>
+  <p>The level scheme has the strongest γ rays of the isotope that captures most, or of the one you click. Click a line to see its place there and what else the same capture gives. Click it again, or <b>All γ rays</b>, to have all of them back. Drag across the spectrum to enlarge a range. Some lines have no place in the level scheme of ENSDF, such as five weak ones of <sup>40</sup>Ar near 6 MeV.</p>
+  <p>With one isotope chosen, its lines can be drawn per 100 of its own captures. <b>Decay paths</b> has the number of γ rays in a capture and the commonest ways down. Click a path to see it in the scheme.</p>
+  <p><b>In a detector</b> follows whole captures. All the γ rays of a capture come at once, so a detector sees their sum, with a peak at the energy of the capture and a tail where some of it escapes. The captures lie evenly in a cylinder, and σ grows as the square root of the energy. The size and σ are only values to begin with.</p>
+  <p>A target such as liquid argon, a scintillator or water with gadolinium is the detector itself. The list under Target begins with these. Any other target is taken as spread thinly through a detector that you choose, so that it does not change the path of the γ rays. A piece of steel beside a detector would be seen much less.</p>
+  <p>In water only Cherenkov light is seen. An electron under 0.26 MeV gives none, so a capture looks smaller than it is. The energy is that of one electron with as much light. A capture on gadolinium looks like an electron of about 4.5 MeV.</p>
+  <h3>Level scheme</h3>
+  <p>All levels and γ rays that ENSDF places for one isotope, down to the intensity you choose. Over each arrow are its energy in keV and the γ rays per 100 captures. Levels that would touch are drawn apart. Click an arrow for the paths that take it.</p>
+  <p>The share of a path is the product of the branchings on its way. Where the listed first γ rays cover under 80 in 100 captures, the shares are for all captures and add up to that part only, and the number of γ rays is not given. For gadolinium the number is from the model below. A path with dots ends at a level whose way down is not listed. Low energies can leave as conversion electrons, which count in a path but not as γ rays.</p>
+  <h3>Find a line</h3>
+  <p>Write the energies of your peaks. The best fit comes first. It has most of the peaks, they are among its strong lines, and it has few other strong lines near them. A strip shows the lines of an isotope relative to its strongest, on a logarithmic scale. Click a strip to open its spectrum.</p>
+  <p><b>In a detector</b> is for a detector with the captures inside. The γ rays of a capture add up there, so an isotope has one peak, at the neutron separation energy of the nucleus made, and each of your peaks has its own candidates. A strip is the spectrum an isotope would give in your detector.</p>
+  <p>The place of a peak is taken to be known to half of σ. Many isotopes can still fit. They are in the order of the captures there would be, with less for those further from the peak. The detector's own atoms count as they are, and any other element as one atom in 10,000. An element that fits two of your peaks comes earlier. Write the elements you expect under Only for a shorter list. Water is left out, as its peaks are not at the energy of the capture.</p>
+  <h3>Method</h3>
+  <p>Energies, intensities and cross sections are from CapGam, level schemes from ENSDF, and natural isotopes from NIST. The share of an isotope is its number of atoms times its thermal capture cross section. Where CapGam has no cross section, that of ENDF/B-VIII.1 is taken.</p>
+  <p>The chance of a second γ ray follows from the branching at each level, with conversion electrons counted as decays without a γ ray. Coefficients that a capture dataset lacks are taken from the other datasets of the same nuclide in ENSDF.</p>
+  <p>In a detector, the photons are followed by the transport of <a href="../detector-response/">Detector Response</a>. The γ rays of one capture come from a walk down the level scheme where it is nearly complete, and for gadolinium from the model below. For other nuclei lines are drawn from the list until the energy of the capture is used up. The sum is then right and the way it is shared out is a guess.</p>
+  <h3>The continuum of gadolinium</h3>
+  <p>The listed lines hold a quarter of the energy of a capture on gadolinium. The grey area is the rest, calculated and not measured. The nucleus falls through levels too dense to resolve, by γ rays that follow from the density of the levels and the strength of γ rays at each energy. The method and the strengths are those of the ANNRI group for <a href="https://arxiv.org/abs/1809.02664"><sup>157</sup>Gd</a> and <a href="https://arxiv.org/abs/1907.00788"><sup>155</sup>Gd</a>, with spins and parities added, and the spacing of the levels is from <a href="https://arxiv.org/abs/1805.04149">n_TOF</a>.</p>
+  <p>The model gives 18 γ rays of 182 keV in 100 captures on <sup>157</sup>Gd, as measured, and 20 of 199 keV on <sup>155</sup>Gd, where 23 are measured. The curve is lowered by 4 to 5% so that everything adds up to the energy of a capture. It is uncertain by about 10% above 1 MeV and by up to a third below.</p>
+  <h3>Left out</h3>
+  <ul>
+    <li><b>Relative intensities.</b> Some datasets do not say how many γ rays there are per capture. Their lines are left out of a material and the page names them. A dataset without this number is used if its energies and its first γ rays add up to one capture. One that gives out over 1.2 times the energy of a capture is not used. For <sup>155</sup>Gd the scale is set by the <a href="https://www-nds.iaea.org/pgaa/Annex1/Table-IV-Chap7.pdf">IAEA's cross sections</a> of its 89 and 199 keV lines.</li>
+    <li><b>Unlisted γ rays.</b> Heavy nuclei give many weak ones that no list has. They are drawn for gadolinium only. The page says how many captures the listed first γ rays cover when that is below 80 in 100.</li>
+    <li><b>Other reactions.</b> <sup>10</sup>B, <sup>6</sup>Li and <sup>3</sup>He take neutrons without a capture.</li>
+    <li><b>Scattering and escape.</b> These are the γ rays as they are born.</li>
+  </ul>
+  <p>The same data as a city at night, and a nucleus to watch capture by capture, are in <a href="../capture-skyline/">Capture Skyline</a>.</p>
+</dialog>
+<a class="playground-home foot" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
+
+<script type="module">
+import { ask, scripts } from '../static/app-data.js';
+const wait = document.querySelector('#wait');
+[window.CAPGAM, window.CAPTURE_DATA] = await Promise.all([ask('../api/capture-skyline/datasets', wait, 'the γ rays'), ask('../api/neutron-captures/data', wait, 'the γ rays')]);
+wait.textContent = '';
+await scripts('../capture-skyline/core.js', '../capture-skyline/cascade-core.js', 'core.js', 'summed.js', 'app.js');
+</script>
+</body>
+</html>

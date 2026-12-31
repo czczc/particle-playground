@@ -49,7 +49,7 @@ def atoms(formula: str) -> dict[int, float]:
 
 def test_every_formula_is_the_pdgs_composition():
     checked = 0
-    for m in materials.materials().values():
+    for m in (m for m in materials.materials().values() if m["kind"] != "detector"):
         assert m["title"] and not re.search(r"[$\\]|\s$", m["title"] + m["formula"]), m["name"]
         if not m["formula"]:
             continue
@@ -59,7 +59,7 @@ def test_every_formula_is_the_pdgs_composition():
         checked += 1
     assert checked > 280
     titles = [m["title"] for m in materials.materials().values()]
-    assert len(titles) == len(set(titles)) == 356
+    assert len(titles) == len(set(titles)) == 356 + len(materials.LIQUIDS)
 
 
 # From the PDG's tables of Atomic and Nuclear Properties of Materials: radiation length, g/cm2; an electron's critical energy, MeV
@@ -245,10 +245,23 @@ def test_a_rich_recipe_does_not_hold_the_server():
 def test_the_list_has_all_materials():
     text = client.get("/materials").text
     names = re.findall(r'<th><a href="/material/([^"]+)"', text)
-    assert len(names) == len(set(names)) == len(materials.materials()) == 356
+    assert len(names) == len(set(names)) == len(materials.materials()) == 362
     assert all(client.get(f"/material/{n}").status_code == 200 for n in names[::40])
     groups = re.findall(r'<section aria-labelledby="k\d" class="kind">.*?</section>', text, re.S)
-    assert len(groups) == 6 and all(g.count("<details>") == 1 for g in groups)                                   # folded, with the usual ones above
+    assert "356 from the Particle Data Group, 6 for detectors" in text and len(groups) == 7 and all(g.count("<details>") == 1 for g in groups)                                   # folded, with the usual ones above
     usual = re.findall(r'<p class="common">(.*?)</p>', text)
-    assert [u.count("<a ") for u in usual] == [10, 8, 7, 6, 6, 5]
+    assert [u.count("<a ") for u in usual] == [10, 8, 7, 6, 6, 6, 5]
     assert 'href="/materials"' in client.get("/").text and 'href="/materials"' in client.get("/material/argon_liquid").text
+
+
+def test_the_liquids_of_detectors_are_materials_too():
+    share = lambda name, symbol: {p["symbol"]: float(p["mass"]) for p in materials.material(name)["parts"]}.get(symbol)
+    assert [share("scintillator_LAB_Gd", "Gd"), share("water_Gd_01", "Gd")] == pytest.approx([0.1, 0.1], abs=0.002) and share("water_Gd_003", "Gd") == pytest.approx(0.03, abs=0.001)
+    assert share("scintillator_LAB_Te", "Te") == 0.5 and materials.material("water_Gd_01")["bound"]
+    page = client.get("/material/scintillator_LAB_Gd").text
+    assert "From the recipe" in page and "noindex" not in page and 'href="/material/own?made=C18H30+99.9+%2B+Gd+0.1&amp;density=0.86' in page
+    for link in ("/neutron-captures/#t=scintillator_LAB_Gd", "/activity/#m=scintillator_LAB_Gd", "/detector-response/#d=gdls", "/stopping-power/#made=C18H30+99.9+%2B+Gd+0.1"):
+        assert f'href="{link}' in page, link
+    assert 'href="https://arxiv.org/abs/0907.0066">KamLAND</a>' in client.get("/material/scintillator_dodecane").text
+    assert [m["title"] for m in client.get("/api/search", params={"q": "liquid scintillator"}).json()["materials"]][0] == "liquid scintillator (LAB)"
+    assert all(client.get(f"/material/{name}").status_code == 200 for name in materials.LIQUIDS)

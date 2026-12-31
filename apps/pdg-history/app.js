@@ -178,8 +178,8 @@
 
   function plainLook() { return document.documentElement.dataset.theme === 'plain'; }
   function colours(print) {
-    return print || plainLook() ? { ink: '#111', dim: '#666', grid: '#ddd', band: 'rgba(0,0,0,0.13)', used: '#b8860b', not: '#5d7f96', sel: '#c2185b', other: ['#2e7d32', '#c75b12', '#6a4c93'], brk: '#b8860b', bg: print ? '#fff' : '#fbfaf7', font: print ? 'Helvetica, Arial, sans-serif' : '"Source Sans 3", system-ui, sans-serif' }
-      : { ink: '#f2efe6', dim: '#b9c4bb', grid: 'rgba(242,239,230,0.13)', band: 'rgba(242,239,230,0.17)', used: '#f3d874', not: '#9db9c9', sel: '#f29bb0', other: ['#b7d9a8', '#f0b98a', '#c9b5e8'], brk: '#f3d874', bg: '#2a4239', font: '"Playpen Sans", sans-serif' };
+    return print || plainLook() ? { ink: '#111', dim: '#666', grid: '#ddd', band: 'rgba(0,0,0,0.13)', used: '#b8860b', not: '#5d7f96', sel: '#c2185b', other: ['#2e7d32', '#c75b12', '#6a4c93'], brk: '#b8860b', bg: print ? '#fff' : '#fbfaf7', font: print ? 'Helvetica, Arial, sans-serif' : 'Raised, "Source Sans 3", system-ui, sans-serif' }
+      : { ink: '#f2efe6', dim: '#b9c4bb', grid: 'rgba(242,239,230,0.13)', band: 'rgba(242,239,230,0.17)', used: '#f3d874', not: '#9db9c9', sel: '#f29bb0', other: ['#b7d9a8', '#f0b98a', '#c9b5e8'], brk: '#f3d874', bg: '#2a4239', font: 'Raised, "Playpen Sans", sans-serif' };
   }
   /* print: the figure for export. Otherwise the board's own look: chalk, or plain type on paper */
   function buildPlot(W, Ht, print) {
@@ -625,7 +625,7 @@
     var nt = niceTicks(0, top, 3);
     nt.t.forEach(function (v) { if (v) o += '<text x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end" font-size="11" fill="' + K.dim + '">' + v + '</text><path d="M' + L + ' ' + Y(v) + 'L' + (W - R) + ' ' + Y(v) + '" stroke="' + K.grid + '"/>'; });
     o += '<text x="' + (W - R) + '" y="' + (T + 10) + '" text-anchor="end" font-size="12" fill="' + K.dim + '">' + THIS + ' values in units of ' + c.year + ' error bars' + (c.out ? ' (' + c.out + ' beyond ±5 not drawn)' : '') + '</text>';
-    el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Ht + '" font-family=\'' + (pl ? '"Source Sans 3", system-ui, sans-serif' : '"Playpen Sans", sans-serif') + '\'>' + o + '</svg>';
+    el.innerHTML = '<svg viewBox="0 0 ' + W + ' ' + Ht + '" font-family=\'' + (pl ? 'Raised, "Source Sans 3", system-ui, sans-serif' : 'Raised, "Playpen Sans", sans-serif') + '\'>' + o + '</svg>';
   }
   function renderMoves() {
     var tense = S.cardList === 'tense', of = function (n) { return H.html(n) + (H.rootOf(n) !== n ? ' <span class="of">' + H.html(H.rootOf(n)) + '</span>' : ''); };

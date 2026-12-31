@@ -17,15 +17,15 @@
   --mark-y: rgba(243,216,116,0.14);
   --mark-p: rgba(242,155,176,0.16);
   color-scheme: dark;
-  --hand: "Mynerve", "Playpen Sans", "Noto Sans Math", cursive;
-  --text: "Playpen Sans", "Noto Sans Math", system-ui, sans-serif;
+  --hand: Raised, "Mynerve", "Playpen Sans", "Noto Sans Math", cursive;
+  --text: Raised, "Playpen Sans", "Noto Sans Math", system-ui, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
 body { background: var(--wall); color: var(--chalk); font: 400 14px/1.45 var(--text); overflow: hidden; }
 .hand { font-family: var(--hand); font-weight: 400; }
 .chalk { filter: url(#chalk); }
-sup, sub { font-size: 0.68em; line-height: 0; }
+sup, sub { font-size: max(0.75em, 10px); line-height: 0; }
 .bar { text-decoration: overline; text-decoration-thickness: 0.07em; }
 .ss, .pm { display: inline-flex; flex-direction: column; vertical-align: middle; line-height: 1; font-size: 0.68em; margin-left: 0.08em; }
 .ss sup, .ss sub, .pm sup, .pm sub { font-size: 1em; line-height: 1.05; vertical-align: baseline; position: static; }
@@ -229,7 +229,7 @@ dialog .x { position: absolute; right: 12px; top: 8px; font-size: 26px; line-hei
   --chalk: #1c1b19; --chalk-dim: #65625b; --yellow: #8a5d00; --blue: #2b5c85; --pink: #b3264f;
   --rule: rgba(28,27,25,0.24); --rule-strong: rgba(28,27,25,0.5); --hover: rgba(28,27,25,0.06);
   --mark-y: rgba(184,134,11,0.14); --mark-p: rgba(179,38,79,0.1);
-  --hand: "Source Sans 3", system-ui, sans-serif; --text: "Source Sans 3", system-ui, sans-serif;
+  --hand: Raised, "Source Sans 3", system-ui, sans-serif; --text: Raised, "Source Sans 3", system-ui, sans-serif;
 }
 [data-theme="plain"] body { font-size: 14.5px; }
 [data-theme="plain"] .board { border: 1px solid var(--rule); border-image: none; border-radius: 4px; background: var(--slate); box-shadow: 0 2px 14px rgba(0,0,0,0.12); }

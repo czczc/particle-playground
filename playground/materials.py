@@ -1,6 +1,6 @@
 """The pages of the elements and of the materials: finding them, and what each page shows. The materials are those of the
-PDG's Atomic and Nuclear Properties of Materials, as the Stopping Power app has them; the photon cross sections are
-Shielding's, the neutron ones those of its neutron engine."""
+PDG's Atomic and Nuclear Properties of Materials, as the Stopping Power app has them, and some liquids of detectors that
+the PDG has not, worked out from their recipes as a reader's own are (own.py); the photon cross sections are Shielding's, the neutron ones those of its neutron engine."""
 import json
 import math
 import re
@@ -9,9 +9,10 @@ from functools import lru_cache
 from urllib.parse import quote
 
 from . import apps, fmt, own, passage
-from .data import APPDATA, connect
+from .data import APPDATA, NUCLEAR, connect
 
 SUBSCRIPTS = str.maketrans("₀₁₂₃₄₅₆₇₈₉", "0123456789")
+LOWERED = {v: chr(k) for k, v in SUBSCRIPTS.items()}
 AMERICAN = {"aluminium": "aluminum", "caesium": "cesium", "sulfur": "sulphur"}      # another spelling to be found by
 # What people call a material that its title does not say.
 ALIASES = {
@@ -21,6 +22,17 @@ ALIASES = {
     "gadolinium_silicate": "GSO", "yttrium_aluminum_oxide_1": "YAP", "yttrium_aluminum_oxide_2": "YAG", "lutetium_aluminum_oxide_1": "LuAP",
     "lutetium_aluminum_oxide_2": "LuAG", "deuterium_dioxide_liquid": "deuterium oxide", "carbon_tetrafluoride": "CF4", "borosilicate_glass_Pyrex_Corning_7740": "pyrex",
     "heavymet_in_ATLAS_calorimeter": "tungsten alloy", "polyethylene": "poly HDPE", "shielding_concrete": "concrete",
+    "scintillator_LAB": "LS linear alkylbenzene JUNO", "scintillator_LAB_Gd": "GdLS LAB loaded gadolinium", "scintillator_LAB_Te": "TeLS LAB loaded tellurium SNO+",
+    "scintillator_dodecane": "LS pseudocumene KamLAND", "water_Gd_003": "loaded gadolinium Super-Kamiokande SK", "water_Gd_01": "loaded gadolinium",
+}
+# Liquids of detectors: title, recipe by mass, g/cm3, and where the recipe is from.
+LIQUIDS = {
+    "scintillator_LAB": ("liquid scintillator (LAB)", "C18H30", 0.86, None),
+    "scintillator_LAB_Gd": ("liquid scintillator with 0.1% Gd", "C18H30 99.9 + Gd 0.1", 0.86, None),
+    "scintillator_LAB_Te": ("liquid scintillator with 0.5% Te", "C18H30 99.5 + Te 0.5", 0.86, ("SNO+", "https://arxiv.org/abs/2104.11687")),
+    "scintillator_dodecane": ("liquid scintillator (dodecane, pseudocumene)", "C12H26 77.4 + C9H12 22.6", 0.78, ("KamLAND", "https://arxiv.org/abs/0907.0066")),      # 80 and 20 by volume, of 0.7526 and 0.8797 g/cm3
+    "water_Gd_003": ("water with 0.03% Gd", "H2O 99.93 + Gd2(SO4)3(H2O)8 0.07", 1.0, ("Super-Kamiokande", "https://arxiv.org/abs/2511.03921")),
+    "water_Gd_01": ("water with 0.1% Gd", "H2O 99.76 + Gd2(SO4)3(H2O)8 0.24", 1.0, None),
 }
 # Titles the file has otherwise than a page should: abbreviated, misprinted, or not in the shape titled() reads.
 RENAMED = {
@@ -42,8 +54,8 @@ RENAMED = {
 UNLISTED = {"bubble_chamber_H_liquid", "water_as_calc_from_steam_to_check_code", "nonsense"}     # the file's checks of its own code
 DEUTERIUM = {"deuterium_gas", "deuterium_liquid", "deuterium_dioxide_liquid"}      # their hydrogen is 2H
 HEAVY = 2.014101778                                                                  # its atomic mass, u
-BOUND = {"water_liquid": "h2o", "polyethylene": "poly"}                              # hydrogen's thermal scattering is known as bound in these
-DETECTORS = {"argon_liquid": "lar", "xenon_liquid_Xe": "lxe", "sodium_iodide_NaI": "nai", "germanium_Ge": "ge"}      # as Detector Response calls them
+BOUND = {"water_liquid": "h2o", "water_Gd_003": "h2o", "water_Gd_01": "h2o", "polyethylene": "poly"}      # hydrogen's thermal scattering is known as bound in these
+DETECTORS = {"argon_liquid": "lar", "xenon_liquid_Xe": "lxe", "sodium_iodide_NaI": "nai", "germanium_Ge": "ge", "scintillator_LAB": "ls", "scintillator_LAB_Gd": "gdls"}      # as Detector Response calls them
 MUON, PROTON = 105.6583755, 938.27208943                                             # MeV
 
 
@@ -98,7 +110,8 @@ def closes(text: str, a: str, b: str) -> bool:
 @lru_cache
 def materials() -> dict[str, dict]:
     """The PDG's name for a material -> its row, with `title` and `formula` for the page, `parts` (its elements by mass:
-    `z`, `atoms` in the formula, `w`, atomic weight `a`), the density effect `fit`, and `words` to be found by."""
+    `z`, `atoms` in the formula, `w`, atomic weight `a`), the density effect `fit`, and `words` to be found by. Those of
+    LIQUIDS stand with them under names of their own, with a `recipe` and without an `id`."""
     con = connect(APPDATA)
     symbols, parts, out = {e["symbol"] for e in elements().values()}, {}, {}
     for r in con.execute("SELECT material_id, z, atoms, weight FROM stopping_power_element ORDER BY material_id, sort"):
@@ -116,6 +129,9 @@ def materials() -> dict[str, dict]:
         m["words"] = words(text) + [words(formula.replace("(", "").replace(")", ""))[0]] if formula else words(text)
         out[r["name"]] = m
     con.close()
+    for key, (title, made, density, _) in LIQUIDS.items():
+        m = own.compose(made, str(density), "liquid", name=title)
+        out[key] = m | {"name": key, "kind": "detector", "minimum": float(f"{passage.minimum(m, MUON):.4g}"), "formula": re.sub(r"(?<=[A-Za-z)])\d+", lambda n: n[0].translate(LOWERED), m["formula"]), "words": words(f"{title} {made} {ALIASES[key]}")}
     return out
 
 
@@ -163,7 +179,7 @@ def search_materials(q: str, limit: int = 40) -> list[dict]:
         if all(any(w.startswith(a) for w in m["words"]) for a in t):
             own = words(m["title"])
             whole = all(a in m["words"] for a in t)
-            out.append((not whole, not any(w.startswith(t[0]) for w in own), len(m["parts"]), len(m["title"]), m["id"], m))
+            out.append((not whole, not any(w.startswith(t[0]) for w in own), len(m["parts"]), len(m["title"]), m["id"] or 0, m))
     if len("".join(t)) < 3:                          # two letters begin too many words: only a whole one counts (Pb, LN2)
         out = [x for x in out if not x[0]]
     return [x[-1] for x in sorted(out, key=lambda x: x[:-1])[:limit]]
@@ -176,7 +192,7 @@ def listed(m: dict) -> dict:
 
 # the PDG's kinds as the list of all materials has them, in its order
 KINDS = {"Elements": ("element", "radioactive element"), "Inorganic compounds": ("inorganic compound",), "Organic compounds": ("organic compound",),
-         "Polymers": ("polymer",), "Mixtures": ("mixture",), "Biological materials": ("biological",)}
+         "Polymers": ("polymer",), "Mixtures": ("mixture",), "Detector liquids": ("detector",), "Biological materials": ("biological",)}
 
 
 @lru_cache
@@ -189,6 +205,23 @@ def everything() -> list[tuple[str, list[dict]]]:
         out.append((title, [listed(m) | {"x0": length(1 / sum(p["w"] / passage.radiation_length(p["z"], p["a"]) for p in m["parts"]) / m["density"]),
                                          "minimum": m["minimum"], "words": " ".join(m["words"])} for m in rows]))
     return out
+
+
+@lru_cache
+def natural() -> frozenset[int]:
+    """The elements with isotopes found in nature, by Z (NIST)."""
+    con = connect(NUCLEAR)
+    out = frozenset(r["z"] for r in con.execute("SELECT DISTINCT z FROM nist_isotope WHERE abundance > 0"))
+    con.close()
+    return out
+
+
+def mixtures() -> list[list]:
+    """The materials made of elements found in nature: [name, title, formula, g/cm³, [[symbol, share of the mass, mass number
+    if it is one isotope], ...]]."""
+    symbol = {z: e["symbol"] for z, e in elements().items()}
+    return [[m["name"], sentence(m["title"]), m["formula"], m["density"], [[symbol[p["z"]], round(p["w"], 6), *([p["isotope"]] if "isotope" in p else [])] for p in m["parts"]]]
+            for _, rows in everything() for m in (materials()[x["name"]] for x in rows) if all(p["z"] in natural() for p in m["parts"])]
 
 
 def suggest(q: str, root: str = "", limit: int = 4) -> list[dict]:
@@ -325,8 +358,9 @@ class Neutrons:
 
 @lru_cache(maxsize=64)
 def material(name: str) -> dict:
-    """What the page of a material of the PDG's shows."""
-    return worked(materials()[name])
+    """What the page of a listed material shows; for one of LIQUIDS also its recipe, as the end of an address, and `source`."""
+    m = materials()[name]
+    return worked(m) | ({"made": own.query(m["recipe"]), "source": LIQUIDS[name][3]} if name in LIQUIDS else {})
 
 
 @lru_cache(maxsize=64)
@@ -400,9 +434,12 @@ def worked(m: dict) -> dict:
 def links(m: dict, root: str = "") -> dict:
     """The apps a material can be opened in."""
     power = apps.address("stopping-power", root)
-    if r := m.get("recipe"):
+    r = m.get("recipe")
+    if r and m["name"] == "own":
         return {"Stopping Power": f"{power}#{own.query(r)}"}
-    out = {"Stopping Power": f"{power}#m={quote(m['name'])}", "Activity": f"{apps.address('activity', root)}#m={quote(m['name'])}"}
+    out = {"Stopping Power": f"{power}#{m.get('made') or 'm=' + quote(m['name'])}"}
+    if all(p["z"] in natural() for p in m["parts"]):
+        out |= {"Activity": f"{apps.address('activity', root)}#m={quote(m['name'])}", "Neutron Captures": f"{apps.address('neutron-captures', root)}#t={quote(m['name'])}"}
     if m["name"] in DETECTORS:
         out["Detector Response"] = f"{apps.address('detector-response', root)}#d={DETECTORS[m['name']]}"
     return out

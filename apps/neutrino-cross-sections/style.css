@@ -9,13 +9,13 @@
   --ncel: #a9b59a; --ncin: #7f9184; --nuc: #c3b8a5;
   --one: #0f5fa3; --two: #b81f4d;                   /* the two inks */
   --side: 24px;
-  --text: Barlow, "Helvetica Neue", Arial, sans-serif; --name: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --text: Raised, Barlow, "Helvetica Neue", Arial, sans-serif; --name: Raised, "Barlow Condensed", "Arial Narrow", sans-serif;
 }
 * { box-sizing: border-box; min-inline-size: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: #fff; color: var(--ink); font: 1rem/1.45 var(--text); overflow-x: clip; }
 [hidden] { display: none !important; }
-sub, sup { font-size: 0.72em; line-height: 0; }
+sub, sup { font-size: max(0.75em, 10px); line-height: 0; }
 h1, h2, h3, p { margin: 0; }
 a { color: #175d86; }
 button, select { font: inherit; color: inherit; cursor: pointer; }

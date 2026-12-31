@@ -4,7 +4,7 @@
   color-scheme: light;
   --ink: #10131a; --soft: #50586a; --line: #cfd6e0; --wash: #e8eff7; --hot: #c1121f; --blue: #0b4f8a;
   --g: 24px;
-  --serif: Literata, Georgia, serif; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --serif: Raised, Literata, Georgia, serif; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 *, ::before, ::after { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
@@ -13,7 +13,7 @@ body { background: #fff; color: var(--ink); font: 16px/1.4 var(--serif); display
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 a { color: inherit; text-underline-offset: 3px; }
-sup, sub { font-size: 0.68em; line-height: 0; }
+sup, sub { font-size: max(0.75em, 10px); line-height: 0; }
 code { font: 0.88em var(--mono); background: var(--wash); padding: 0 0.25em; white-space: nowrap; }
 :focus-visible { outline: 3px solid var(--hot); outline-offset: 2px; }
 .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }

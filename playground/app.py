@@ -345,6 +345,26 @@ def api_capture_scheme(file: str, con: sqlite3.Connection = Depends(app_db)) -> 
     raise HTTPException(404, f"No capture dataset {file!r}")
 
 
+@app.get("/api/neutron-captures/data")
+def api_captures(con: sqlite3.Connection = Depends(app_db), nuclear: sqlite3.Connection = Depends(nuclear_db)) -> dict:
+    """Neutron Captures: `mat`, the materials by mass, [name, title, formula, g/cm³, [[symbol, share, mass number if it is one
+    isotope], ...]], and `sigma`, the thermal capture cross section in barns of the isotopes found in nature (ENDF/B-VIII.1),
+    for those CapGam has none for. `sn`: the energy of a capture on them in keV, NuDat's. `cc`: conversion coefficients the level schemes lack, from ENSDF's other datasets, by dataset
+    and place among its γ rays. `continuum`: the γ rays no list has, for ¹⁵⁵Gd and ¹⁵⁷Gd, by a model: per 100 captures in bins of
+    `step` MeV from 0 on, with what the model says beside measurements in `facts`. The datasets and level schemes are those of `/api/capture-skyline/`."""
+    return {"mat": materials.mixtures(), "cc": capture.conversion(nuclear, con), "sn": capture.separation(nuclear),
+            "continuum": {r["target"]: {"step": r["step"], "bins": json.loads(r["bins"]), "facts": json.loads(r["facts"])} for r in con.execute("SELECT * FROM capture_continuum")}, "sigma": {r["target"]: r["thermal"] for r in con.execute("SELECT target, thermal FROM activity_reaction WHERE mt = 102")}}
+
+
+@app.get("/api/neutron-captures/events/{target}")
+def api_capture_events(target: str, con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """Neutron Captures: whole captures on ¹⁵⁵Gd or ¹⁵⁷Gd drawn from the model of their continuum, each a list of its γ rays in
+    keV one after another, negative for a conversion electron."""
+    if row := con.execute("SELECT events FROM capture_continuum WHERE target = ?", (target,)).fetchone():
+        return Response(row["events"], media_type="application/json")
+    raise HTTPException(404, f"No model of {target!r}")
+
+
 @app.get("/api/pdg-history/index")
 def api_history_index(con: sqlite3.Connection = Depends(app_db)) -> Response:
     """PDG History: the PDG's tree of identifiers, those with a value or a measurement and their ancestors. Each of
@@ -676,7 +696,7 @@ def element(request: Request, name: str):
 
 @app.get("/materials", response_class=HTMLResponse, include_in_schema=False)
 def all_materials(request: Request):
-    return page(request, "materials.html", kinds=materials.everything(), many=len(materials.materials()))
+    return page(request, "materials.html", kinds=materials.everything(), many=len(materials.materials()), liquids=len(materials.LIQUIDS))
 
 
 @app.get("/material/own", response_class=HTMLResponse, include_in_schema=False)

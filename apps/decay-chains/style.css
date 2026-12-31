@@ -1,6 +1,6 @@
 :root {
   --paper: #f4f1e8; --ink: #141414; --soft: #5d5a52; --rule: #141414; --red: #e3312a;
-  --sans: "Helvetica Neue", Helvetica, Arimo, Arial, sans-serif;
+  --sans: Raised, "Helvetica Neue", Helvetica, Arimo, Arial, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -8,7 +8,7 @@ body { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 40rem;
 h1, h2, p, ul, dl, dd { margin: 0; padding: 0; }
 button, input { font: inherit; color: inherit; }
 a { color: inherit; }
-sup { font-size: 0.62em; font-weight: 700; vertical-align: 0.5em; line-height: 0; }
+sup { font-size: max(0.75em, 10px); font-weight: 700; vertical-align: 0.5em; line-height: 0; }
 button { background: var(--paper); border: 2px solid var(--ink); border-radius: 0; padding: 0.22rem 0.55rem; font-weight: 700; font-size: 13.5px; cursor: pointer; }
 button:hover { background: var(--ink); color: var(--paper); }
 :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }

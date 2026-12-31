@@ -7,8 +7,8 @@
   --amber: #ffc46b;
   --ice: #96e8ff;
   --pink: #ff4fa3;
-  --sans: "Figtree", system-ui, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, monospace;
+  --sans: Raised, "Figtree", system-ui, sans-serif;
+  --mono: Raised, "JetBrains Mono", ui-monospace, monospace;
   --neon: "Tilt Neon", "Figtree", sans-serif;
 }
 * { box-sizing: border-box; }
@@ -71,7 +71,7 @@ input[type="text"]:focus-visible { outline-offset: 0; }
 .hits button { width: 100%; display: grid; grid-template-columns: 62px 1fr auto; gap: 8px; align-items: baseline; text-align: left; padding: 8px 8px; border: 0; border-top: 1px solid rgb(255 255 255 / .07); background: transparent; }
 .hits button:hover, .hits button:focus-visible { background: rgb(255 255 255 / .07); }
 .hits .n { font: 600 16px var(--mono); color: #fff; }
-.nuc sup { font-size: .68em; line-height: 0; }
+.nuc sup { font-size: max(0.75em, 10px); line-height: 0; }
 .hits .w { font-size: 14px; color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hits .v { font: 400 14.5px var(--mono); color: var(--amber); white-space: nowrap; }
 .hits .v.pri { color: var(--ice); }

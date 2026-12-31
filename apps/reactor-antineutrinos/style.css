@@ -7,7 +7,7 @@
   --hot: #d9482b;
   --teal: #23566b;
   --display: 'Oswald', 'Arial Narrow', sans-serif;
-  --text: 'Source Sans 3', system-ui, sans-serif;
+  --text: Raised, 'Source Sans 3', system-ui, sans-serif;
   --panel: 372px;
 }
 * { box-sizing: border-box; }

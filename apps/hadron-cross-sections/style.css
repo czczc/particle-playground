@@ -8,13 +8,13 @@
   --water: #bfe3e6; --wfar: #5a9fb5; --wnear: #2b6486;
   --sign: #fff3b8; --plate: #2b6486; --deep: #1d4b69; --grid: #dbe7ec;
   --side: 24px;
-  --text: "Fira Sans", "Helvetica Neue", Arial, sans-serif;
+  --text: Raised, "Fira Sans", "Helvetica Neue", Arial, sans-serif;
 }
 * { box-sizing: border-box; min-inline-size: 0; }
 html { -webkit-text-size-adjust: 100%; }
 body { margin: 0; background: #fff; color: var(--ink); font: 1rem/1.42 var(--text); overflow-x: clip; }
 [hidden] { display: none !important; }
-sub, sup { font-size: 0.72em; line-height: 0; }
+sub, sup { font-size: max(0.75em, 10px); line-height: 0; }
 h1, h2, h3, p, figure { margin: 0; }
 a { color: #8a2f55; }
 button, select, input { font: inherit; color: inherit; }

@@ -24,7 +24,7 @@ def down(z: float) -> float:
 
 PLACES = [
     # (name, the nuclide's N and Z, the label's corner in N and Z, the side of its corner the label is on, apps)
-    ("Gadolinium-157", 93, 64, 62, 69, "left", ["capture-skyline"]),
+    ("Gadolinium-157", 93, 64, 62, 69, "left", ["neutron-captures"]),
     ("Lead-208", 126, 82, 95, 88.5, "left", ["shielding"]),
     ("Iron-56", 30, 26, 24, 43, "left", ["activity"]),
     ("Germanium-76", 44, 32, 42, 55.5, "left", ["double-beta"]),
@@ -43,6 +43,7 @@ SIGNS = {
     "chart-of-nuclides": "M3 15h6v6H3zM9 9h6v6H9zM15 3h6v6h-6z",
     "nuclide-trends": "M4 4v16h16M7 6c1 6 5 5 6 9M12 5c1 5 5 5 7 9",
     "decay-chains": "M5 4v5h7v5h7v6M16 17l3 3 3-3",
+    "neutron-captures": "M3 4h18M3 13h18M3 21h18M8 4v8M5.5 9.5L8 12l2.5-2.5M16 4v16M13.5 17.5L16 20l2.5-2.5",
     "capture-skyline": "M3 21V11h5v10M8 21V4h6v17M14 21v-8h6v8M11 8v1M11 12v1",
     "reactor-antineutrinos": "M6 21c2-6 2-9 1-14h10c-1 5-1 8 1 14zM9 3c1-1 2 1 3 0s2 1 3 0",
     "double-beta": "M12 15a3 3 0 100 6 3 3 0 000-6zM10 16L4 4M4 9V4l4 2M14 16l6-12M20 9V4l-4 2",

@@ -24,10 +24,10 @@
   }
   function count(s, cut) { const m = measure(s); return s.trans.filter(t => cut <= 0 ? true : m.of(t) >= cut).length; }
 
-  /* the layout: a list of things to draw, in points, y downward */
-  function layout(s, cut) {
+  /* the layout: a list of things to draw, in points, y downward. Neutron Captures gives the gamma rays it shows, and says which */
+  function layout(s, cut, chosen, said) {
     const d = s.d, m = measure(s);
-    const shown = s.trans.filter(t => t.to >= 0 && s.lv[t.from].e != null && (cut <= 0 ? true : m.of(t) >= cut));
+    const shown = s.trans.filter(t => t.to >= 0 && s.lv[t.from].e != null && (chosen ? chosen.has(t) : cut <= 0 ? true : m.of(t) >= cut));
     shown.sort((a, b) => (s.lv[b.from].e - s.lv[a.from].e) || (s.lv[b.to].e - s.lv[a.to].e));
     const levelSet = new Set(); for (const t of shown) { levelSet.add(t.from); levelSet.add(t.to); }
     if (s.gs >= 0) levelSet.add(s.gs); if (s.cap >= 0) levelSet.add(s.cap);
@@ -57,7 +57,7 @@
     text(tx, 30, 'levels fed by', { size: 10.5 }); tx += 13 * CW * 10.5 + 8;
     text(tx, 30 - 4, a0, { size: 8, bold: true }); tx += a0.length * CW * 8; text(tx, 30, sym + '(n,gamma), thermal neutrons', { size: 10.5, bold: true });
     text(24, 44, 'ENSDF dataset ' + d.dsid + '.  Energies in keV.  Intensities: ' + (s.nr != null ? 'photons per 100 captures' : 'relative') + '.', { size: 7, color: GREY });
-    const total = s.trans.length, what = cut <= 0 ? 'all ' + shown.length + ' placed gamma rays' : shown.length + ' of ' + total + ' placed gamma rays, ' + (m.walk ? 'taken in at least ' + num(cut * 100, 2) + '% of captures' : 'at least ' + num(cut * 100, 2) + '% as strong as the strongest');
+    const total = s.trans.length, what = said || (cut <= 0 ? 'all ' + shown.length + ' placed gamma rays' : shown.length + ' of ' + total + ' placed gamma rays, ' + (m.walk ? 'taken in at least ' + num(cut * 100, 2) + '% of captures' : 'at least ' + num(cut * 100, 2) + '% as strong as the strongest'));
     text(24, 54, 'Shown: ' + what + (s.unplaced ? '; ' + s.unplaced + ' more are not placed in the scheme' : '') + '.', { size: 7, color: GREY });
 
     // levels

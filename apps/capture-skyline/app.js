@@ -1,4 +1,4 @@
-/* Neutron Captures: the drawing and the controls. The numbers come from core.js. */
+/* Capture Skyline: the drawing and the controls. The numbers come from core.js. */
 (function () {
   'use strict';
   const { C, DS, fmtTok, fmtNum, fmtXs, ratio, books, findNucleus, findLines, nearestLine, parseMaterial, mix } = window.CORE;
@@ -191,7 +191,7 @@
     g.textBaseline = 'alphabetic';
     // the caption, only while the whole skyline is in view
     if (view.s < 1.5 && W >= 1100 && state.tab !== 'mat') {
-      g.globalAlpha = Math.min(1, (1.5 - view.s) / 0.3) * 0.92; g.font = '400 15px Figtree, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#cdd5f2';
+      g.globalAlpha = Math.min(1, (1.5 - view.s) / 0.3) * 0.92; g.font = '400 15px Raised, Figtree, sans-serif'; g.textAlign = 'left'; g.fillStyle = '#cdd5f2';
       const x0 = view.ox + WORLD * sx * 0.37, maxW = Math.min(WORLD * sx * 0.6, 640);
       let line = '', yy = inset.t - 12;
       for (const word of CAPTION.split(' ')) { if (g.measureText(line + word).width > maxW) { g.fillText(line, x0, yy); yy += 21; line = ''; } line += word + ' '; }

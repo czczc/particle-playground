@@ -1,4 +1,7 @@
-# Neutron Captures
+# Capture Skyline
+
+> The first form of Neutron Captures, which is now the app in `apps/neutron-captures/`. That one loads this one's `core.js` and
+> `cascade-core.js` and links to the flat level scheme here. The city stands in the home page's gallery.
 
 > In Particle Playground the app has no data file of its own. Both views ask the site for the datasets as they
 > start (`/api/capture-skyline/datasets`): the site packs them from its CapGam and NIST tables as `tools/bake.py`

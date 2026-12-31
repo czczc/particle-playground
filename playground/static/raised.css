@@ -1,0 +1,4 @@
+/* Superscripts and subscripts that can be read: larger digits for the characters ⁰ to ⁹ and ₀ to ₉, which "Raised" before a
+   font's name brings in (build/raised.py; digits of Fira Sans, SIL Open Font License 1.1). */
+@font-face { font-family: Raised; src: url("raised-regular.woff2") format("woff2"); font-weight: 100 550; font-display: swap; unicode-range: U+B2-B3, U+B9, U+1D50, U+2070, U+2074-207B, U+207F-208B, U+2091, U+2099; }
+@font-face { font-family: Raised; src: url("raised-bold.woff2") format("woff2"); font-weight: 551 900; font-display: swap; unicode-range: U+B2-B3, U+B9, U+1D50, U+2070, U+2074-207B, U+207F-208B, U+2091, U+2099; }

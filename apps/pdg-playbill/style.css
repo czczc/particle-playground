@@ -7,7 +7,7 @@
   --blue: #1f4f86;
   --dodger: #e7c468;
   --dodger-dim: #5a4a1c;
-  --text: "Zilla Slab", Georgia, serif;
+  --text: Raised, "Zilla Slab", Georgia, serif;
   --gothic: "Anton", "Arial Narrow", sans-serif;
   color-scheme: light;
 }
@@ -17,7 +17,7 @@ body { background: var(--wall) repeating-linear-gradient(90deg, rgba(0,0,0,0.22)
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-sup, sub { font-size: 0.7em; line-height: 0; }
+sup, sub { font-size: max(0.75em, 10px); line-height: 0; }
 .bar { text-decoration: overline; }
 .ss, .pm { display: inline-flex; flex-direction: column; vertical-align: middle; line-height: 1; font-size: 0.7em; }
 .ss sup, .ss sub { font-size: 1em; line-height: 1.05; vertical-align: baseline; position: static; }

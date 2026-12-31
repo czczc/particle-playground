@@ -11,7 +11,7 @@
   const TW = 68, TH = 41, MR = 14, MT = 14, MB = 30, PAPER = '#f4f1e8', INK = '#141414';
   const COL = { alpha: '#f2b600', beta: '#0039a6', ec: '#e3312a', fission: '#00933c', p: '#ff6319', n: '#00a1de', cluster: '#8b5a2b', it: '#a626aa', other: '#808183' };
   const FAMILY = { alpha: 'α', beta: 'β⁻', ec: 'ε, β⁺', n: 'neutron', p: 'proton', fission: 'fission', cluster: 'cluster', it: 'isomer to a lower state', other: 'other' };
-  const FONT = '"Helvetica Neue", Helvetica, Arimo, Arial, sans-serif';
+  const FONT = 'Raised, "Helvetica Neue", Helvetica, Arimo, Arial, sans-serif';
   // The diagram carries its own stylesheet, so a downloaded copy looks the same as the one on the page.
   const SVG_CSS = `
     text { font-family: ${FONT}; fill: ${INK}; }

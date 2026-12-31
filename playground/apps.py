@@ -17,7 +17,7 @@ APPS = [
     ("chart-of-nuclides", "Chart of Nuclides", "A wall chart with half-lives, γ lines, cross sections or masses in the squares, and the products of reactions.", "NuDat 3, ENSDF"),
     ("nuclide-trends", "Nuclide Trends", "Separation energies, Q values, half-lives and first excited states as curves along elements, isotones and isobars.", "NuDat 3"),
     ("decay-chains", "Decay Chains", "Decay network of any nuclide or isomer with branchings, energies and γ lines.", "NuDat 3, ENSDF"),
-    ("capture-skyline", "Neutron Captures", "Thermal-neutron capture γ rays drawn as a city at night.", "CapGam, ENSDF"),
+    ("neutron-captures", "Neutron Captures", "Capture γ rays of any material, which of them come together, and the isotopes that fit measured peaks.", "CapGam, ENSDF"),
     ("reactor-antineutrinos", "Reactor Antineutrinos", "The reactor antineutrino spectrum by fission product, and what reaches a detector after oscillation.", "ENDF/B-VIII.1"),
     ("double-beta", "Double Beta Decay", "Double beta isotopes among the natural γ lines, their half-life limits, and the neutrino mass these reach.", "PDG 2026, NuDat 3, ENSDF"),
     ("detector-response", "Detector Response", "What a detector sees of a decay, a γ ray or a neutron, from inside and outside, and in what order.", "ENSDF, ENDF/B-VIII.1"),
@@ -28,6 +28,7 @@ APPS = [
     ("stopping-power", "Stopping Power", "Range and energy loss of charged particles in liquid argon and other materials.", "PDG 2026"),
     ("hadron-cross-sections", "Hadron Cross Sections", "Measured cross sections of pions, kaons and nucleons on protons and nuclei.", "PDG 2026, HEPData"),
     ("neutrino-cross-sections", "Neutrino Cross Sections", "Neutrino interactions by process and energy, with measurements, and the ratio of any two.", "PDG 2026, HEPData, GENIE, MARLEY"),
+    ("capture-skyline", "Capture Skyline", "Thermal-neutron capture γ rays drawn as a city at night, and one nucleus capture by capture.", "CapGam, ENSDF"),
     ("particle-pins", "Particle Pins", "Particles by mass and lifetime, or by spin and mass squared.", "PDG 2026"),
     ("particle-flora", "Particle Garden", "Particle decays drawn as plants, with momentum, energy and flight length at any speed.", "PDG 2026"),
     ("pdg-history", "PDG History", "How values in the Review of Particle Physics changed over the editions.", "PDG 2026"),
@@ -36,10 +37,13 @@ APPS = [
 
 # The apps to look around in more than to work with. The home page lists them by themselves, after the others,
 # and leaves them off its map
-GALLERY = ("s-process", "particle-flora", "pdg-playbill", "particle-pins")
+GALLERY = ("s-process", "capture-skyline", "particle-flora", "pdg-playbill", "particle-pins")
 
 # What a visitor may look for inside an app: (title as the app has it, one line, where it is in the app, other words for it)
 VIEWS = {
+    "neutron-captures": [
+        ("Spectrum", "Capture γ rays of a material or a nuclide, with the level scheme of each.", "", "cascade coincidence prompt gamma"),
+        ("Find a line", "The isotopes whose capture γ rays fit your peaks.", "v=find", "identify peak unknown")],
     "chart-of-nuclides": [
         ("γ lines", "The strongest γ rays of each nuclide in its square.", "l=gamma", ""),
         ("Neutrons", "Capture and fission cross sections, separation energies and fission yields in the squares.", "l=neutron", ""),

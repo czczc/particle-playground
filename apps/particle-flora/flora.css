@@ -31,7 +31,7 @@ a { color: inherit; text-decoration-color: var(--rule); text-underline-offset: .
 a:hover { text-decoration-color: var(--red); }
 :focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
 h1, h2 { font-weight: 400; margin: 0; }
-sub, sup { font-size: .68em; line-height: 0; font-family: var(--text); font-variant-numeric: lining-nums; }
+sub, sup { font-size: max(0.75em, 10px); line-height: 0; font-family: var(--text); font-variant-numeric: lining-nums; }
 .tt { font-family: ui-monospace, Menlo, monospace; font-size: .86em; }
 
 /* particle names */

@@ -274,7 +274,7 @@
     cx.beginPath(); cx.moveTo(xs[0], yv(0, cum[0])); for (let i = 1; i < n; i++) cx.lineTo(xs[i], yv(i, cum[i]));
     cx.strokeStyle = INK; cx.lineWidth = 2; cx.lineJoin = 'round'; cx.stroke();
     if (other) { cx.beginPath(); for (let i = 0; i < n; i++) cx.lineTo(xs[i], sc.y(other[i])); cx.strokeStyle = OTHER; cx.lineWidth = 1.8; cx.stroke(); }
-    cx.font = '700 14px "Source Sans 3", sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    cx.font = '700 14px Raised, "Source Sans 3", sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
     for (const b of boxes) { cx.fillStyle = lum(b.col) > 0.5 ? INK : '#fff8e6'; cx.fillText(b.t, b.x, b.y + 1); }
   }
   const lum = (hex) => { const v = parseInt(hex.slice(1), 16); return (0.299 * (v >> 16) + 0.587 * (v >> 8 & 255) + 0.114 * (v & 255)) / 255; };
@@ -327,32 +327,32 @@
   function axes(sc) {
     // the ground: energy scale and the key to the colours
     cx.fillStyle = INK; cx.fillRect(0, G.yBase, G.w, G.h - G.yBase);
-    cx.fillStyle = PAPER; cx.font = '600 15px "Source Sans 3", sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'top';
+    cx.fillStyle = PAPER; cx.font = '600 15px Raised, "Source Sans 3", sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'top';
     for (let e = 0; e <= 10; e++) { const x = xOf(e * 1000); cx.fillRect(x - 1, G.yBase, 2, 7); if (G.w > 560 || e % 2 === 0) cx.fillText(String(e), x, G.yBase + 9); }
-    cx.font = '400 14px "Source Sans 3", sans-serif'; cx.fillStyle = 'rgba(244,234,210,.8)';
+    cx.font = '400 14px Raised, "Source Sans 3", sans-serif'; cx.fillStyle = 'rgba(244,234,210,.8)';
     cx.fillText((S.view === 'det' && blur ? 'reconstructed ' : '') + 'antineutrino energy, MeV', xOf(5000), G.yBase + 29);
     // the threshold
     const xt = xOf(IBD_THR);
     cx.setLineDash([3, 4]); cx.strokeStyle = INK; cx.lineWidth = 1.5; cx.beginPath(); cx.moveTo(xt, G.yTop - 24); cx.lineTo(xt, G.yBase); cx.stroke(); cx.setLineDash([]);
-    cx.fillStyle = INK; cx.textAlign = 'left'; cx.textBaseline = 'bottom'; cx.font = '600 13.5px "Source Sans 3", sans-serif';
+    cx.fillStyle = INK; cx.textAlign = 'left'; cx.textBaseline = 'bottom'; cx.font = '600 13.5px Raised, "Source Sans 3", sans-serif';
     cx.fillText('1.806 MeV inverse beta decay threshold', xt + 6, G.yTop - 8);
     // the height scale
-    cx.textAlign = 'right'; cx.textBaseline = 'middle'; cx.font = '600 13px "Source Sans 3", sans-serif';
+    cx.textAlign = 'right'; cx.textBaseline = 'middle'; cx.font = '600 13px Raised, "Source Sans 3", sans-serif';
     const tick = (y, t) => { cx.fillStyle = INK; cx.fillRect(G.x0 - 6, y - 0.75, 6, 1.5); cx.fillText(t, G.x0 - 9, y); };
     if (S.view === 'share') [0, 0.25, 0.5, 0.75, 1].forEach((u) => tick(sc.y(u), Math.round(u * 100) + '%'));
     else if (S.view === 'log') for (let d = sc.bot + 1; d <= sc.top; d++) tick(sc.y(Math.pow(10, d)), d === 0 ? '1' : d === 1 ? '10' : '10' + String(d).replace('-', '⁻').replace(/\d/g, (c) => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c]));
     else { const step = niceStep(sc.max / 4); for (let u = 0; u <= sc.max * 0.96; u += step) tick(sc.y(u), String(+u.toPrecision(3))); }
-    if (sc.unit) { cx.save(); cx.translate(13, (G.yTop + G.yBase) / 2); cx.rotate(-Math.PI / 2); cx.textAlign = 'center'; cx.font = '400 13px "Source Sans 3", sans-serif'; cx.fillStyle = INK; cx.fillText(sc.unit, 0, 0); cx.restore(); }
+    if (sc.unit) { cx.save(); cx.translate(13, (G.yTop + G.yBase) / 2); cx.rotate(-Math.PI / 2); cx.textAlign = 'center'; cx.font = '400 13px Raised, "Source Sans 3", sans-serif'; cx.fillStyle = INK; cx.fillText(sc.unit, 0, 0); cx.restore(); }
     legend();
   }
   const narrow = () => G.w < 700;
   const niceStep = (v) => { const p = Math.pow(10, Math.floor(Math.log10(v))), m = v / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; };
   function legend() {
     const y = G.yBase + (narrow() ? 70 : 52), h = 16, x0 = G.x0, w = narrow() ? G.w - x0 - 16 : Math.max(150, Math.min(470, G.w - 470));
-    cx.textBaseline = 'top'; cx.textAlign = 'left'; cx.font = '400 13px "Source Sans 3", sans-serif'; cx.fillStyle = 'rgba(244,234,210,.85)';
+    cx.textBaseline = 'top'; cx.textAlign = 'left'; cx.font = '400 13px Raised, "Source Sans 3", sans-serif'; cx.fillStyle = 'rgba(244,234,210,.85)';
     if (S.layers === 'parent') {
       const L = parents().layers.slice().reverse(), per = narrow() ? 6 : 9, cw2 = Math.min(62, (G.w - x0 - (narrow() ? 10 : 330)) / per);
-      cx.font = '600 13px "Source Sans 3", sans-serif'; cx.textBaseline = 'middle';
+      cx.font = '600 13px Raised, "Source Sans 3", sans-serif'; cx.textBaseline = 'middle';
       L.forEach((l, j) => {
         const gx = x0 + (j % per) * cw2, gy = y + 6 + Math.floor(j / per) * 19;
         cx.fillStyle = l.col; cx.fillRect(gx, gy - 6, 11, 11); cx.strokeStyle = PAPER; cx.lineWidth = 0.75; cx.strokeRect(gx, gy - 6, 11, 11);
@@ -387,7 +387,7 @@
         for (let e = 0; e < n; e++) { const y = yv(e); cx.lineTo(xOf((e + 0.5) * DE), y); if (y < py) { py = y; pe = e; } }
         cx.lineTo(xOf((n - 0.5) * DE), G.yBase); cx.closePath();
         cx.fillStyle = 'rgba(255,255,255,.42)'; cx.fill(); cx.strokeStyle = INK; cx.lineWidth = 3.5; cx.stroke(); cx.strokeStyle = '#fffdf5'; cx.lineWidth = 1.6; cx.stroke();
-        cx.font = '700 15px "Source Sans 3", sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'bottom';
+        cx.font = '700 15px Raised, "Source Sans 3", sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'bottom';
         const t = M.nuc[i].label, tw = cx.measureText(t).width + 10, tx = Math.min(G.x1 - tw / 2, Math.max(G.x0 + tw / 2, xOf((pe + 0.5) * DE)));
         cx.fillStyle = INK; cx.fillRect(tx - tw / 2, py - 25, tw, 21); cx.fillStyle = PAPER; cx.fillText(t, tx, py - 6);
       }
@@ -396,7 +396,7 @@
     for (const g of P.grains) {
       const x = xOf(g.e), s = g.slow ? 7 : 3.5;
       cx.fillStyle = g.col; cx.fillRect(x - s / 2, g.y - s / 2, s, s); cx.strokeStyle = 'rgba(28,42,51,.7)'; cx.lineWidth = 0.75; cx.strokeRect(x - s / 2, g.y - s / 2, s, s);
-      if (g.lab) { cx.font = '700 13.5px "Source Sans 3", sans-serif'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillStyle = INK; cx.fillText(g.lab, x + 7, g.y); }
+      if (g.lab) { cx.font = '700 13.5px Raised, "Source Sans 3", sans-serif'; cx.textAlign = 'left'; cx.textBaseline = 'middle'; cx.fillStyle = INK; cx.fillText(g.lab, x + 7, g.y); }
     }
     if (hover) { cx.fillStyle = 'rgba(28,42,51,.75)'; cx.fillRect(xOf(hover.e) - 0.5, G.yTop - 8, 1, G.yBase - G.yTop + 8); }
   }
@@ -560,7 +560,7 @@
       for (let e = 0; e < Math.min(NX, M.top[i]); e++) g.lineTo((e + 0.5) / NX * w, h - 8 - (M.spec[o + e] / max) * (h - 44));
       g.lineTo(Math.min(NX, M.top[i]) / NX * w, h); g.closePath(); g.fill(); g.strokeStyle = INK; g.lineWidth = 3; g.stroke();
       g.fillStyle = INK; for (const b of n.b) g.fillRect(b[0] / XMAX * w - 1, 0, 2, 8 + 22 * Math.sqrt(Math.min(1, b[1])));
-      g.font = '600 26px "Source Sans 3", sans-serif'; g.textBaseline = 'bottom';
+      g.font = '600 26px Raised, "Source Sans 3", sans-serif'; g.textBaseline = 'bottom';
       for (let e = 1; e < 10; e++) { g.fillRect(e / 10 * w - 1, h - 10, 2, 10); g.fillText(String(e), e / 10 * w + 6, h - 2); }
       g.textAlign = 'right'; g.textBaseline = 'top'; g.fillText('peak ' + sig(max / (DE / 1000), 3) + ' per MeV', w - 10, 40);
     }

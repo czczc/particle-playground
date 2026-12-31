@@ -1,6 +1,6 @@
 :root {
   --felt: #6a74b4; --ink: #23233f; --card: #fbf3df; --rule: #dccfae; --red: #b93322; --yellow: #f6cf4f; --soft: #5d5873;
-  --body: Commissioner, "Helvetica Neue", Arial, sans-serif; --big: "Bowlby One", Impact, sans-serif;
+  --body: Raised, Commissioner, "Helvetica Neue", Arial, sans-serif; --big: "Bowlby One", Impact, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: var(--felt); color: var(--ink); font: 15px/1.45 var(--body); }
@@ -14,7 +14,7 @@ button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--red); outline-offset: 2px; }
 i { font-style: normal; }
-sub, sup { font-size: .68em; line-height: 0; }
+sub, sup { font-size: max(0.75em, 10px); line-height: 0; }
 
 header { position: fixed; left: 84px; right: 336px; top: 14px; display: flex; align-items: center; gap: 12px 22px; flex-wrap: wrap; pointer-events: none; }
 header > * { pointer-events: auto; }

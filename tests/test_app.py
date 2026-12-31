@@ -5,6 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from playground.app import app
+from playground.apps import HERE as APPS
 from playground.data import APPDATA, DATA, NUCLEAR, PDG, connect
 
 client = TestClient(app, follow_redirects=False)
@@ -222,7 +223,7 @@ def test_apps_are_served_here():
     assert client.get("/no-such-app/").status_code == 404
 
 
-@pytest.mark.parametrize("folder", ["chart-of-nuclides", "nuclide-trends", "double-beta", "detector-response", "kinematics", "activity"])
+@pytest.mark.parametrize("folder", ["chart-of-nuclides", "nuclide-trends", "double-beta", "detector-response", "kinematics", "activity", "neutron-captures"])
 def test_a_page_has_what_its_script_asks_for(folder):
     """These pages are drawn by their scripts: every element the script looks up by its id is on the page."""
     from playground.apps import HERE
@@ -823,7 +824,7 @@ def test_the_neutrino_and_quark_pages_have_their_mixing():
 @built
 def test_search_finds_the_apps():
     ask = lambda q: [(x["kind"], x["label"], x["url"]) for x in client.get("/api/suggest", params={"q": q}).json()]
-    assert ask("neutron capture")[0] == ("app", "Neutron Captures", "/capture-skyline/") and ask("garden")[0] == ("app", "Particle Garden", "/particle-flora/")
+    assert ask("neutron capture")[0] == ("app", "Neutron Captures", "/neutron-captures/") and ask("garden")[0] == ("app", "Particle Garden", "/particle-flora/")
     assert ask("s-process") == [("app", "The s-process", "/s-process/")]
     assert not [x for q in ("K", "pi", "cs", "argon", "the") for x in ask(q) if x[0] == "app"]
     found = lambda q: [(x["title"], x["named"]) for x in client.get("/api/search", params={"q": q}).json()["apps"]]
@@ -897,7 +898,7 @@ def test_double_beta_decay_has_the_reviews_measurements_and_the_natural_lines():
 
 def test_the_plain_headers_are_one():
     """The apps with a plain header have the shared one, the name first and the way back to the site last."""
-    for folder in ("chart-of-nuclides", "nuclide-trends", "decay-chains", "double-beta", "neutrino-cross-sections", "hadron-cross-sections", "stopping-power", "shielding", "detector-response", "kinematics", "activity"):
+    for folder in ("chart-of-nuclides", "nuclide-trends", "decay-chains", "double-beta", "neutrino-cross-sections", "hadron-cross-sections", "stopping-power", "shielding", "detector-response", "kinematics", "activity", "neutron-captures"):
         page = client.get(f"/{folder}/").text
         header = re.search(r'<header class="app-header.*?</header>', page, re.S)[0]
         assert re.match(r"<header[^>]*>\s*<h1>", header) and header.rstrip().endswith('<a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>\n</header>'), folder
@@ -969,6 +970,23 @@ def test_activity_gets_cross_sections_decays_and_materials():
 
 
 @apps_built
+def test_neutron_captures_has_its_materials_and_the_links_to_it():
+    data = client.get("/api/neutron-captures/data").json()
+    mats = {m[0]: m for m in data["mat"]}
+    assert data["cc"]["156GD_155GD-N-G-E-TH"] and 3.88 in data["cc"]["156GD_155GD-N-G-E-TH"].values()
+    assert set(data["continuum"]) == {"155Gd", "157Gd"} and data["continuum"]["157Gd"]["facts"]["separation"] == pytest.approx(7.9375, abs=1e-3)
+    assert data["sn"]["40Ar"] == pytest.approx(6098.9, abs=0.1) and data["sn"]["1H"] == pytest.approx(2224.6, abs=0.1) and len(data["sn"]) > 280
+    assert data["sigma"]["207Pb"] == pytest.approx(0.712, abs=0.01)
+    assert mats["water_liquid"][1] == "Liquid water" and dict(p[:2] for p in mats["water_liquid"][4])["O"] == pytest.approx(0.888, abs=1e-3) and "technetium_Tc" not in mats
+    assert client.get("/api/nuclide/Ar-40").json()["links"]["Neutron Captures"] == "/neutron-captures/#t=40Ar"
+    page = client.get("/material/argon_liquid").text
+    assert 'href="/neutron-captures/#t=argon_liquid"' in page
+    tc = client.get("/material/technetium_Tc").text                              # no isotope in nature: nothing to capture or activate
+    assert "/neutron-captures/#" not in tc and "/activity/#" not in tc and "/stopping-power/#m=technetium_Tc" in tc
+    assert "Capture Skyline" in client.get("/capture-skyline/").text
+
+
+@apps_built
 def test_activity_gets_what_muons_make():
     d = client.get("/api/activity/data").json()
     assert set(d["muons"]) == {"ls", "water", "argon", "xenon", "germanium"} and len(d["sites"]) == 10
@@ -982,7 +1000,7 @@ def test_activity_gets_what_muons_make():
 
 def test_the_notes_of_an_app_are_in_a_dialog():
     """What an app says about itself opens from its header, so that the app itself fits the window."""
-    for folder, dialogs in {"detector-response": ["about"], "kinematics": ["about"], "activity": ["about"], "shielding": ["about"], "stopping-power": ["values", "about"], "neutrino-cross-sections": ["about"], "hadron-cross-sections": ["points", "about"]}.items():
+    for folder, dialogs in {"detector-response": ["about"], "kinematics": ["about"], "activity": ["about"], "neutron-captures": ["about"], "shielding": ["about"], "stopping-power": ["values", "about"], "neutrino-cross-sections": ["about"], "hadron-cross-sections": ["points", "about"]}.items():
         page = client.get(f"/{folder}/").text
         header = re.search(r'<header class="app-header.*?</header>', page, re.S)[0]
         assert re.findall(r'command="show-modal" commandfor="(\w+)"', header) == dialogs, folder
@@ -1022,3 +1040,14 @@ def test_a_decay_scheme_accounts_for_every_decay():
         for d in client.get(f"/api/nuclide/{n}").json()["decays"]:
             assert not d["scheme"] or d["scheme"]["relative"] or all(float(g["electrons"] or 0) <= 103 for g in d["scheme"]["gammas"] if "×" not in g["electrons"]), n
     assert "<th>Conversion electrons</th>" in client.get("/nuclide/Cs-137").text
+
+
+def test_raised_digits_come_with_all_pages():
+    """The larger superscripts of static/raised.css, which the site's pages and the apps load by one of two style sheets."""
+    for sheet in ("site.css", "home-link.css"):
+        assert client.get(f"/static/{sheet}").text.startswith('@import url("raised.css");')
+    css = client.get("/static/raised.css").text
+    for font in re.findall(r'url\("([^"]+)"\)', css):
+        assert client.get(f"/static/{font}").content[:4] == b"wOF2"
+    assert "SIL OPEN FONT LICENSE" in client.get("/static/raised-LICENSE.txt").text
+    assert all("home-link.css" in page.read_text() for page in APPS.glob("*/index.html"))

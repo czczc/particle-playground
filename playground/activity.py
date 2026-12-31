@@ -34,6 +34,5 @@ def data(con: sqlite3.Connection, nuclear: sqlite3.Connection) -> dict:
         "lib81": info["lib81"], "others": json.loads(info["others"]), "sym": symbol, "iso": iso, "xs": xs,
         "st": {r["name"]: [r["z"], r["n"], r["state"], r["half_life"], json.loads(r["ways"]), json.loads(r["gammas"]), r["positrons"], r["isomer"] and json.loads(r["isomer"])]
                for r in con.execute("SELECT * FROM activity_state ORDER BY z, n, state")},
-        "mat": [[m["name"], materials.sentence(m["title"]), m["formula"], m["density"], [[symbol[p["z"]], round(p["w"], 6), *([p["isotope"]] if "isotope" in p else [])] for p in m["parts"]]]
-                for _, rows in materials.everything() for m in (materials.materials()[x["name"]] for x in rows) if all(symbol[p["z"]] in iso for p in m["parts"])],
+        "mat": materials.mixtures(),
     }

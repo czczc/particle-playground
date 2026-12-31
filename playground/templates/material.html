@@ -42,7 +42,7 @@
   <h2 id="made">Composition</h2>
   <div class="table-wrap" tabindex="0" role="region" aria-labelledby="c-made">
   <table>
-    <caption id="c-made">{% if recipe %}From the recipe{% else %}From the PDG{% endif %}</caption>
+    <caption id="c-made">{% if recipe or x.made %}From the recipe{% else %}From the PDG{% endif %}</caption>
     <thead><tr><th>Element</th><th>Mass, %</th><th>Atoms, %</th></tr></thead>
     <tbody>
     {% for p in x.parts %}
@@ -51,6 +51,7 @@
     </tbody>
   </table>
   </div>
+  {% if x.made %}<p>{% if x.source %}The recipe is that of <a href="{{ x.source[1] }}">{{ x.source[0] }}</a>. {% endif %}<a href="{{ root }}/material/own?{{ x.made }}#recipe">Change the recipe</a></p>{% endif %}
 </section>
 
 {% if x.neutrons %}
@@ -75,7 +76,7 @@
 <section aria-labelledby="charged">
   <h2 id="charged">Charged particles</h2>
   <dl class="pairs wide">
-    <div><dt>Mean excitation energy</dt><dd>{{ "%g"|format(x.i_ev) }} eV</dd></div>
+    <div><dt>Mean excitation energy</dt><dd>{{ "%.4g"|format(x.i_ev) }} eV</dd></div>
     <div><dt>Z/A</dt><dd>{{ "%.5g"|format(x.z_over_a) }} mol/g</dd></div>
     {% if x.muon_critical %}<div><dt>Critical energy of a muon</dt><dd>{{ "%.4g"|format(x.muon_critical) }} GeV</dd></div>{% endif %}
   </dl>
@@ -90,7 +91,7 @@
     </tbody>
   </table>
   </div>
-  {% if recipe %}<p class="source">All values are calculated here from the recipe. The mean excitation energy is {% if recipe.i %}the one given{% else %}from Bragg’s rule as ICRU Report 37 extends it{% endif %}, and the density effect follows Sternheimer and Peierls. Muons and protons have no radiative loss here, so muon ranges end at 1 GeV. For materials that the PDG lists, minimum ionization and ranges made this way agree with its tables within about 3%.</p>
+  {% if recipe or x.made %}<p class="source">All values are calculated here from the recipe. The mean excitation energy is {% if recipe and recipe.i %}the one given{% else %}from Bragg’s rule as ICRU Report 37 extends it{% endif %}, and the density effect follows Sternheimer and Peierls. Muons and protons have no radiative loss here, so muon ranges end at 1 GeV. For materials that the PDG lists, minimum ionization and ranges made this way agree with its tables within about 3%.</p>
   {% else %}<p class="source">Density, excitation energy, minimum ionization{% if x.muon_critical %}, muon ranges and the muon's critical energy{% endif %} are from the PDG. The radiation length (Tsai's formula), the electron's critical energy (Rossi's definition), the Molière radius and the other ranges are calculated here.</p>{% endif %}
 </section>
 </div>

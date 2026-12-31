@@ -56,7 +56,7 @@ function drawStrip() {
     rows[r] = a + fw;
     const y = 12 + r * rh;
     o += el('g', at, line(x, y, x, base, { 'stroke-width': on ? 3 : 1.5 }) + el('rect', { x: a, y, width: fw, height: rh - 4, fill: on ? 'var(--ink)' : '#fff', stroke: 'var(--ink)', 'stroke-width': 1.5, class: 'flag' })
-      + el('rect', { x: a, y: y + rh - 8, width: fw * i.ab / 100, height: 4, fill: on ? 'var(--mark)' : 'var(--ink)' }) + el('text', { x: a + 6, y: y + 15, class: 'c', style: `fill:${on ? '#fff' : 'var(--ink)'}` }, nice(i.id)));
+      + el('rect', { x: a, y: y + rh - 8, width: fw * i.ab / 100, height: 4, fill: on ? 'var(--mark)' : 'var(--ink)' }) + el('text', { x: a + 6, y: y + 16.5, class: 'c', style: `fill:${on ? '#fff' : 'var(--ink)'}` }, nice(i.id)));
   }
   svg.innerHTML = o;
 }

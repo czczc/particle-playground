@@ -4,7 +4,7 @@
 *, ::before, ::after { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 html, body { margin: 0; height: 100%; }
-body { display: flex; flex-direction: column; background: #fff; color: var(--ink); font: 15.5px/1.35 "Public Sans", system-ui, sans-serif; overflow-x: clip; -webkit-text-size-adjust: 100%; }
+body { display: flex; flex-direction: column; background: #fff; color: var(--ink); font: 15.5px/1.35 Raised, "Public Sans", system-ui, sans-serif; overflow-x: clip; -webkit-text-size-adjust: 100%; }
 h1 { font-weight: 800; letter-spacing: -0.02em; }
 button, input, select { font: inherit; color: inherit; } button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--blue); outline-offset: 1px; }

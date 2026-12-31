@@ -22,6 +22,8 @@ BUILDS = {
     "capture-skyline": [*PYTHON, "tools/bake_levels.py", NUCLEAR, APPDATA],
     "chart-of-nuclides": [*PYTHON, "tools/bake.py", NUCLEAR, APPDATA],  # after decay-chains and capture-skyline, whose data it reads
     "reactor-antineutrinos": [[*PYTHON, "tools/bake.py", NUCLEAR, RAW], ["node", "tools/fit.mjs", RAW], [*PYTHON, "tools/tables.py", APPDATA]],
+    # the unlisted part of a capture on gadolinium; after capture-skyline, whose schemes it reads
+    "neutron-captures": [*PYTHON, "tools/continuum.py", NUCLEAR, APPDATA],
     # the two cross-section apps read Los Alamos's tables themselves (`fetch lib81`), and the chart's tables for names
     "neutron-in-matter": [*PYTHON, "tools/bake.py", DATA / "raw" / "lib81", NUCLEAR, APPDATA],
     "s-process": [*PYTHON, "tools/bake.py", DATA / "raw" / "lib81", APPDATA, DATA / "raw" / "arxiv" / "lodders.txt", DATA / "raw" / "arxiv" / "pritychenko.txt"],

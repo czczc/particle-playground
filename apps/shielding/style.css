@@ -17,10 +17,10 @@
   /* the curves' colours, in a fixed order; checked together on both papers */
   --s1: light-dark(#257de0, #338ced); --s2: light-dark(#f47230, #e76624); --s3: light-dark(#00b894, #00a888); --s4: light-dark(#f2a600, #d28e05);
   --s5: light-dark(#ee7fac, #e24d8b); --s6: light-dark(#008a17, #0aac23);
-  --text: "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
-  --head: "Barlow Condensed", "Barlow", system-ui, sans-serif;
+  --text: Raised, "Barlow", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --head: Raised, "Barlow Condensed", "Barlow", system-ui, sans-serif;
   --stencil: "Saira Stencil One", "Barlow Condensed", Impact, sans-serif;
-  --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  --mono: Raised, "JetBrains Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
