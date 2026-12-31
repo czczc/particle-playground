@@ -11,6 +11,7 @@
   --rule: light-dark(#d8cc9f, #3b3524);
   --mark: light-dark(#97106f, #f2c230);           /* controls, links, legends: the trefoil's magenta by day, the sign's yellow by night */
   --bad: light-dark(#a4262c, #ff9d9d);
+  --accent: var(--mark); --field: var(--band);
   --sign: #f4c20d;                                /* the placard */
   --sign-ink: #15120a;
   --sign-magenta: #a3107a;
@@ -67,11 +68,11 @@ legend { font: 700 0.95rem/1.2 var(--head); letter-spacing: 0.14em; text-transfo
 label { display: inline-block; }
 fieldset > label { display: block; margin-block: 0.3rem 0.2rem; }
 input:not([type]), select, button {
-  font: inherit; color: var(--ink); background: var(--band); border: 1px solid var(--muted); border-radius: 0.3rem; padding: 0.35rem 0.55rem; max-inline-size: 100%;
+  font: inherit; color: var(--ink); background: var(--field); border: 1.5px solid var(--edge); border-radius: 5px; min-block-size: 34px; padding: 2px 9px; max-inline-size: 100%;
 }
 input:not([type]) { font-family: var(--mono); font-size: 0.92rem; }
 input[type="radio"], progress { accent-color: var(--mark); }
-button { cursor: pointer; background: var(--ink); color: var(--paper); border-color: var(--ink); font-weight: 600; }
+button { cursor: pointer; font-weight: 600; } button:hover:not(:disabled) { background: var(--tint); }
 button:disabled { opacity: 0.45; cursor: default; }
 :is(input, select, button, summary, svg, .scroll):focus-visible { outline: 3px solid var(--mark); outline-offset: 2px; }
 [aria-invalid="true"] { border-color: var(--bad); border-width: 2px; }
@@ -91,7 +92,7 @@ progress { display: block; inline-size: 100%; block-size: 0.9rem; }
 .layers .own { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 0.35rem 0.5rem; align-items: center; }
 .layers .own input.formula { flex: 1 1 8rem; min-inline-size: 0; }
 .layers .own input.density { inline-size: 4.6rem; }
-.layers button { padding: 0.2rem 0.55rem; background: none; color: var(--ink); border-color: var(--muted); font-weight: 400; }
+.layers button { background: none; font-weight: 400; }
 /* the layer's number, with a grip of six dots to drag it by */
 .layers .grip { align-self: start; display: flex; align-items: center; gap: 0.35rem; block-size: 2.1rem; padding: 0 0.1rem; border: 0; border-radius: 0.25rem; background: none; font: 700 1.1rem/1 var(--head); color: var(--mark);
   cursor: grab; touch-action: none; -webkit-user-select: none; user-select: none; }

@@ -3,7 +3,7 @@
 :root {
   color-scheme: light;
   --ink: #17303b; --muted: #4c666f; --paper: #f3f8f7; --tank: #d5eceb; --rule: #c3d5d4; --in: #c43f19; --out: #1f6fb2;
-  --beta: #e4572e; --gamma: #1f6fb2; --alpha: #9a6a00; --recoil: #d9480f; --late: #6a45b8; --path: #7d929a;
+  --beta: #e4572e; --gamma: #1f6fb2; --alpha: #9a6a00; --recoil: #d9480f; --late: #6a45b8; --accent: #12857f; --edge: var(--ink); --path: #7d929a;
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font: 15px/1.4 Raised, Figtree, "Helvetica Neue", Arial, sans-serif; }
@@ -13,12 +13,10 @@ small { font-weight: 400; font-size: 13px; color: var(--muted); }
 sup { font-size: max(0.75em, 10px); line-height: 0; }
 [hidden] { display: none !important; }
 button, input, select { font: inherit; color: inherit; }
-button, input:not([type=range], [type=checkbox]), select { border: 1.5px solid var(--ink); border-radius: 0; background: #fff; min-height: 32px; padding: 2px 9px; font-weight: 600; }
+button, input:not([type=range], [type=checkbox]), select { border: 1.5px solid var(--edge); border-radius: 5px; background: #fff; min-height: 34px; padding: 2px 9px; font-weight: 600; }
 button { cursor: pointer; } button:hover { background: var(--tank); }
 :focus-visible { outline: 2.5px solid var(--in); outline-offset: 2px; }
 input[type=range], input[type=checkbox] { accent-color: var(--ink); }
-.seg { display: flex; } .seg button + button { border-left: 0; }
-.seg button[aria-pressed=true], #presets button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 
 .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 24px; border-bottom: 1px solid var(--rule); }
 .bar label { font-weight: 700; margin-right: 7px; white-space: nowrap; }
@@ -26,9 +24,9 @@ input[type=range], input[type=checkbox] { accent-color: var(--ink); }
 #source { position: relative; display: flex; align-items: center; } #q { width: 6.4rem; }
 #q-note { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; margin: 0; padding: 3px 9px; white-space: nowrap; background: #fff; border: 1.5px solid var(--in); color: var(--in); font-weight: 600; } #q-note:empty { display: none; }
 .suggest { position: absolute; z-index: 6; top: calc(100% + 3px); left: 0; width: 16rem; margin: 0; padding: 0; list-style: none; background: #fff; border: 1.5px solid var(--ink); }
-.suggest button { display: flex; justify-content: space-between; width: 100%; border: 0 !important; text-align: left; } .suggest span + span { font-weight: 400; font-size: 13px; }
+.suggest button { display: flex; justify-content: space-between; width: 100%; border: 0 !important; border-radius: 0; text-align: left; } .suggest span + span { font-weight: 400; font-size: 13px; }
 .visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-#presets { display: flex; gap: 3px; } #presets button { padding: 2px 6px; border-width: 1px; font-size: 14px; }
+#presets { flex-wrap: nowrap; gap: 4px; } #presets button { padding: 2px 7px; font-size: 14px; font-weight: 600; }
 .size input { width: 4.4rem; } #sigma { width: 4.1rem; } #det { width: 10.2rem; } .size input { margin-inline: 0 5px; } .size input + input { margin-left: 5px; } #sigma { margin-right: 5px; }
 .gate input { width: 6rem; } #gate-out { width: 3.9rem; margin-left: 8px; font-weight: 700; }
 #wait { margin: 0; padding: 0 24px; font-weight: 600; } #wait:empty { display: none; }
@@ -43,7 +41,7 @@ figure svg, .plot svg { display: block; width: 100%; height: 100%; }
 .ledger { display: flex; flex-direction: column; padding: 11px 18px; overflow: auto; font-size: 14.5px; } .ledger table { width: 100%; border-collapse: collapse; margin-bottom: 11px; }
 .ledger td { padding: 3px 0; border-bottom: 1px solid var(--rule); } .ledger td + td { text-align: right; font-weight: 700; white-space: nowrap; } .ledger .sum td { border: 0; font-weight: 800; }
 .ledger i, .key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; } .ledger p { margin: 0 0 9px; color: var(--muted); font-size: 13px; }
-.ledger .argon { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; } .argon button { min-height: 27px; padding: 0 8px; border-width: 1px; font-size: 13px; color: var(--ink); } .argon button[aria-pressed=true] { color: var(--paper); }
+.ledger .argon { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; } .argon .seg button { min-block-size: 28px; padding: 0 8px; font-size: 13px; }
 .ledger .next { float: right; min-height: 25px; margin-top: -3px; padding: 0 8px; font-size: 13px; } .fate { border-top: 1.5px solid var(--ink); padding-top: 3px; }
 .ledger .pages { margin: auto 0 0; padding-top: 6px; } .pages a { margin-left: 7px; color: var(--out); font-size: 14.5px; font-weight: 700; text-underline-offset: 3px; }
 .ledger td small { white-space: nowrap; font-size: 12.5px; }

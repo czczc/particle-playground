@@ -10,6 +10,7 @@
   --rule: light-dark(#cfc8b8, #353940);
   --lamp: light-dark(#8a4f06, #f0b04a);           /* the safelight: controls, links, the beam's line */
   --bad: light-dark(#a4262c, #ff9d9d);
+  --accent: var(--lamp); --field: var(--paper);
   --film: #0c0f11;
   --film-edge: #1b1f23;
   --film-ink: #d9d5c9;
@@ -61,12 +62,12 @@ h2 { font: 600 1.35rem/1.2 var(--head); margin: 0 0 0.2rem; }
 label { display: inline-block; }
 .tool > label:not(:has(input)) { font-weight: 600; }
 input:not([type]), textarea, select, button {
-  font: inherit; color: var(--ink); background: var(--band); border: 1px solid var(--rule); border-radius: 0.3rem; padding: 0.25rem 0.5rem;
+  font: inherit; color: var(--ink); background: var(--band); border: 1.5px solid var(--edge); border-radius: 5px; min-block-size: 34px; padding: 2px 8px;
 }
 input:not([type]), select { font-family: var(--mono); font-size: 0.95rem; }
 input[type="checkbox"], input[type="radio"], input[type="range"] { accent-color: var(--lamp); }
 textarea { inline-size: 100%; font-family: var(--mono); }
-button { cursor: pointer; background: var(--ink); color: var(--paper); border-color: var(--ink); }
+button { cursor: pointer; font-weight: 600; } button:hover { background: var(--tint); }
 :is(input, textarea, select, button, summary, svg, .scroll):focus-visible { outline: 2px solid var(--lamp); outline-offset: 2px; }
 [aria-invalid="true"] { border-color: var(--bad); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem 1.1rem; margin-block: 0.45rem; }
@@ -76,18 +77,10 @@ summary { cursor: pointer; }
 .options { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.3rem 1rem; }
 .options .row { margin-block: 0; }
 
-/* one of a few: radio buttons drawn as words, the chosen one underlined */
-.tabs { display: flex; flex-wrap: wrap; }
-.tabs label { position: relative; cursor: pointer; }
-.tabs input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.tabs span { display: block; padding: 0.25rem 0.6rem; border-block-end: 3px solid var(--rule); white-space: nowrap; }
-.tabs label:hover span { background: var(--band); }
-.tabs input:checked + span { border-color: var(--lamp); font-weight: 600; }
-.tabs input:focus-visible + span { outline: 2px solid var(--lamp); outline-offset: -2px; }
 
 /* a material of one's own, in a panel that drops from its button */
 .drop { position: relative; }
-.drop > summary { list-style: none; padding: 0.25rem 0.6rem; border: 1px solid var(--rule); border-radius: 0.3rem; }
+.drop > summary { display: flex; align-items: center; list-style: none; min-block-size: 34px; padding: 2px 12px; border: 1.5px solid var(--edge); border-radius: 5px; }
 .drop > summary::-webkit-details-marker { display: none; }
 .drop > summary:hover, .drop[open] > summary { background: var(--band); }
 .panel { position: absolute; z-index: 5; inset-block-start: calc(100% + 0.3rem); inset-inline-start: 0; inline-size: min(22rem, calc(100vw - 2rem)); padding: 0.8rem 1rem 1rem;
@@ -189,7 +182,7 @@ tbody th i.ring { background: none; border: 2px solid var(--c); }
   .film { block-size: 21rem; }
   #material { inline-size: 12rem; }
 }
-@media (pointer: coarse) { .tabs span, .chips label, .drop > summary, #material, #beam, #beam-unit, #field { min-block-size: 2.6rem; } .tabs span { padding-block: 0.6rem 0.4rem; } }
+@media (pointer: coarse) { .chips label, .drop > summary, #material, #beam, #beam-unit, #field { min-block-size: 2.6rem; } }
 @media (forced-colors: active) {
   .plot .curve, .legend svg line { stroke: CanvasText; }
   .plot .dot { fill: CanvasText; }

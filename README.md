@@ -127,6 +127,8 @@ its 12 largest modes. The tables below hold what they held, and work without it.
 `static/app-header.css` is the header of the twelve apps that have a plain one (Neutron Captures, Detector Response, Kinematics, Activity, Chart of Nuclides, Nuclide Trends, Decay Chains, Double Beta Decay, the two cross-section apps, Stopping Power, Shielding): the name at the left edge, what to look at beside it, tools and the way back to the site at the right end, 58 px high. The apps drawn as something else keep their own.
 What an app says about itself, and its long tables, are dialogs of the class `app-notes` in the same file, opened from the header by `command` and `commandfor` without a script, so that the app fits one window from 1280 × 720 up.
 
+`static/app-header.css` has the header and the controls that most apps share: tabs, switches, buttons. An app sets `--accent`, `--edge` and `--field` for
+its own colours. The apps that are pictures of something keep their own.
 `static/raised.css` has larger digits for superscripts and subscripts written as characters (¹⁵⁷Gd): put `Raised` before the font's name
 in a new app. `playground/build/raised.py` made its two files from Fira Sans (SIL Open Font License, `static/raised-LICENSE.txt`).
 `static/matter.js` draws the figure of an element's and of a material's page. `playground/materials.py` finds them and

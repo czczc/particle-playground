@@ -3,7 +3,7 @@
    Type: Fira Sans, which has the Greek and the bar over the p. Light only. */
 :root {
   color-scheme: light;
-  --ink: #2a2140; --muted: #665d78; --rule: #e0d7de; --mark: #b8322f;
+  --ink: #2a2140; --muted: #665d78; --rule: #e0d7de; --mark: #b8322f; --accent: #d9713f;
   --sky: #fbd9c4; --far: #c9657a; --near: #7c3560;
   --water: #bfe3e6; --wfar: #5a9fb5; --wnear: #2b6486;
   --sign: #fff3b8; --plate: #2b6486; --deep: #1d4b69; --grid: #dbe7ec;
@@ -26,21 +26,10 @@ h1 { font-weight: 700; letter-spacing: -0.01em; }
 .wait { padding: 1rem var(--side); }
 .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.2rem 1.5rem; padding: 0.5rem var(--side); }
 
-/* one of a few: radio buttons drawn as words, the chosen one filled */
-.set { display: flex; flex-wrap: wrap; }
-.set label { position: relative; cursor: pointer; }
-.set input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.set label > span { display: grid; align-items: center; min-block-size: 2rem; padding: 0.1rem 0.7rem; border-radius: 0.3rem; font-weight: 500; white-space: nowrap; }
-.set label:hover > span { background: #f4edf0; }
-.set input:checked + span { background: var(--ink); color: #fff; }
-.set input:focus-visible + span { outline: 2px solid var(--mark); outline-offset: 2px; }
-.set input:disabled { cursor: default; }
-.set input:disabled + span { color: #a9a2b3; background: none; }
-#views input:checked + span { background: none; color: inherit; box-shadow: inset 0 -3px var(--mark); border-radius: 0; font-weight: 700; }
 .dial { display: flex; align-items: center; gap: 0.7rem; font-weight: 500; white-space: nowrap; }
 .dial input { inline-size: 12rem; flex: 0 1 auto; block-size: 2rem; accent-color: var(--plate); margin: 0; }
 .dial output { min-inline-size: 5.5rem; font-variant-numeric: tabular-nums; }
-@media (pointer: coarse) { .set label > span, #nucleus { min-block-size: 2.75rem; } }
+@media (pointer: coarse) { #nucleus { min-block-size: 2.75rem; } }
 
 svg { display: block; inline-size: 100%; }
 svg text { font: 500 13px var(--text); fill: var(--ink); }
@@ -76,7 +65,7 @@ table { border-collapse: collapse; font-variant-numeric: tabular-nums; }
 .under { display: grid; grid-template-columns: 17rem repeat(2, minmax(0, 1fr)); gap: 0 1.6rem; padding: 0.7rem var(--side) 0; block-size: clamp(19rem, calc(54dvh - 3.4rem), 33rem); }
 .under.slow { grid-template-columns: 17rem repeat(3, minmax(0, 1fr)); }
 .pick { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem 0.5rem; font-size: 1.3rem; font-weight: 600; }
-#nucleus { font-size: 1.15rem; font-weight: 600; background: #fff; border: 1.5px solid var(--ink); border-radius: 0.3rem; padding: 0.15rem 0.4rem; }
+#nucleus { font-size: 1.15rem; font-weight: 600; background: #fff; border: 1.5px solid var(--edge); border-radius: 5px; min-block-size: 34px; padding: 0.15rem 0.4rem; }
 .small { font-size: 0.9rem; color: var(--muted); margin-block: 0.3rem; }
 #facts { inline-size: 100%; }
 #facts :is(th, td) { padding: 0.22rem 0; border-block-end: 1px solid var(--rule); font-weight: 400; text-align: start; }

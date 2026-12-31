@@ -3,7 +3,7 @@
    red ink, one over the other, above their ratio. Type: Barlow, with its condensed cut for names. Light only. */
 :root {
   color-scheme: light;
-  --ink: #1d2a33; --muted: #566670; --sky: #d9ecf5; --rule: #cfd8dd; --mark: #c8321f;
+  --ink: #1d2a33; --muted: #566670; --sky: #d9ecf5; --rule: #cfd8dd; --mark: #c8321f; --accent: #2f86b8;
   /* one colour a layer; the patterns over them are drawn in app.js */
   --qe: #f2c94c; --mec: #ef9a5b; --res: #d9788b; --dis: #7fb0cf; --coh: #8d79b8; --low: #f2c94c; --e: #4f9d8b; --gl: #c8321f;
   --ncel: #a9b59a; --ncin: #7f9184; --nuc: #c3b8a5;
@@ -25,18 +25,10 @@ svg:focus-visible { outline-offset: -2px; }
 
 h1 { font: 700 1.75rem/1.1 var(--name); }
 .wait { padding: 1rem var(--side); }
-.controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1.5rem; padding: 0.35rem var(--side); }
+.controls { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 1.5rem; padding: 7px var(--side); }
 
-/* one of a few: radio buttons drawn as words, the chosen one underlined */
-.set { display: flex; flex-wrap: wrap; align-items: center; }
-.set label { position: relative; cursor: pointer; }
-.set input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
-.set label > span { display: grid; align-items: center; min-block-size: 2.1rem; padding: 0.1rem 0.65rem; border-block-end: 3px solid transparent; font-weight: 500; white-space: nowrap; }
-.set label:hover > span { background: #eef4f7; }
-.set input:checked + span { border-color: var(--mark); font-weight: 700; }
-.set input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: -2px; }
 .nu { display: inline-block; }
-@media (pointer: coarse) { .set label > span, .side select, .ready button, .tools button { min-block-size: 2.75rem !important; } }
+@media (pointer: coarse) { .side select { min-block-size: 2.75rem !important; } }
 
 svg { display: block; inline-size: 100%; }
 svg text { font: 500 13px var(--text); fill: var(--ink); }
@@ -49,11 +41,8 @@ svg .halo { paint-order: stroke; stroke: #fff; stroke-width: 3.5px; stroke-linej
 /* ---- the section and its core ---- */
 .ground { display: grid; grid-template-columns: minmax(0, 1fr) 19rem; background: var(--sky); }
 .land { position: relative; }
-#section { block-size: clamp(24rem, calc(100dvh - 103px), 60rem); }
+#section { block-size: clamp(24rem, calc(100dvh - 107px), 60rem); }
 .tools { position: absolute; inset-block-start: 1.9rem; inset-inline-end: 0.7rem; display: flex; }
-.tools button { background: #fff; border: 1.5px solid var(--ink); border-radius: 0.2rem; padding: 0.15rem 0.6rem; font-weight: 500; font-size: 0.9rem; min-block-size: 1.8rem; }
-.set.small { background: #ffffffc0; font-size: 0.9rem; }
-.set.small label > span { min-block-size: 1.75rem; }
 aside { background: #fff; }
 .ground aside { display: flex; flex-direction: column; padding: 0.7rem max(1.5vw, 1rem) 0.4rem 1.1rem; }
 .ground h3 { font: 700 1.9rem/1 var(--name); }
@@ -64,11 +53,11 @@ aside { background: #fff; }
 .pair { display: grid; grid-template-columns: 1fr auto 1fr; }
 .side { display: flex; flex-wrap: wrap; align-items: center; gap: 0.3rem 0.9rem; padding: 0.4rem var(--side); color: #fff; }
 .side.one { background: var(--one); } .side.two { background: var(--two); }
-.side .set label > span { border: 0; border-radius: 0.2rem; font-size: 1.05rem; }
-.side .set label:hover > span { background: #ffffff30; }
-.side .set input:checked + span { background: #fff; color: var(--ink); }
-.side .set input:focus-visible + span { outline-color: #fff; outline-offset: 2px; }
-.side select { background: transparent; border: 1.5px solid #ffffffc0; border-radius: 0.2rem; padding: 0.2rem 0.5rem; font-weight: 600; min-block-size: 2.1rem; }
+.side .set > label > span { border-color: #ffffffc0; background: none; color: #fff; font-size: 1.05rem; }
+.side .set > label > input:hover + span { background: #ffffff30; }
+.side .set > label > input:checked + span { background: #fff !important; color: var(--ink); }
+.side .set > label > input:focus-visible + span { outline-color: #fff; outline-offset: 2px; }
+.side select { background: transparent; border: 1.5px solid #ffffffc0; border-radius: 5px; padding: 0.2rem 0.5rem; font-weight: 600; min-block-size: 34px; }
 .side select:focus-visible { outline-color: #fff; }
 .side option { color: #000; background: #fff; }
 #swap { border: 0; background: var(--ink); color: #fff; font-weight: 600; padding: 0.4rem 1rem; }
@@ -76,10 +65,8 @@ aside { background: #fff; }
 .bench { display: grid; grid-template-columns: minmax(0, 1fr) 18.5rem; gap: 1.5rem; padding-inline: var(--side); block-size: clamp(32rem, calc(100dvh - 7.2rem), 60rem); }
 .plots { display: grid; grid-template-rows: auto minmax(0, 1.25fr) minmax(0, 1fr); padding-block: 0.5rem 0.2rem; }
 .plots svg { block-size: 100%; }
-.ready { display: flex; flex-wrap: wrap; gap: 0.3rem; padding-block-end: 0.4rem; }
-.ready button { border: 0; border-radius: 0.2rem; background: #eef2f5; padding: 0.15rem 0.7rem; font-weight: 500; min-block-size: 1.9rem; }
-.ready button:hover { background: #dfe6eb; }
-.ready button[aria-pressed="true"] { background: #cfdae1; font-weight: 700; }
+.ready { padding-block-end: 0.4rem; }
+.set.small > label > span { min-block-size: 30px; padding-inline: 9px; font-size: 14.5px; }
 .bench aside { padding-block: 0.7rem; }
 #q { font: 700 4.6rem/0.95 var(--name); }
 #q-of { margin-block: 0.2rem 0.6rem; min-block-size: 2.9em; }

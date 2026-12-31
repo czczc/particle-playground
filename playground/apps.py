@@ -42,8 +42,11 @@ GALLERY = ("s-process", "capture-skyline", "particle-flora", "pdg-playbill", "pa
 # What a visitor may look for inside an app: (title as the app has it, one line, where it is in the app, other words for it)
 VIEWS = {
     "neutron-captures": [
-        ("Spectrum", "Capture γ rays of a material or a nuclide, with the level scheme of each.", "", "cascade coincidence prompt gamma"),
-        ("Find a line", "The isotopes whose capture γ rays fit your peaks.", "v=find", "identify peak unknown")],
+        ("Spectrum", "Capture γ rays of a material or a nuclide, with the level scheme of each.", "", "coincidence prompt gamma"),
+        ("In a detector", "The energy a detector sees of whole captures, with the peak where their γ rays add up.", "in=200-5", "sum peak total energy Cherenkov"),
+        ("Level scheme", "All levels and γ rays of a capture, how many γ rays it gives and its commonest decay paths.", "v=scheme", "cascade multiplicity"),
+        ("Find a line", "The isotopes whose capture γ rays fit your peaks.", "v=find", "identify peak unknown"),
+        ("Find a line in a detector", "The isotopes whose whole captures fit the peaks of a detector.", "v=find&in=scintillator_LAB-400-5", "identify sum peak unknown")],
     "chart-of-nuclides": [
         ("γ lines", "The strongest γ rays of each nuclide in its square.", "l=gamma", ""),
         ("Neutrons", "Capture and fission cross sections, separation energies and fission yields in the squares.", "l=neutron", ""),

@@ -3,21 +3,51 @@
      <header class="app-header"><h1>…</h1> … <a class="playground-home inline" href="../">Particle Playground</a></header>
    The first thing of the right-hand group has the class "right". Apps that are pictures of something (a chalkboard, a
    playbill, a pin board, a night sky) keep their own. Loaded after the app's style.css. In pixels, as the apps' own text
-   sizes differ. */
+   sizes differ.
+
+   The controls below have one form in all these apps and each app's own colours, which its :root sets:
+     --accent   the tint of what is chosen
+     --edge     outlines; from the ink if not set
+     --field    the ground of a control; white if not set
+   Classes: "seg" one of a few as buttons with aria-pressed, "set" and "tabs" the same as labels with radio buttons, "chips" the
+   same as buttons that stand apart, "tool" and "tools" buttons of the header, "act" a button that does something. */
+:where(:root) { --field: #fff; --edge: color-mix(in oklab, var(--ink) 60%, var(--field)); --accent: var(--ink); --tint: color-mix(in oklab, var(--accent) 26%, var(--field)); --hint: color-mix(in oklab, var(--accent) 7%, var(--field)); }
 .app-header { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 20px; min-block-size: 58px; margin: 0; padding: 6px 24px; border: 0; border-block-end: 2px solid; }
 .app-header h1 { font-size: 28px; line-height: 1.1; margin: 0; padding: 0; white-space: nowrap; }
 .app-header :is(.right, .playground-home) { margin-inline-start: auto; }
 .app-header .right ~ .playground-home { margin-inline-start: 0; }
 .app-header .playground-home { margin-inline-end: -13px; }      /* its name ends at the edge, its outline beyond */
 /* a button of the header, and the dialog it opens: what an app says about itself, out of the way of its one window */
-.app-header .tool { min-block-size: 34px; padding: 0 12px; border: 1.5px solid; border-radius: 0; background: none; color: inherit; font-weight: 600; font-size: 15px; }
-.app-header button.tool:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
-.app-header .tool + .tool { margin-inline-start: -8px; }
+.app-header .tool + .tool { margin-inline-start: -12px; }
 .app-header .tool ~ .playground-home { margin-inline-start: 0; }
-.app-notes { inline-size: min(56rem, 94vw); max-block-size: 88dvh; padding: 0 24px 20px; border: 2px solid; background: var(--paper, #fff); color: var(--ink); overscroll-behavior: contain; }
+.app-notes { inline-size: min(56rem, 94vw); max-block-size: 88dvh; padding: 0 24px 20px; border: 2px solid; border-radius: 6px; background: var(--paper, #fff); color: var(--ink); overscroll-behavior: contain; }
 .app-notes::backdrop { background: rgb(16 19 26 / 0.45); overflow: hidden; overscroll-behavior: contain; }
 .app-notes .top { position: sticky; inset-block-start: 0; z-index: 1; display: flex; align-items: center; justify-content: space-between; padding-block: 14px 10px; background: var(--paper, #fff); }
 .app-notes h2 { margin: 0; font-size: 24px; line-height: 1.1; }
-.app-notes .top button { min-block-size: 34px; padding: 0 14px; border: 1.5px solid; border-radius: 0; background: none; color: inherit; font-weight: 600; font-size: 15px; cursor: pointer; }
-.app-notes .top button:hover { background: color-mix(in srgb, currentColor 12%, transparent); }
-@media (max-width: 45rem) { .app-header { padding-inline: 16px; } }
+
+.seg, .set, .tabs { display: flex; flex-wrap: wrap; row-gap: 4px; }
+.chips, .tools { display: flex; flex-wrap: wrap; gap: 5px; } .tools { gap: 8px; }
+:is(.set, .tabs) > label { position: relative; cursor: pointer; }
+:is(.set, .tabs) > label > input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+:is(.seg, .chips, .tools) > button, :is(.set, .tabs) > label > span, .app-header .tool, .app-notes .top button, button.act {
+  box-sizing: border-box; min-block-size: 34px; padding: 0 12px; border: 1.5px solid var(--edge); border-radius: 5px;
+  background: var(--field); color: var(--ink); font-size: 15px; font-weight: 400; line-height: 31px; white-space: nowrap; text-align: center; text-decoration: none; cursor: pointer;
+}
+:is(.app-header .tool, .tools > button, .app-notes .top button, .act) { font-weight: 600; }
+:is(.set, .tabs) > label > span { display: block; }
+:is(.seg > button, :is(.set, .tabs) > label > span) { border-radius: 0; }
+:is(.seg > button:first-child, :is(.set, .tabs) > label:first-child > span) { border-start-start-radius: 5px; border-end-start-radius: 5px; }
+:is(.seg > button:last-child, :is(.set, .tabs) > label:last-child > span) { border-start-end-radius: 5px; border-end-end-radius: 5px; }
+:is(.seg > button, :is(.set, .tabs) > label):not(:first-child) { margin-inline-start: -1.5px; }          /* one line between two, and a whole outline where they wrap */
+:is(.seg, .chips, .tools) > button:hover:not(:disabled), :is(.set, .tabs) > label > input:not(:disabled):hover + span, :is(.app-header .tool, .app-notes .top button, button.act):hover:not(:disabled) { background: var(--hint); }
+:is(.seg, .chips) > button[aria-pressed="true"], :is(.set, .tabs) > label > input:checked + span { background: var(--tint) !important; font-weight: 600; }
+:is(.seg, .chips) > button:focus-visible, :is(.set, .tabs) > label > input:focus-visible + span { outline: 2.5px solid var(--ink); outline-offset: -4px; }
+:is(.set, .tabs) > label > input:disabled { cursor: default; } :is(.set, .tabs) > label > input:disabled + span { cursor: default; color: color-mix(in oklab, var(--ink) 50%, var(--field)); }
+/* on a phone the name and the tools share the first row, and the views have the second */
+@media (max-width: 45rem) {
+  .app-header { gap: 6px 12px; padding: 8px 16px; } .app-header h1 { font-size: 26px; } .app-header .tool + .tool { margin-inline-start: -4px; }
+  .app-header > :is(.seg, .set) { order: 3; flex: 1 0 100%; } .app-header > .seg > button, .app-header > .set > label > span { padding-inline: 9px; font-size: 14px; }
+}
+/* where the browser paints with the reader's own few colours, a tint is gone */
+@media (forced-colors: active) { :is(.seg, .chips) > button[aria-pressed="true"], :is(.set, .tabs) > label > input:checked + span { outline: 3px solid Highlight; outline-offset: -5px; } }
+@media (pointer: coarse) { :is(.seg, .chips, .tools) > button, :is(.set, .tabs) > label > span, .app-header .tool, button.act { min-block-size: 42px; line-height: 39px; } }

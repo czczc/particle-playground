@@ -2,7 +2,7 @@
    chosen nuclide and where it goes. */
 :root {
   color-scheme: light;
-  --ink: #14242e; --soft: #4b5c67; --line: #c9d4da; --wash: #e6f2fa; --hot: #b3122b; --mine: #6a1fa8;
+  --ink: #14242e; --soft: #4b5c67; --line: #c9d4da; --wash: #e6f2fa; --hot: #b3122b; --mine: #6a1fa8; --accent: #b3122b;
   --g: 24px;
   --sans: Raised, Archivo, "Helvetica Neue", Arial, sans-serif;
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
@@ -23,26 +23,17 @@ code { font: 0.88em var(--mono); background: var(--wash); padding: 0 0.25em; whi
 .top { position: relative; z-index: 9; }
 .top h1 { font-weight: 800; letter-spacing: -0.02em; }
 .top h1 a { text-decoration: none; }
-.seg { display: flex; border: 1.5px solid var(--ink); }
-.seg button { border: 0; border-inline-end: 1px solid var(--line); background: #fff; min-height: 38px; padding: 0 11px; font-size: 15px; font-weight: 600; white-space: nowrap; }
-.seg button:last-child { border: 0; }
-.seg button:hover { background: var(--wash); }
-.seg button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-.seg button:focus-visible { outline-offset: -3px; }
-.tools { display: flex; gap: 2px; }
-.tools button { border: 0; background: none; min-height: 38px; padding: 0 8px; font-size: 15px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-decoration-thickness: 2px; text-underline-offset: 4px; }
-.tools button:hover { background: var(--wash); text-decoration-color: currentColor; }
-.find { position: relative; flex: 0 1 220px; }
-.find input { width: 100%; height: 40px; padding: 0 12px; border: 1.5px solid var(--ink); border-radius: 0; background: #fff; }
+.find { position: relative; flex: 0 1 170px; }
+.find input { width: 100%; height: 34px; padding: 0 10px; border: 1.5px solid var(--edge); border-radius: 5px; background: #fff; }
 .find input::placeholder, .own input::placeholder { color: #5f6b73; opacity: 1; }
-.find .suggest { position: absolute; z-index: 20; top: 100%; inset-inline: 0; margin: 0; padding: 0; list-style: none; background: #fff; border: 1.5px solid var(--ink); border-top: 0; }
+.find .suggest { position: absolute; z-index: 20; top: 100%; inset-inline: 0; margin: 0; padding: 0; list-style: none; background: #fff; border: 1.5px solid var(--edge); border-radius: 5px; margin-top: 3px; }
 .suggest button { display: flex; justify-content: space-between; align-items: center; gap: 12px; width: 100%; min-height: 40px; padding: 0 12px; border: 0; background: none; text-align: start; font-weight: 600; white-space: nowrap; }
 .suggest button:hover, .suggest button:focus-visible { background: var(--wash); outline-offset: -3px; }
 .suggest span + span { font-size: 14px; font-weight: 400; }
 #find-msg { position: absolute; top: 100%; inset-inline-start: 0; padding: 2px 6px; background: #fff; color: var(--hot); font-size: 14px; white-space: nowrap; }
 .own { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 7px var(--g); border-bottom: 2px solid var(--ink); font-size: 15px; }
 .own label { font-weight: 600; }
-.own input { flex: 0 1 300px; height: 38px; padding: 0 10px; border: 1.5px solid var(--ink); border-radius: 0; background: #fff; font: 15px var(--mono); }
+.own input { flex: 0 1 300px; height: 34px; padding: 0 10px; border: 1.5px solid var(--edge); border-radius: 5px; background: #fff; font: 15px var(--mono); }
 .own input[aria-invalid="true"] { border-color: var(--hot); }
 .own label + input + datalist + label { margin-inline-start: 8px; }
 #m-own { font-size: 14px; color: var(--soft); }
@@ -57,7 +48,7 @@ main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 336px; min-
 #c.drag { cursor: grabbing; }
 #c:focus-visible { outline-offset: -3px; }
 #wait { position: absolute; margin: 0; padding: 24px var(--g); }
-.zoom { position: absolute; inset-inline-end: 12px; inset-block-end: 40px; display: flex; background: #fff; border: 1.5px solid var(--ink); }
+.zoom { position: absolute; inset-inline-end: 12px; inset-block-end: 40px; display: flex; background: #fff; border: 1.5px solid var(--edge); border-radius: 5px; overflow: hidden; }
 .zoom button { width: 44px; height: 44px; border: 0; background: #fff; font-size: 22px; line-height: 1; }
 .zoom button + button { border-inline-start: 1px solid var(--line); }
 .zoom button:hover { background: var(--wash); }
@@ -71,9 +62,6 @@ aside > * { flex: none; }
 #ways { padding: 10px 16px 6px; }
 #ways h2 { margin: 0 0 6px; font-size: 16px; font-weight: 700; }
 #fam { display: flex; flex-wrap: wrap; gap: 4px; margin: 0 0 6px; }
-#fam button { border: 1.5px solid var(--line); background: #fff; min-height: 32px; padding: 0 9px; font-size: 14px; font-weight: 600; }
-#fam button:hover { border-color: var(--ink); }
-#fam button[aria-pressed="true"] { background: var(--hot); border-color: var(--hot); color: #fff; }
 #tab table { width: 100%; border-collapse: collapse; font-size: 15px; font-variant-numeric: tabular-nums; }
 #tab th { text-align: start; font-weight: 600; font-size: 13px; color: var(--soft); }
 #tab :is(td, th) { padding: 3px 0; border-bottom: 1px solid var(--line); }
@@ -96,18 +84,18 @@ aside > * { flex: none; }
 .pop button:hover { background: var(--wash); }
 .pop button b { min-width: 4.8em; }
 #link-tip:not(:empty) { display: block; padding: 4px 12px 6px; font-size: 14px; font-weight: 600; color: var(--hot); }
-dialog { width: min(760px, 94vw); max-height: 88dvh; padding: 20px 24px 16px; border: 2px solid var(--ink); color: var(--ink); line-height: 1.45; }
+dialog { width: min(760px, 94vw); max-height: 88dvh; padding: 20px 24px 16px; border: 2px solid var(--ink); border-radius: 6px; color: var(--ink); line-height: 1.45; }
 dialog::backdrop { background: rgb(20 36 46 / 0.35); }
 dialog h2 { margin: 0 0 8px; font-size: 24px; font-weight: 800; letter-spacing: -0.02em; }
 dialog h3 { margin: 16px 0 4px; font-size: 17px; }
 dialog p, dialog ul { margin: 0 0 9px; }
 dialog ul { padding-inline-start: 20px; }
 dialog li { margin-block-end: 4px; }
-dialog textarea { width: 100%; padding: 8px 10px; border: 1.5px solid var(--ink); border-radius: 0; font: 16px/1.4 var(--mono); resize: vertical; }
+dialog textarea { width: 100%; padding: 8px 10px; border: 1.5px solid var(--edge); border-radius: 5px; font: 16px/1.4 var(--mono); resize: vertical; }
 dialog .row { display: flex; flex-wrap: wrap; gap: 8px; position: sticky; inset-block-end: -16px; margin-block-start: 12px; padding: 8px 0 4px; background: #fff; }
-dialog .row button { min-height: 40px; padding: 0 14px; border: 1.5px solid var(--ink); background: #fff; font-weight: 600; font-size: 15px; }
+dialog .row button { min-height: 34px; padding: 0 14px; border: 1.5px solid var(--edge); border-radius: 5px; background: #fff; font-weight: 600; font-size: 15px; }
 dialog .row button:hover { background: var(--wash); }
-dialog .row .primary, dialog .row .primary:hover { background: var(--ink); color: #fff; }
+dialog .row .primary { background: var(--tint); }
 .msg { margin: 4px 0; min-height: 1.35em; font-size: 14px; color: var(--soft); }
 .names { columns: 2 280px; column-gap: 24px; margin: 4px 0 10px; font-size: 14.5px; }
 .names div { display: flex; gap: 10px; break-inside: avoid; padding: 2px 0; border-bottom: 1px solid var(--line); }
@@ -120,10 +108,10 @@ dialog .row .primary, dialog .row .primary:hover { background: var(--ink); color
 .calls dd { margin: 0; }
 
 @media (max-width: 1400px) {
-  .top.app-header { column-gap: 14px; }
-  .seg button { padding: 0 7px; font-size: 14px; }
-  .tools button { padding: 0 5px; font-size: 14px; }
-  .find { flex-basis: 172px; }
+  .top.app-header { column-gap: 12px; }
+  .app-header .seg button { padding: 0 8px; font-size: 14px; }
+  .app-header .tools { gap: 5px; } .app-header .tools button { padding: 0 8px; font-size: 14px; }
+  .find { flex-basis: 142px; }
   .find input { padding-inline: 9px; }
 }
 @media (max-height: 720px) and (min-width: 821px) {
@@ -142,10 +130,10 @@ dialog .row .primary, dialog .row .primary:hover { background: var(--ink); color
   main { display: block; }
   .map { height: 58dvh; min-height: 360px; }
   aside { border: 0; border-block-start: 2px solid var(--ink); }
-  .seg { width: 100%; overflow-x: auto; }
-  .seg button { flex: 1 0 auto; min-height: 44px; }
+  .app-header .seg { width: 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .app-header .seg button { flex: 1 0 auto; min-height: 44px; }
   .tools { width: 100%; }
-  .tools button { min-height: 44px; padding: 0 12px 0 0; font-size: 15px; }
+  .app-header .tools button { min-height: 44px; font-size: 15px; }
   .own input { flex: 1 1 60%; height: 44px; font-size: 16px; }
   .own label { flex: 1 1 100%; }
   .own label + input + datalist + label { margin: 0; }
