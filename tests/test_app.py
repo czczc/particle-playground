@@ -637,6 +637,8 @@ def test_a_neutron_in_matter_asks_for_its_elements():
 
 @apps_built
 def test_shielding_asks_for_an_element_s_photon_cross_sections():
+    import base64
+    import struct
     lead = client.get("/api/shielding/element/Pb").json()
     assert list(lead) == ["sym", "z", "e", "coh", "inc", "pe", "pair"] and (lead["sym"], lead["z"]) == ("Pb", 82)
     e = lead["e"]
@@ -660,7 +662,15 @@ def test_shielding_asks_for_an_element_s_photon_cross_sections():
     assert all(i["e"] == sorted(i["e"]) and len(i["i"]) == len(i["e"]) and min(i["i"]) > 0 for i in iron)
     assert client.get("/api/shielding/capture/He").json() == {"sym": "He", "z": 2, "iso": []}                # CapGam has nothing for helium
     assert tuple(connect(APPDATA).execute("SELECT count(*), sum(normalized), sum(lines) FROM shielding_capture").fetchone()) == (254, 182, 63088)
-    assert client.get("/api/shielding/capture/Xx").status_code == 404
+    assert client.get("/api/shielding/capture/Xx").status_code == client.get("/api/shielding/fast/Xx").status_code == 404
+    # the γ rays of the other reactions: iron-56 gives one photon of 847 keV a collision under its second level
+    fast = client.get("/api/shielding/fast/Fe").json()
+    i56 = next(i for i in fast["iso"] if i["a"] == 56)["n"]
+    k, many = next(k for k, e in enumerate(i56["e"]) if e > 1.2e6), len(i56["lines"]) + len(fast["bins"]) - 1
+    row = struct.unpack(f"<{many}H", base64.b64decode(i56["w"])[2 * many * k:2 * many * (k + 1)])
+    assert i56["y"][k] == pytest.approx(1, abs=0.01) and i56["lines"][row.index(65535)] == pytest.approx(846800, abs=200) and sum(row) < 66000
+    assert 8.6e5 < i56["e"][0] < 8.65e5 and [i["a"] for i in client.get("/api/shielding/fast/Xe").json()["iso"] if "n" in i] == [124, 131]
+    assert dict(connect(APPDATA).execute("SELECT channel, count(*) FROM shielding_fast GROUP BY channel").fetchall()) == {"n": 208, "x": 167}
     assert client.get("/api/shielding/element/Xx").status_code == 404
     assert client.get("/api/shielding/element/pb").status_code == 404
     assert 'href="/shielding/"' in client.get("/").text
@@ -898,6 +908,8 @@ def test_detector_response_gets_a_source_with_its_short_lived_daughters():
     assert energy == 661.659 and half_life == pytest.approx(153.12) and [g[0] for g in gammas] == [0] and gammas[0][3] == pytest.approx(0.112, abs=0.003)
     assert [f[3] for f in sorted(mode["feed"], key=lambda f: -f[1])][0] == 1                                    # unique first forbidden
     assert [n["name"] for n in nodes("214Bi")] == ["214Bi", "214Po", "210Tl"] and nodes("214bi")[0]["modes"][0]["to"] == {"0": 1}
+    link = 'href="/detector-response/#s=214Bi"'                                                                # the nuclide's page leads there
+    assert link in client.get("/nuclide/Bi-214").text and "/detector-response/" not in client.get("/nuclide/Pb-208").text
     assert [n["name"] for n in nodes("212Pb")] == ["212Pb", "212Bi", "212Po", "208Tl"] and "234mPa" in [n["name"] for n in nodes("234Th")]
     assert nodes("99mTc")[0]["modes"][-1]["mode"] == "IT" and nodes("252Cf")[0]["left"] == pytest.approx(0.031, abs=0.001) and nodes("Pb-208")[0]["modes"] == []
     assert ask("Xx-1").status_code == ask("137").status_code == 404

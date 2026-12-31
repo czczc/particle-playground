@@ -362,6 +362,7 @@
     //        { kind: 'wall', layers: [{ mat, d }] }            (cm; the neutron arrives at x = 0 heading +x)
     // Returns the tracks: the neutron itself, then any neutrons it knocked out.
     //   track: { x, y, z, e, t (arrays, one entry per vertex; e is the energy on leaving it), who: [part index * 8 + rx],
+    //            knocks: [{ iso, E (eV), p, L (layer) }], its collisions in the channel "other neutron-out", kept always,
     //            layer: [layer at each vertex], fate: { kind, iso, rx, layer }, n (collisions), path (cm), parent }
     function life(world, E0, R, keep) {
       const wall = world.kind === 'wall';
@@ -378,7 +379,7 @@
         }
         const p = b.p.slice();
         let t = b.t, L = b.L, n = 0, path = 0, fate = null, longest = 0, longestAt = 0;
-        const tr = { x: [p[0]], y: [p[1]], z: [p[2]], e: [s.E], t: [t], who: [-1], layer: [L], parent: b.parent, E0: s.E };
+        const tr = { x: [p[0]], y: [p[1]], z: [p[2]], e: [s.E], t: [t], who: [-1], layer: [L], parent: b.parent, E0: s.E, knocks: [] };
         for (;;) {
           const mat = wall ? world.layers[L].mat : world.mat;
           const S = macro(mat, s.E);
@@ -414,8 +415,9 @@
             const iso = P[k].iso;
             if (c === 0) elastic(iso, s, mat, R);
             else if (c === 4) {
+              tr.knocks.push({ iso, E: s.E, p: p.slice(), L });      // for the γ rays it gives
               const m = knock(iso, s.E, R, outs);
-              if (!m) fate = { kind: 'end', iso, rx: 2, layer: L };
+              if (!m) fate = { kind: 'end', iso, rx: 2, layer: L, knocked: true };
               else {
                 for (let q = 1; q < m; q++) { const d2 = s.d.slice(); turn(d2, outs[q][1], 2 * Math.PI * R()); stack.push({ p: p.slice(), d: d2, E: outs[q][0], t, L, parent: tracks.length }); }
                 s.E = outs[0][0]; turn(s.d, outs[0][1], 2 * Math.PI * R());

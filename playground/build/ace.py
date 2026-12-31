@@ -1,7 +1,7 @@
 """A reader for continuous-energy neutron ACE tables (ASCII, type 1), as LANL distributes Lib81.
 
 Only what the site's loader (lib81.py) and the two cross-section apps' builds need: the principal cross sections, each reaction's cross section, Q value and
-neutron yield, the angular distributions, and the outgoing-energy laws 3, 4, 7, 9, 44, 61 and 66.
+neutron yield, the angular distributions, the outgoing-energy laws 3, 4, 7, 9, 44, 61 and 66, and the photons the reactions give.
 Energies are converted to eV on reading; cross sections are in barns.
 """
 import numpy as np
@@ -162,3 +162,70 @@ class Ace:
     def law66(self, d):
         X = self.xss
         return int(X[d]), X[d + 1]                        # number of bodies, total mass ratio
+
+    # ---- photon production: k counts the table's nxs[6] kinds of photon, not its reactions ----
+    def reaction(self, mt):
+        """A reaction's cross section on the full grid, added up from its parts where the table has only those."""
+        if mt in self.mt:
+            return self.xs_mt(mt)
+        if mt == 3:
+            return np.maximum(self.total - self.elastic, 0)
+        lo, hi = {4: (51, 91), 18: (19, 38), 103: (600, 649), 104: (650, 699), 105: (700, 749), 106: (750, 799), 107: (800, 849)}.get(mt, (1, 0))
+        parts = [m for m in self.mt if lo <= m <= hi and (mt != 18 or m in (19, 20, 21, 38))]
+        assert parts, f"{self.zaid}: no MT {mt}"
+        return sum(self.xs_mt(m) for m in parts)
+
+    def photon(self, k):
+        """The reaction the photons of kind k come from, and their production cross section on the full grid, barns."""
+        X = self.xss
+        loc = self.jxs[15] + int(X[self.jxs[14] + k]) - 1
+        if int(X[loc]) == 13:                            # given as a cross section
+            out, ie, n = np.zeros(self.nes), int(X[loc + 1]), int(X[loc + 2])
+            out[ie - 1:ie - 1 + n] = X[loc + 3:loc + 3 + n]
+            return int(X[self.jxs[13] + k]) // 1000, out
+        mt, p = int(X[loc + 1]), loc + 2                 # 12 or 16: a yield of the reaction mt
+        nr = int(X[p])
+        steps = [(int(b), int(i)) for b, i in zip(X[p + 1:p + 1 + nr], X[p + 1 + nr:p + 1 + 2 * nr])]
+        p += 1 + 2 * nr
+        n = int(X[p])
+        e, y = X[p + 1:p + 1 + n] * MEV, X[p + 1 + n:p + 1 + 2 * n]
+        out, j = np.interp(self.E, e, y, left=0), np.clip(np.searchsorted(e, self.E, 'right') - 1, 0, n - 1)
+        before = 0
+        for upto, how in steps:                          # a range of points where the yield goes in steps
+            if how == 1:
+                m = (j + 1 >= max(before, 1)) & (j + 1 < upto) & (self.E >= e[0])
+                out[m] = y[j[m]]
+            before = upto
+        return mt, out * self.reaction(mt)
+
+    def photon_energies(self, k):
+        """The energies of the photons of kind k, a list of (E[], probability[], what): what is ('line', eV), ('primary', eV)
+        for a line that has the neutron's energy on top, or ('tables', incident E[], tables) with a table's e (eV),
+        cdf, and nd, how many of its first points are lines and not a continuum."""
+        X, base = self.xss, self.jxs[19]
+        out, loc = [], base + int(X[self.jxs[18] + k]) - 1
+        while True:
+            lnw, law, d, p = int(X[loc]), int(X[loc + 1]), base + int(X[loc + 2]) - 1, loc + 3
+            p += 1 + 2 * int(X[p])
+            ne = int(X[p])
+            e, pr = X[p + 1:p + 1 + ne] * MEV, X[p + 1 + ne:p + 1 + 2 * ne]
+            if law == 2:
+                what = ('primary' if int(X[d]) == 2 else 'line', float(X[d + 1]) * MEV)
+            else:
+                assert law in (4, 44, 61), (self.zaid, law)
+                p = d + 1 + 2 * int(X[d])
+                n = int(X[p])
+                tabs = []
+                for l in X[p + 1 + n:p + 1 + 2 * n]:
+                    q = base + int(l) - 1
+                    m = int(X[q + 1])
+                    tabs.append({'nd': int(X[q]) // 10, 'e': X[q + 2:q + 2 + m] * MEV, 'cdf': X[q + 2 + 2 * m:q + 2 + 3 * m]})
+                what = ('tables', X[p + 1:p + 1 + n] * MEV, tabs)
+            out.append((e, pr, what))
+            if lnw == 0:
+                return out
+            loc = base + lnw - 1
+
+    def photon_total(self):
+        """The table's own total photon production cross section on the full grid, barns."""
+        return self.xss[self.jxs[12]:self.jxs[12] + self.nes] if self.jxs[12] else np.zeros(self.nes)

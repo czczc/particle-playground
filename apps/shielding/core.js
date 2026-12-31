@@ -2,7 +2,8 @@
    Photons are worked out here, from the cross sections the site serves an element at a time
    (/api/shielding/element/Pb). Neutrons are A Neutron in Matter's engine (../neutron-in-matter/core.js), which
    also reads the materials: a material compiled here is that engine's, with the photon data of its elements added,
-   and the gamma rays their nuclides give when they capture a neutron (/api/shielding/capture/Pb).
+   the gamma rays their nuclides give when they capture a neutron (/api/shielding/capture/Pb), and those of the other
+   reactions of fast neutrons (/api/shielding/fast/Pb, asked for by needFast).
    Also runs under node for tools/check.mjs:  const S = require('./core.js')(NIM, load), load('element/Pb'). */
 (function (root) {
   'use strict';
@@ -132,14 +133,52 @@
     // 10B(n,alpha): the share that leaves 7Li in its first level, which gives one photon. The share: the library's two
     // cross sections at 0.0253 eV (3602.26 b of 3844.40 b, MT 801 and 800); the level's energy: ENSDF, eV.
     const B10 = { share: 3602.26 / (3602.26 + 242.1361), e: 477612 };
+    /* The gamma rays of a fast neutron's other reactions: the library's own photon production, in two sets a nuclide as the
+       neutron engine has two channels for them, n (a neutron comes out: inelastic, (n,2n)) and x (none does). At each of the
+       set's neutron energies: photons per collision, and their shares over lines and bins. Between two energies one of them
+       is drawn, by the distance in log energy. The number of photons is Poisson's, so energy is right on average. */
+    const fasts = new Map();                   // symbol -> Map(A -> { n, x })
+    function putFast(d) {
+      const m = new Map(), lb = d.bins.map(Math.log);
+      for (const s of d.iso) {
+        const o = {};
+        for (const c of ['n', 'x']) if (s[c]) {
+          const { e, y, lines } = s[c], raw = Uint8Array.from(atob(s[c].w), q => q.charCodeAt(0)), w = new Uint16Array(raw.buffer), many = lines.length + d.bins.length - 1;
+          const cum = Float64Array.from(w);
+          for (let i = 0; i < cum.length; i++) if (i % many) cum[i] += cum[i - 1];
+          o[c] = { le: e.map(Math.log), y, lines, lb, many, cum };
+        }
+        m.set(s.a, o);
+      }
+      fasts.set(d.sym, m);
+    }
+    const needFast = mat => Promise.all([...new Set(mat.parts.map(p => p.iso.sym))].map(async sym => { if (!fasts.has(sym)) putFast(await load('fast/' + sym)); }));
+    // the photons of one collision at E; null where the library has none for the nuclide
+    function fast(iso, channel, E, R) {
+      const known = (fasts.get(iso.sym) || new Map()).get(iso.a), s = known && known[channel], x = Math.log(E), out = [];
+      if (!s) return channel === 'n' && !(known && known.n) && iso.z > 4 ? null : out;      // the lightest have no levels to give any
+      let j = s.le.length - 1;
+      while (j >= 0 && s.le[j] > x) j--;
+      if (j < 0) return out;
+      const t = j < s.le.length - 1 ? (x - s.le[j]) / (s.le[j + 1] - s.le[j]) : 0, k = R() < t ? j + 1 : j;
+      for (let n = poisson(t ? s.y[j] + t * (s.y[j + 1] - s.y[j]) : s.y[j], R); n > 0; n--) {
+        const from = k * s.many, u = R() * s.cum[from + s.many - 1];
+        let lo = 0, hi = s.many - 1;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (s.cum[from + mid] > u) hi = mid; else lo = mid + 1; }
+        const b = lo - s.lines.length;
+        out.push(b < 0 ? s.lines[lo] : Math.exp(s.lb[b] + R() * (s.lb[b + 1] - s.lb[b])));
+      }
+      return out;
+    }
     function poisson(mean, R) { const L = Math.exp(-mean); let k = 0, p = R(); while (p > L) { k++; p *= R(); } return k; }
-    // the photons that the endings of these neutron tracks give: [{ E, iso }, ...] per track that ended, with where
+    // the photons these neutron tracks give, by their collisions and their ends: [{ E: [eV], iso, p, L, fast, silent }]
     function born(tracks, R) {
       const out = [];
       for (const tr of tracks) {
+        for (const q of tr.knocks || []) { const E = fast(q.iso, 'n', q.E, R); out.push({ p: q.p, L: q.L, iso: q.iso, E: E || [], silent: !E, fast: true }); }
         const f = tr.fate;
-        if (f.kind !== 'end') continue;
-        const m = tr.x.length - 1, at = { p: [tr.x[m], tr.y[m], tr.z[m]], L: f.layer, iso: f.iso, E: [], silent: false };
+        if (f.kind !== 'end' || f.knocked) continue;
+        const m = tr.x.length - 1, at = { p: [tr.x[m], tr.y[m], tr.z[m]], L: f.layer, iso: f.iso, E: [], silent: false, fast: false };
         if (f.rx === 1) {
           const s = linesOfCapture(f.iso);
           if (!s) at.silent = true;
@@ -150,6 +189,7 @@
             at.E.push(s.E[lo]);
           }
         } else if (f.rx === 2 && f.iso.z === 5 && f.iso.a === 10) { if (R() < B10.share) at.E.push(B10.e); }
+        else if (f.rx === 2) { at.E = fast(f.iso, 'x', tr.Eend, R); at.fast = true; }
         else continue;
         out.push(at);
       }
@@ -289,25 +329,27 @@
         },
       };
     }
-    /* The capture gamma rays of the neutrons sent: each neutron's tracks (the engine's) are handed over as they end.
+    /* The gamma rays of the neutrons sent, of their captures and their other reactions: each neutron's tracks (the engine's) are handed over as they end.
        The kerma in air just behind the wall is per neutron sent on each cm2 of the wall, in pGy cm2. */
     const PGY = 1.602176634e-4;                // pGy per eV/g
-    function CaptureTally(wall) {
+    function NeutronGammaTally(wall) {
       const more = (map, key, v) => map.set(key, (map.get(key) || 0) + v);
       return {
-        sent: 0, captures: 0, silent: 0, born: 0, bornE: 0, through: 0, throughE: 0, back: 0, backE: 0, k: 0, k2: 0,
-        gave: new Float64Array(wall.layers.length), from: new Map(), reach: new Map(), mute: new Map(), kept: [],
+        sent: 0, captures: 0, silent: 0, dumb: 0, fast: 0, kFast: 0, born: 0,      // silent, dumb: captures and collisions without data
+        bornE: 0, through: 0, throughE: 0, back: 0, backE: 0, k: 0, k2: 0,
+        gave: new Float64Array(wall.layers.length), from: new Map(), reach: new Map(), mute: new Map(), still: new Map(), kept: [],
         add(tracks, R, keep) {
           let score = 0;
           const drawn = [];
           for (const at of born(tracks, R)) {
-            this.captures++;
-            if (at.silent) { this.silent++; more(this.mute, at.iso.name, 1); continue; }
+            if (!at.fast) this.captures++;
+            if (at.silent) { if (at.fast) { this.dumb++; more(this.still, at.iso.name, 1); } else { this.silent++; more(this.mute, at.iso.name, 1); } continue; }
+            if (at.fast) this.fast += at.E.length;
             for (const E of at.E) {
               const c = 2 * R() - 1, s = Math.sqrt(1 - c * c), ph = 2 * Math.PI * R();
               this.born++; this.bornE += E; more(this.from, at.iso.name, E);
               for (const q of shine(wall, E, R, keep, this.gave, { p: at.p, d: [c, s * Math.cos(ph), s * Math.sin(ph)], L: at.L })) {
-                if (q.fate === 'through') { const v = q.E * kappa(q.E) / (q.cos < GRAZE ? GRAZED : q.cos); this.through++; this.throughE += q.E; score += v; more(this.reach, at.iso.name, v); }
+                if (q.fate === 'through') { const v = q.E * kappa(q.E) / (q.cos < GRAZE ? GRAZED : q.cos); this.through++; this.throughE += q.E; score += v; if (at.fast) this.kFast += v; more(this.reach, at.iso.name, v); }
                 else if (q.fate === 'back') { this.back++; this.backE += q.E; }
                 if (keep) drawn.push(q);
               }
@@ -344,7 +386,7 @@
     return {
       NIM, MC2, EMIN, EMAX, PRESETS, GAMMAS, NEUTRONS, LINE_FLOOR, LINE_EMIN, GRAZE, GRAZED,
       compile, ready, mu, cross, grid, kappa, given, compton, linesOf, fission, cranberg, wallOf, shine, GammaTally, narrow, narrowNeutron, share, elements,
-      linesOfCapture, born, CaptureTally, B10, PGY,
+      linesOfCapture, needFast, fast, born, NeutronGammaTally, B10, PGY,
     };
   }
 

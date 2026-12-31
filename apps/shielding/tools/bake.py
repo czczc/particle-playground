@@ -1,11 +1,12 @@
-"""Build the playground's tables shielding_info, shielding_photon and shielding_capture, which the page asks the
-API for (/api/shielding/element/<symbol>, /api/shielding/capture/<symbol>).
+"""Build the playground's tables shielding_info, shielding_photon, shielding_capture and shielding_fast, which the page
+asks the API for (/api/shielding/element/<symbol>, /capture/<symbol> and /fast/<symbol>).
 
-    python3 -I tools/bake.py <photoat archive> <nuclear.sqlite> <apps.sqlite>
+    python3 -I tools/bake.py <photoat archive> <nuclear.sqlite> <apps.sqlite> <Lib81 dir>
     (python -m playground.build apps shielding)
 
   <photoat archive>   the photo-atomic sublibrary of ENDF/B-VIII.1 as NNDC distributes it, one ENDF-6 file an element,
                       Z = 1 to 100 (`python -m playground.build fetch photoat` leaves it in data/raw/photoat/)
+  <Lib81 dir>         LANL's ACE tables of ENDF/B-VIII.1, as ../neutron-in-matter reads them, which is built first
 
 Read from each file: File 23, the cross sections in barns per atom against the photon's energy in eV, of
     MT 502  coherent (Rayleigh) scattering
@@ -26,22 +27,36 @@ relative), and beside them what the page needs to make the energy add up: the ne
 product (from NIST's atomic masses, as Neutron Captures works it out) and the energy the listed lines carry. Where a
 target has several datasets the one taken is, among those per 100 captures, the one whose lines carry the most
 energy, and if none is normalized the one with the most lines.
+
+The γ rays of a neutron's other reactions are the library's own photon production, from Lib81, for the nuclides that
+../neutron-in-matter has. Two sets a nuclide, as that engine has two channels for them: `n`, the reactions with a
+neutron out (inelastic scattering, (n,2n) and the like, and photons given for all nonelastic reactions together), and
+`x`, those without ((n,p), (n,α) and the like; not ¹⁰B's, whose one line the page has itself). Capture and fission are left out.
+For each set, at STEPS energies a decade from its threshold (where it passes TRACE, 10 keV at the least) to 20 MeV: the photons per collision of that channel, and how
+they share out over a list of energies. The list: the lines that carry over LEAST of the photons or of their energy at any of the
+energies, at most MOST of them, and BINS equal steps in log energy from 10 keV to 20 MeV for the rest.
 """
 import hashlib, io, json, re, sqlite3, sys, tarfile
+from multiprocessing import Pool
 from pathlib import Path
 import numpy as np
 from playground import capture
+from playground.build.ace import Ace
 
 EMIN, EMAX = 1e3, 2e7            # eV
 TOL = 0.001
 FLOOR = 1e-12                    # barns: what a zero is taken as in log-log
 MTS = {"coh": "502", "inc": "504", "pair": "516", "pe": "522"}
+STEPS, LEAST, MOST = 12, 0.005, 80
+TRACE = 1e-5                                     # barns: ⁵⁶Fe has 1e-9 b of MT 5 far under its first level
+EDGES = np.geomspace(1e4, EMAX, 67)               # 66 bins, 20 a decade
 EXPONENT = re.compile(r"(?<=[\d.])([+-]\d+)$")
 
 SCHEMA = """
 DROP TABLE IF EXISTS shielding_info;
 DROP TABLE IF EXISTS shielding_photon;
 DROP TABLE IF EXISTS shielding_capture;
+DROP TABLE IF EXISTS shielding_fast;
 CREATE TABLE shielding_info (name TEXT PRIMARY KEY, value TEXT NOT NULL);
 -- one element. e: energies in eV, JSON, an edge twice. coh, inc, pe, pair: barns per atom at each, JSON
 CREATE TABLE shielding_photon (z INTEGER PRIMARY KEY, sym TEXT NOT NULL UNIQUE, awr REAL NOT NULL, file TEXT NOT NULL,
@@ -51,7 +66,13 @@ CREATE TABLE shielding_photon (z INTEGER PRIMARY KEY, sym TEXT NOT NULL UNIQUE, 
 -- capture, keV, NULL where relative. e: energies in keV, JSON, rising. i: the intensity of each, JSON
 CREATE TABLE shielding_capture (z INTEGER NOT NULL, a INTEGER NOT NULL, sym TEXT NOT NULL, file TEXT NOT NULL, dsid TEXT NOT NULL,
     normalized INTEGER NOT NULL, sn REAL NOT NULL, listed REAL, lines INTEGER NOT NULL, e TEXT NOT NULL, i TEXT NOT NULL,
-    PRIMARY KEY (z, a)) WITHOUT ROWID
+    PRIMARY KEY (z, a)) WITHOUT ROWID;
+-- the gamma rays of a neutron's reactions but capture and fission. channel: n with a neutron out, x without. e: the neutron's
+-- energies, eV, JSON. y: photons per collision at each, JSON. lines: photon energies, eV, JSON. After them come the bins of the
+-- info table's bins. w: per neutron energy the shares of the lines and the bins, two bytes each, 65535 the largest of the row.
+-- A nuclide the library has no such photons for has no row
+CREATE TABLE shielding_fast (z INTEGER NOT NULL, a INTEGER NOT NULL, channel TEXT NOT NULL, e TEXT NOT NULL, y TEXT NOT NULL,
+    lines TEXT NOT NULL, w BLOB NOT NULL, PRIMARY KEY (z, a, channel)) WITHOUT ROWID
 """
 
 
@@ -143,7 +164,90 @@ def captures(nuclear: Path) -> list[tuple]:
     return [row for _, row in sorted(best.values(), key=lambda v: v[1][:2])]
 
 
-def main(archive: Path, nuclear: Path, db: Path) -> None:
+FISSION, CAPTURE = (18, 19, 20, 21, 38), 102
+
+
+def spread(what: tuple, E: float) -> tuple[list, np.ndarray]:
+    """Where the photons of one law go at the neutron energy E: [(line eV, share)], and the shares of the bins."""
+    lines, bins = [], np.zeros(len(EDGES) - 1)
+    if what[0] != "tables":
+        return [(what[1] + (E if what[0] == "primary" else 0), 1.0)], bins
+    _, ein, tabs = what
+    j = int(np.clip(np.searchsorted(ein, E, "right") - 1, 0, len(ein) - 1))
+    k = min(j + 1, len(ein) - 1)
+    f = float(np.clip((E - ein[j]) / (ein[k] - ein[j]), 0, 1)) if k > j else 0.0
+    for t, share in ((tabs[j], 1 - f), (tabs[k], f)):
+        if not share:
+            continue
+        p = np.diff(np.concatenate(([0.0], t["cdf"]))) / t["cdf"][-1]
+        nd = t["nd"]
+        lines += [(abs(float(e)), share * float(q)) for e, q in zip(t["e"][:nd], p[:nd]) if q > 0]
+        if len(t["e"]) - nd > 1:
+            c = np.interp(EDGES, t["e"][nd:], t["cdf"][nd:] / t["cdf"][-1])
+            c[0], c[-1] = t["cdf"][nd] / t["cdf"][-1], 1.0          # what is outside goes to the end bins
+            bins += share * np.diff(c)
+    return lines, bins
+
+
+def fast(job: tuple) -> list[tuple]:
+    """The rows of shielding_fast of one nuclide."""
+    path, z, a_ = job
+    a = Ace(path)
+    kinds = {"n": [], "x": []}
+    for k in range(a.nxs[6]):
+        mt, x = a.photon(k)
+        if mt == CAPTURE or mt in FISSION or not x.any():
+            continue
+        channel = "x" if mt > CAPTURE and not (mt in a.mt and a.mt.index(mt) < a.nr) else "n"
+        if channel == "n" or (z, a_) != (5, 10):
+            kinds[channel].append((x, a.photon_energies(k)))
+    whole = {"n": sum((a.xs(k) for k in range(a.nr) if a.mt[k] not in FISSION), np.zeros(a.nes))}
+    whole["x"] = np.maximum(a.absorb - a.xs_mt(CAPTURE), 0)
+    rows = []
+    for channel, photons in kinds.items():
+        on = (a.E >= 1e4) & (a.E <= EMAX) & (whole[channel] > TRACE) & (sum((x for x, _ in photons), np.zeros(a.nes)) > 0)
+        if not on.any():
+            continue
+        lo = float(a.E[np.argmax(on)]) * 1.0001
+        grid = np.geomspace(lo, EMAX * 0.99999, 1 + max(1, int(np.ceil(STEPS * np.log10(EMAX / lo)))))
+        table, y = [], []
+        for E in grid:
+            lines, bins, sigma = {}, np.zeros(len(EDGES) - 1), max(float(np.interp(E, a.E, whole[channel])), 1e-12)
+            for x, laws in photons:
+                s = float(np.interp(E, a.E, x)) / sigma
+                if s <= 0:
+                    continue
+                for e, pr, what in laws:
+                    share = s * float(np.interp(E, e, pr))
+                    if share <= 0:
+                        continue
+                    ls, bs = spread(what, E)
+                    bins += share * bs
+                    for energy, q in ls:
+                        key = round(energy, -2)              # lines within 0.1 keV are one
+                        lines[key] = lines.get(key, 0.0) + share * q
+            table.append((lines, bins))
+            y.append(sum(lines.values()) + bins.sum())
+        mids = np.sqrt(EDGES[1:] * EDGES[:-1])
+        worth = {}
+        for lines, bins in table:
+            n, en = sum(lines.values()) + bins.sum(), sum(e * w for e, w in lines.items()) + (mids * bins).sum()
+            for e, w in lines.items():
+                if n > 0:
+                    worth[e] = max(worth.get(e, 0), w / n, e * w / en)
+        kept = sorted(sorted((e for e, w in worth.items() if w > LEAST and 1e4 <= e <= EMAX), key=lambda e: -worth[e])[:MOST])
+        place, w = {e: i for i, e in enumerate(kept)}, np.zeros((len(grid), len(kept) + len(mids)))
+        for i, (lines, bins) in enumerate(table):
+            w[i, len(kept):] = bins
+            for e, v in lines.items():
+                w[i, place[e] if e in place else len(kept) + int(np.clip(np.searchsorted(EDGES, e, "right") - 1, 0, len(mids) - 1))] += v
+        top = np.maximum(w.max(axis=1, keepdims=True), 1e-30)
+        short = lambda v: json.dumps([float(f"{q:.6g}") for q in v], separators=(",", ":"))
+        rows.append((z, a_, channel, short(grid), short(y), short(kept), np.rint(65535 * w / top).astype("<u2").tobytes()))
+    return rows
+
+
+def main(archive: Path, nuclear: Path, db: Path, lib: Path) -> None:
     con = sqlite3.connect(db, isolation_level=None)
     con.execute("BEGIN")
     for statement in SCHEMA.split(";"):
@@ -161,7 +265,12 @@ def main(archive: Path, nuclear: Path, db: Path) -> None:
                          short(d["e"]), short(d["coh"]), short(d["inc"]), short(d["pe"]), short(d["pair"])))
             files += 1
     con.executemany("INSERT INTO shielding_capture VALUES (?,?,?,?,?,?,?,?,?,?,?)", captures(nuclear))
+    jobs = [(lib / f"{1000 * z + a + (1000000 if (z, a) == (73, 180) else 0)}.10c", z, a) for z, a in con.execute("SELECT z, a FROM neutron_in_matter_nuclide ORDER BY z, a").fetchall()]
+    with Pool(8) as pool:
+        for rows in pool.imap(fast, jobs, chunksize=1):
+            con.executemany("INSERT INTO shielding_fast VALUES (?,?,?,?,?,?,?)", rows)
     info = {
+        "bins": [float(f"{e:.6g}") for e in EDGES], "fast": "ENDF/B-VIII.1's photon production, from Lib81 (LANL)",
         "library": "ENDF/B-VIII.1, photo-atomic sublibrary (the Livermore Evaluated Photon Data Library, D. E. Cullen et al.)",
         "url": "https://www.nndc.bnl.gov/endf-releases/?version=B-VIII.1",
         "archive": archive.name, "sha256": hashlib.sha256(archive.read_bytes()).hexdigest(),
@@ -174,7 +283,9 @@ def main(archive: Path, nuclear: Path, db: Path) -> None:
     print(f"shielding: {files} elements, {n} points kept ({most} in the largest), {size / 1e6:.2f} MB of numbers")
     c, norm, lines = con.execute("SELECT count(*), sum(normalized), sum(lines) FROM shielding_capture").fetchone()
     print(f"shielding: capture γ rays of {c} targets ({norm} per 100 captures, {c - norm} relative), {lines} lines")
+    n, size = con.execute("SELECT count(DISTINCT 1000 * z + a), sum(length(w) + length(lines) + length(e) + length(y)) FROM shielding_fast WHERE channel = 'n'").fetchone()
+    print(f"shielding: γ rays of the other reactions of {n} of {len(jobs)} nuclides, {size / 1e6:.2f} MB")
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), Path(sys.argv[2]), Path(sys.argv[3]))
+    main(*map(Path, sys.argv[1:5]))

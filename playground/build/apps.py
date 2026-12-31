@@ -26,8 +26,8 @@ BUILDS = {
     "neutron-in-matter": [*PYTHON, "tools/bake.py", DATA / "raw" / "lib81", NUCLEAR, APPDATA],
     "s-process": [*PYTHON, "tools/bake.py", DATA / "raw" / "lib81", APPDATA, DATA / "raw" / "arxiv" / "lodders.txt", DATA / "raw" / "arxiv" / "pritychenko.txt"],
     # the PDG's material files (`fetch materials`)
-    # the photo-atomic sublibrary of ENDF/B-VIII.1 (`fetch photoat`) and CapGam's lines; the page takes its neutrons from neutron-in-matter
-    "shielding": [*PYTHON, "tools/bake.py", DATA / "raw" / "photoat" / "photoat-version.VIII.1.tar.gz", NUCLEAR, APPDATA],
+    # the photo-atomic sublibrary of ENDF/B-VIII.1 (`fetch photoat`) and CapGam's lines; its neutrons are neutron-in-matter's, built before it, and their γ rays Los Alamos's tables'
+    "shielding": [*PYTHON, "tools/bake.py", DATA / "raw" / "photoat" / "photoat-version.VIII.1.tar.gz", NUCLEAR, APPDATA, DATA / "raw" / "lib81"],
     "stopping-power": [*PYTHON, "tools/bake.py", DATA / "raw" / "materials" / "pdg", DATA / "raw" / "materials" / "openmc" / "BREMX.DAT", PDG, NUCLEAR, APPDATA],
     # measured cross sections (`fetch hadronxs`); after stopping-power, whose densities it reads
     "hadron-cross-sections": [*PYTHON, "tools/bake.py", DATA / "raw" / "hadronxs", APPDATA],

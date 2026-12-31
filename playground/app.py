@@ -515,6 +515,18 @@ def api_shielding_capture(symbol: str, con: sqlite3.Connection = Depends(app_db)
     raise HTTPException(404, f"No element {symbol!r} here")
 
 
+@app.get("/api/shielding/fast/{symbol}")
+def api_shielding_fast(symbol: str, con: sqlite3.Connection = Depends(app_db)) -> Response:
+    """Shielding: the γ rays fast neutrons give in each nuclide of one element (`Fe`) other than by capture and fission, from
+    the photon production of ENDF/B-VIII.1. `n`: collisions with a neutron out (inelastic, (n,2n)); `x`: without one
+    ((n,p), (n,α)). `e`: neutron energies in eV; `y`: photons per collision at each; `lines`: photon energies in eV;
+    `w`: per neutron energy the relative weight of each line and then of each bin between the energies `bins`, two bytes
+    each, little-endian, base64. A nuclide without such photons in the library is not in `iso`."""
+    if element := appdata.shielding_fast(con, symbol):
+        return Response(json.dumps(element, separators=(",", ":")), media_type="application/json")
+    raise HTTPException(404, f"No element {symbol!r} here")
+
+
 @app.get("/api/s-process/nuclides")
 def api_sprocess(con: sqlite3.Connection = Depends(app_db)) -> Response:
     """The s-process: the nuclides from iron to polonium that slow neutron capture can reach from ⁵⁶Fe, and the stable

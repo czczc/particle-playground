@@ -125,7 +125,7 @@
       return idle('Choose a source to start.');
     }
     if (said.some(Boolean)) return idle('Complete the wall to start.');
-    try { mats = await Promise.all(defs.map(d => S.compile(d.def))); await S.ready(); }
+    try { mats = await Promise.all(defs.map(d => S.compile(d.def))); await S.ready(); if (src.kind === 'neutron') await Promise.all(mats.map(S.needFast)); }
     catch (e) {
       if (me !== serial) return;
       $('#wall-said').textContent = e.message; $('#wall-said').hidden = false;
@@ -140,7 +140,7 @@
     if (r.kind === 'gamma') {
       r.T = S.GammaTally(wall, src.lines); r.narrow = S.narrow(wall, src.lines);
       let c = 0; r.cum = src.lines.map(l => (c += l[1])); r.sum = c;
-    } else { r.T = NIM.Tally(); r.G = S.CaptureTally(wall); r.narrow = S.narrowNeutron(wall, src); }
+    } else { r.T = NIM.Tally(); r.G = S.NeutronGammaTally(wall); r.narrow = S.narrowNeutron(wall, src); }
     $('#source-note').textContent = src.note || '';
     $('#page').hidden = false;
     const vary = $('#vary');                      // the layer whose thickness the last view changes
@@ -203,9 +203,9 @@
       const G = r.G, k = G.kerma();
       $('#tiles').replaceChildren(
         tile('main', counted(res.share, res.error, r.sent), 'Neutrons through the wall', 'per neutron sent, with scattering'),
-        tile('main', G.through ? counted(k.value, k.error, r.sent) : G.born ? `under ${num(3 / r.sent, 2)} photons` : 'none made', 'Capture photon kerma',
+        tile('main', G.through ? counted(k.value, k.error, r.sent) : G.born ? `under ${num(3 / r.sent, 2)} photons` : 'none made', 'Photon kerma behind the wall',
           G.through ? `pGy per neutron/cm². ${num(G.through / r.sent, 3)} photons a neutron, mean ${NIM.fmtE(G.throughE / G.through, 3)}`
-            : G.born ? `per neutron sent. None of the ${many(G.born)} photons came through` : 'no captures with γ rays'),
+            : G.born ? `per neutron sent. None of the ${many(G.born)} photons came through` : 'no reactions with γ rays'),
         tile('', num(res.narrow, 4), 'A narrow beam', r.src.spectrum ? 'exact, averaged over the spectrum' : 'exact'),
         tile('', factor, 'Scatter factor', 'neutrons through divided by narrow beam'));
       $('#read-note').textContent = (r.through ? '' : `None of the ${many(r.sent)} neutrons came through. The share is below ${num(3 / r.sent, 2)} at 95% confidence. `);
@@ -215,7 +215,7 @@
     fates(r); picture(r); dial(res);
     if (done && state.view === 'depth') chart();
     const drawn = Math.min(r.sent, DRAWN[r.kind]);
-    $('#castle-cap').textContent = `${r.src.label}${r.kind === 'gamma' && !r.src.bare ? ` (${r.src.lines.length === 1 ? NIM.fmtE(r.src.lines[0][0], 4) : r.src.lines.length + ' lines, ' + NIM.fmtE(r.src.lines[0][0], 4) + ' to ' + NIM.fmtE(r.src.lines[r.src.lines.length - 1][0], 4)})` : ''} on ${r.wall.layers.length < 3 ? r.wall.layers.map(L => `${thick(L.d)} of ${L.low}`).join(', then ') : r.wall.layers.length + ' layers'}. ${wallText}. The first ${drawn} ${word} are drawn${r.kind === 'gamma' ? '' : ' in black, capture photons in magenta'}.`;
+    $('#castle-cap').textContent = `${r.src.label}${r.kind === 'gamma' && !r.src.bare ? ` (${r.src.lines.length === 1 ? NIM.fmtE(r.src.lines[0][0], 4) : r.src.lines.length + ' lines, ' + NIM.fmtE(r.src.lines[0][0], 4) + ' to ' + NIM.fmtE(r.src.lines[r.src.lines.length - 1][0], 4)})` : ''} on ${r.wall.layers.length < 3 ? r.wall.layers.map(L => `${thick(L.d)} of ${L.low}`).join(', then ') : r.wall.layers.length + ' layers'}. ${wallText}. The first ${drawn} ${word} are drawn${r.kind === 'gamma' ? '' : ' in black, the γ rays they make in magenta'}.`;
   }
 
   function fates(r) {
@@ -250,9 +250,12 @@
       ];
       const G = r.G, mostly = map => G.most(map, 2).map(([name, share]) => `${name} ${NIM.fmtPct(share)}`).join(', ');
       rows.push(row('sum', 'γ photons produced', pois(G.born), G.born ? `${mostly(G.from)} of their energy, ${NIM.fmtE(G.bornE / r.sent, 3)} per neutron sent` : ''),
+        row('', '… by neutron capture', pois(G.born - G.fast), ''),
+        row('', '… by inelastic and other collisions', pois(G.fast), G.through && G.fast ? `${NIM.fmtPct(G.kFast / G.k)} of the kerma behind the wall` : ''),
         row('', '… photons through the wall', pois(G.through), G.through ? `${mostly(G.reach)} of the kerma, ${NIM.fmtE(G.throughE / r.sent, 3)} per neutron sent` : ''),
         row('', '… photons back out of the front', pois(G.back), G.back ? `${NIM.fmtE(G.backE / r.sent, 3)} per neutron sent` : ''));
       if (G.silent) rows.push(row('', 'Captures without lines in CapGam', pois(G.silent), mostly(G.mute)));
+      if (G.dumb) rows.push(row('', 'Inelastic collisions without γ data', pois(G.dumb), mostly(G.still)));
       if (T.extra) rows.push(row('', 'Extra neutrons from (n,2n) and similar', pois(T.extra), ''));
       if (count('cap')) rows.push(row('', `Stopped after ${many(NIM.CAP)} collisions`, pois(count('cap')), ''));
       body.replaceChildren(...rows);

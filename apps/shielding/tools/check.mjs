@@ -110,12 +110,34 @@ console.log('The γ rays of neutron capture');
   for (let i = 0; i < N; i++) for (const at of S.born([{ fate: { kind: 'end', rx: 2, iso: b10, layer: 0 }, x: [0], y: [0], z: [0] }], R)) got += at.E.filter(E => E === 477612).length;
   near('¹⁰B(n,α): the share of absorptions that give the 477.612 keV photon', got / N, 3602.26 / 3844.3961, 0.005);
   // thermal neutrons on 10 cm of polyethylene, then with 5 cm of lead behind it
-  const run = layers => { const wall = S.wallOf(layers), Rr = NIM.mulberry(33), G = S.CaptureTally(wall); for (let i = 0; i < 4000; i++) G.add(NIM.life(wall, 0.0253, Rr, false), Rr, false); return G; };
+  const run = layers => { const wall = S.wallOf(layers), Rr = NIM.mulberry(33), G = S.NeutronGammaTally(wall); for (let i = 0; i < 4000; i++) G.add(NIM.life(wall, 0.0253, Rr, false), Rr, false); return G; };
+  await Promise.all([poly, lead].map(S.needFast));
   const bare = run([{ mat: poly, d: 10 }]), clad = run([{ mat: poly, d: 10 }, { mat: lead, d: 5 }]);
   near('the energy of the photons made is the energy through, back and left in the layers', bare.throughE + bare.backE + bare.gave[0], bare.bornE, 1e-9);
   ok(bare.most(bare.from, 1)[0][0] === '¹H' && bare.silent === 0, `thermal neutrons on 10 cm of polyethylene: ${sig(bare.born / bare.sent, 3)} photons made per neutron, by ${bare.most(bare.from, 2).map(m => m[0] + ' ' + NIM.fmtPct(m[1])).join(', ')}`);
   const kb = bare.kerma(), kc = clad.kerma();
   ok(kc.value < 0.2 * kb.value && kb.value > 0, `their kerma in air behind it: ${sig(kb.value, 3)} ± ${sig(kb.error, 2)} pGy cm² per neutron; with 5 cm of lead behind the polyethylene ${sig(kc.value, 3)} ± ${sig(kc.error, 2)}`);
+}
+
+console.log('The γ rays of inelastic and other collisions');
+{
+  const only = async (f, E, n = 40000) => {        // of single collisions with a neutron out, at one energy
+    const mat = await S.compile({ f, rho: 1, T: 293.6 }), iso = mat.parts[0].iso, R = NIM.mulberry(17), all = [];
+    await S.needFast(mat);
+    for (let i = 0; i < n; i++) all.push(...S.fast(iso, 'n', E, R));
+    return { per: all.length / n, energy: all.reduce((s, e) => s + e, 0) / n / 1e6, line: keV => all.filter(e => Math.abs(e / 1e3 - keV) < 1).length / n };
+  };
+  const fe = await only('[56]Fe', 1.5e6), fe2 = await only('[56]Fe', 2.45e6), pb = await only('[208]Pb', 3e6), si = await only('[28]Si', 2.45e6), c = await only('[12]C', 14.1e6), fe14 = await only('[56]Fe', 14.1e6);
+  near('⁵⁶Fe under its second level: photons of 847 keV a collision', fe.line(846.8), 1, 0.02);
+  near('⁵⁶Fe at 2.45 MeV: the same, every level falls through the first', fe2.line(846.8), 1, 0.02);
+  near('²⁰⁸Pb at 3 MeV: photons of 2614.5 keV a collision', pb.line(2614.5), 1, 0.02);
+  near('²⁸Si at 2.45 MeV: photons of 1779 keV a collision', si.line(1779), 1, 0.02);
+  near('¹²C at 14.1 MeV: photons of 4439 keV a collision (0.21 b of 0.424 b)', c.line(4439), 0.21 / 0.424, 0.04);
+  ok(fe14.energy > 4.5 && fe14.energy < 7 && fe2.energy < 2.45, `⁵⁶Fe: ${sig(fe2.energy, 3)} MeV of γ rays a collision at 2.45 MeV and ${sig(fe14.energy, 3)} at 14.1`);
+  const wall = S.wallOf([{ mat: iron, d: 10 }]), R = NIM.mulberry(33), G = S.NeutronGammaTally(wall); await S.needFast(iron);
+  for (let i = 0; i < 6000; i++) G.add(NIM.life(wall, 2.45e6, R, false), R, false);
+  near('2.45 MeV neutrons on 10 cm of iron: the energy made is the energy through, back and left', G.throughE + G.backE + G.gave[0], G.bornE, 1e-9);
+  ok(G.fast > 5 * (G.born - G.fast) && G.kFast > 0.5 * G.k, `...${sig(G.fast / G.sent, 3)} photons a neutron by inelastic collisions and ${sig((G.born - G.fast) / G.sent, 3)} by capture; behind the wall inelastic ones give ${NIM.fmtPct(G.kFast / G.k)} of the kerma`);
 }
 
 const nist = new URL('../../../data/raw/photoat/nist/', import.meta.url);

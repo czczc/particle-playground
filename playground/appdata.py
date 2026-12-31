@@ -225,6 +225,19 @@ def shielding_capture(con: sqlite3.Connection, sym: str) -> dict | None:
     return {"sym": sym, "z": el["z"], "iso": iso}
 
 
+def shielding_fast(con: sqlite3.Connection, sym: str) -> dict | None:
+    """The γ rays of the reactions of fast neutrons with one element's nuclides, in the shape the page reads: {sym, z, bins,
+    iso: [{a, n: {e, y, lines, w}, x: the same}]}, w in base64; n or x is left out where the library has none."""
+    el = con.execute("SELECT z FROM shielding_photon WHERE sym = ?", (sym,)).fetchone()
+    if el is None:
+        return None
+    iso = {}
+    for r in con.execute("SELECT * FROM shielding_fast WHERE z = ? ORDER BY a, channel", (el["z"],)):
+        iso.setdefault(r["a"], {"a": r["a"]})[r["channel"]] = {k: json.loads(r[k]) for k in ("e", "y", "lines")} | {"w": base64.b64encode(r["w"]).decode()}
+    bins = json.loads(con.execute("SELECT value FROM shielding_info WHERE name = 'bins'").fetchone()[0])
+    return {"sym": sym, "z": el["z"], "bins": bins, "iso": list(iso.values())}
+
+
 def sprocess(con: sqlite3.Connection) -> dict:
     """The s-process whole, in the shape the page reads: {library, ace, temperature, nudat, solar, kT, seed, sym, names,
     el, nuc}. el: symbol -> [Z, solar abundance (Si = 1e6), its 1 sigma]. A nuc row: [Z, A, half-life in s or null,

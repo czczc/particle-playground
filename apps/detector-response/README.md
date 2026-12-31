@@ -51,6 +51,8 @@ neutrons and fission are not followed; `left` is their share.
   any other, and is left in the ENSDF level nearest to the energy that remains, from which it falls by its γ rays. The
   library averages the outgoing neutrons over 16 energies, so the neutron's own energy can be off by 0.2 MeV. A level that
   breaks up gives nothing more; the pieces and further neutrons of such collisions are not counted as light.
+  Against the library's level cross sections the lines are right under about 5 MeV in light and medium nuclei. Above, too few
+  pass through the first levels: at 14.1 MeV ⁴⁰Ar gives its 1461 keV line in 13% of these collisions, the library in about 40%.
 - **Light.** In MeV of an electron with the same light. α: LAB from von Krosigk et al. (arXiv:1510.00458, table I and
   ¹⁴⁷Sm), argon 0.710 (Doke et al. in arXiv:2406.18597), xenon 21.6/17.9 (Doke et al. 2002), NaI 0.467 + 0.0257 E
   (arXiv:0804.2738). Protons: Cecil et al. 1979 for NE-213. Argon recoils 0.25 (Gastler et al. 2012), xenon, germanium,

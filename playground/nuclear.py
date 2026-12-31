@@ -5,7 +5,7 @@ import sqlite3
 import struct
 from urllib.parse import quote
 
-from . import apps, fmt, scheme
+from . import apps, fmt, response, scheme
 
 NUDAT = "https://www.nndc.bnl.gov/nudat3"
 
@@ -205,6 +205,8 @@ def nuclide(con: sqlite3.Connection, row: sqlite3.Row, root: str = "", n_levels:
         "Chart of Nuclides": f"{apps.address('chart-of-nuclides', root)}#p={a}{sym}",
         "Nuclide Trends": f"{apps.address('nuclide-trends', root)}#p={a}{sym}" if z else None,
         "Decay Chains": f"{apps.address('decay-chains', root)}#{a}{sym}" if any(s["decay_modes"] for s in out["states"]) else None,
+        "Detector Response": f"{apps.address('detector-response', root)}#s={a}{sym}"
+        if z and any(s["decay_modes"] for s in out["states"]) and response.chain(con, f"{a}{sym}")["nodes"][0]["modes"] else None,
         "Neutron Captures": f"{apps.address('capture-skyline', root)}#n={sym}{a}"
         if con.execute("SELECT 1 FROM capgam_dataset WHERE target_id = ?", (nid,)).fetchone() else None,
         "Double Beta Decay": f"{apps.address('double-beta', root)}#i={a}{sym}" if z < 90 and any(m["mode"].startswith("2B-") for s in out["states"] for m in s["decay_modes"]) else None,
