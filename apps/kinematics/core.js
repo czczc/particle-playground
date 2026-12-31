@@ -7,7 +7,7 @@
   const plain = s => s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻]/g, c => DIGITS[UP.indexOf(c)]);
   const OWN = { gamma: 'γ', nu_e: 'νₑ', nu_mu: 'νμ', nu_tau: 'ντ', neutron: 'n', proton: 'p', Z0: 'Z', h0: 'H', K_L0: 'K⁰L', K_S0: 'K⁰S', Lambda0: 'Λ' };
   const GREEK = { Upsilon: 'Υ', Lambda: 'Λ', Sigma: 'Σ', Omega: 'Ω', Delta: 'Δ', omega: 'ω', eta: 'η', rho: 'ρ', phi: 'φ', psi: 'ψ', chi: 'χ', tau: 'τ', mu: 'μ', pi: 'π', Xi: 'Ξ' };
-  const pretty = n => OWN[n] || sup(n.replace(/Upsilon|Lambda|Sigma|Omega|Delta|omega|eta|rho|phi|psi|chi|tau|mu|pi|Xi/g, m => GREEK[m]));
+  const pretty = n => OWN[n] || sup(n.replace(/_(\d)/, (_, d) => '₀₁₂₃₄₅₆₇₈₉'[d]).replace('_', '').replace(/Upsilon|Lambda|Sigma|Omega|Delta|omega|eta|rho|phi|psi|chi|tau|mu|pi|Xi/g, m => GREEK[m]));
   const KEPT = { q: 'charge', B: 'baryon number', Le: 'electron number', Lm: 'muon number', Lt: 'tau number' }, LEPTON = ['Le', 'Lm', 'Lt'], FLAVOUR = ['S', 'C', 'b'];
 
   // lepton numbers, baryon number, strangeness, charm and bottom from a Monte Carlo number

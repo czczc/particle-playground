@@ -279,14 +279,38 @@
     if (kept && e2 === S.T2) { say(''); return energyTo(T); }
     return choose(a, b, T, e2, kept && S.r ? S.r.out : undefined);
   }
-  const LISTED = [...Object.values(K.P).filter(p => Math.abs(p.id) < 10000).map(p => [p.n, p.u]), ...Object.keys(K.DATA.nuc).filter(k => k !== '1n' && k !== '1H').map(k => [k, ''])];
-  const offer = text => { const t = text.trim().toLowerCase().replace(/^([a-z]{1,2})-?(\d+)$/, '$2$1'); $('#names').innerHTML = !t ? '' : LISTED.filter(([n, u]) => n.toLowerCase().startsWith(t) || (u && u.startsWith(text.trim())) || n.toLowerCase().replace(/^\d+/, '') === t).slice(0, 14).map(([n, u]) => `<option value="${esc(n)}">${esc(u)}</option>`).join(''); };
+  // what the site has by the letters typed, in a list under the field: [name to enter, as it is written, note, order]. The
+  // isotopes of an element begin with those without a decay, then go outward from stability.
+  const WORDS = ['proton', 'neutron', 'electron', 'positron', 'photon', 'deuteron', 'triton', 'alpha', 'antiproton', 'muon'].map(w => [w, K.one(w).u, w, 0]);
+  const DECAY = { a: 'α', 'B-': 'β⁻', EC: 'EC', 'EC+B+': 'β⁺ or EC', 'B+': 'β⁺', p: 'p', n: 'n' }, valley = A => A / (1.98 + 0.0155 * A ** (2 / 3));        // the Z most bound at a mass number
+  const LISTED = [...WORDS, ...Object.values(K.P).filter(p => Math.abs(p.id) < 10000).map(p => [p.n, p.u, p.n.replace(/(.*)bar$/, 'anti-$1'), Math.abs(p.id) / 1e4]),
+    ...Object.entries(K.DATA.nuc).filter(([k]) => k !== '1n' && k !== '1H').map(([k, [Z, A, , guess, modes]]) => [k, K.nucleus(k).u, modes.map(m => DECAY[m[0]]).filter((d, i, l) => l.indexOf(d) === i).join(', '), (modes.length || guess ? 1 : 0) + Math.abs(Z - valley(A)) / 100])];
+  function offers(text) {
+    const typed = text.trim(), t = typed.toLowerCase().replace(/^([a-z]{1,2})-?(\d+)$/, '$2$1'), seen = new Set(); if (!t) return [];
+    const rank = ([n, u, note]) => { const m = n.toLowerCase(); return m === t || u === typed ? 0 : m.replace(/^\d+/, '') === t ? 1 : m.startsWith(t) || u.startsWith(typed) || note.startsWith(t) ? 2 : 9; };
+    return LISTED.map(x => [rank(x), x]).filter(x => x[0] < 9).sort((x, y) => x[0] - y[0] || x[1][3] - y[1][3]).map(x => x[1]).filter(x => !seen.has(x[1]) && seen.add(x[1])).slice(0, 40);
+  }
   for (const id of ['#beam', '#target', '#energy', '#against']) {
-    const el = $(id), name = id === '#beam' || id === '#target'; let was = '';
-    el.addEventListener('focus', () => { was = el.value; el.select(); if (name) $('#names').innerHTML = ''; });
-    el.addEventListener('input', e => { if (!name) return; if (!(e instanceof InputEvent) || e.inputType === 'insertReplacementText') { was = el.value; if (enter(id) !== false) el.blur(); } else offer(el.value); });
-    el.addEventListener('keydown', e => { if (e.key === 'Enter') el.blur(); if (e.key === 'Escape') { el.value = was; el.blur(); } });
-    el.addEventListener('blur', () => { if (el.value !== was) { was = el.value; if (enter(id) !== false) draw(); } });
+    const el = $(id), box = $('#l-' + id.slice(1)); let was = '', on = -1;
+    const shut = () => { if (!box) return; box.hidden = true; on = -1; el.setAttribute('aria-expanded', 'false'); el.removeAttribute('aria-activedescendant'); };
+    const mark = i => { const all = [...box.children]; on = (i + all.length) % all.length; all.forEach((o, j) => o.setAttribute('aria-selected', j === on)); all[on].scrollIntoView({ block: 'nearest' }); el.setAttribute('aria-activedescendant', all[on].id); };
+    const take = o => { el.value = o.dataset.n; shut(); el.blur(); };
+    el.addEventListener('focus', () => { was = el.value; el.select(); });
+    el.addEventListener('blur', () => { shut(); if (el.value !== was) { was = el.value; if (enter(id) !== false) draw(); } });
+    el.addEventListener('keydown', e => {
+      const open = box && !box.hidden, step = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+      if (open && step) { e.preventDefault(); mark(on < 0 && step < 0 ? -1 : on + step); }
+      else if (e.key === 'Enter') { if (open && on >= 0) take(box.children[on]); else el.blur(); }
+      else if (e.key === 'Escape') { if (open) shut(); else { el.value = was; el.blur(); } }
+    });
+    if (!box) continue;
+    el.addEventListener('input', () => {
+      const L = offers(el.value); shut(); if (!L.length) return;
+      box.innerHTML = L.map(([n, u, note], i) => `<li id="${box.id}-${i}" role="option" aria-selected="false" data-n="${esc(n)}"><b>${html(u)}</b><span>${esc(note)}</span></li>`).join('');
+      box.hidden = false; box.scrollTop = 0; el.setAttribute('aria-expanded', 'true');
+    });
+    box.addEventListener('mousedown', e => e.preventDefault());        // a click must not take the focus out first
+    box.addEventListener('click', e => { const o = e.target.closest('[role=option]'); if (o) take(o); });
   }
 
   const said = r => `${K.one(r[0]).u}${r[2] ? ' on ' + K.one(r[2].split(' ')[0]).u + (r[2].includes(' ') ? ' head-on' : '') : ' decay'}`;

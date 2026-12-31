@@ -22,9 +22,8 @@
 </header>
 
 <div class="bar">
-  <span><label for="beam">Beam</label><input id="beam" list="names" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="note"><input id="energy" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="Kinetic energy of the beam" aria-describedby="note"></span>
-  <span><label for="target">Target</label><input id="target" list="names" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="none" aria-describedby="note"><input id="against" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="at rest" aria-label="Kinetic energy of the target against the beam" aria-describedby="note"></span>
-  <datalist id="names"></datalist>
+  <span><label for="beam">Beam</label><input id="beam" role="combobox" aria-expanded="false" aria-controls="l-beam" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="note"><input id="energy" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="Kinetic energy of the beam" aria-describedby="note"><ul id="l-beam" class="names" role="listbox" aria-label="Beams" hidden></ul></span>
+  <span><label for="target">Target</label><input id="target" role="combobox" aria-expanded="false" aria-controls="l-target" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="none" aria-describedby="note"><input id="against" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="at rest" aria-label="Kinetic energy of the target against the beam" aria-describedby="note"><ul id="l-target" class="names" role="listbox" aria-label="Targets" hidden></ul></span>
   <button type="button" id="ex-b" popovertarget="ex">Examples</button>
   <div id="ex" popover></div>
   <span id="bodies" class="seg" role="group" aria-label="Products"><button type="button" data-n="2">Two products</button><button type="button" data-n="3">Three</button></span>
