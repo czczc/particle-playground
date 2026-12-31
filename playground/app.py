@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
-from . import appdata, capture, doublebeta, fmt, history, homemap, materials, mixing, nuclear, own, particles, response, scheme
+from . import appdata, capture, doublebeta, fmt, history, homemap, kinematics, materials, mixing, nuclear, own, particles, response, scheme
 from .apps import APPS, ENGINE, HERE as APPS_DIR, SUCCESSOR, address, search as search_apps
 from .data import APPDATA, NUCLEAR, PDG, connect
 
@@ -466,6 +466,19 @@ def api_response_reactions(name: str, con: sqlite3.Connection = Depends(nuclear_
     if found := response.reactions(con, name):
         return found
     raise HTTPException(404, f"No such reactions of {name!r}")
+
+
+@app.get("/api/kinematics/data")
+def api_kinematics(con: sqlite3.Connection = Depends(nuclear_db), apps: sqlite3.Connection = Depends(app_db)) -> Response:
+    """Kinematics: the masses of nuclides (NuDat) and particles (PDG) with their main decays, as playground/kinematics.py
+    describes them."""
+    return Response(json.dumps(kinematics.data(con, apps), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
+
+
+@app.get("/api/kinematics/levels")
+def api_kinematics_levels(of: str = Query(max_length=400), con: sqlite3.Connection = Depends(nuclear_db)) -> dict[str, list]:
+    """Kinematics: the adopted levels of up to 40 nuclides, `of=7Be,8Be`: {name: [[MeV, spin and parity], ...]}."""
+    return kinematics.levels(con, of.split(",")[:40])
 
 
 @app.get("/api/neutron-in-matter/index")

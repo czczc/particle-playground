@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kinematics</title>
+<meta name="description" content="Thresholds, Q values, energies and angles of nuclear and particle reactions and decays. Name a beam and a target to see which channels are open, and what a detector at any angle would see.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../static/home-link.css">
+<link rel="icon" href="../static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/app-header.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>Kinematics</h1>
+  <div id="views" class="seg" role="group" aria-label="View"><button type="button" data-v="ways" aria-pressed="true">Open channels</button><button type="button" data-v="hall" aria-pressed="false">Detector hall</button></div>
+  <button type="button" class="tool right" command="show-modal" commandfor="about">About</button>
+  <a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
+</header>
+
+<div class="bar">
+  <span><label for="beam">Beam</label><input id="beam" list="names" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" aria-describedby="note"><input id="energy" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-label="Kinetic energy of the beam" aria-describedby="note"></span>
+  <span><label for="target">Target</label><input id="target" list="names" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go" placeholder="none" aria-describedby="note"><input id="against" autocomplete="off" spellcheck="false" enterkeyhint="go" placeholder="at rest" aria-label="Kinetic energy of the target against the beam" aria-describedby="note"></span>
+  <datalist id="names"></datalist>
+  <button type="button" id="ex-b" popovertarget="ex">Examples</button>
+  <div id="ex" popover></div>
+  <span id="bodies" class="seg" role="group" aria-label="Products"><button type="button" data-n="2">Two products</button><button type="button" data-n="3">Three</button></span>
+  <p id="note" role="status"></p>
+</div>
+<p id="wait" role="status"></p>
+
+<main id="ways" hidden>
+  <div class="left">
+    <svg id="axis" role="img" aria-label="Beam energy. Drag to change it."></svg>
+    <div id="rows"></div>
+    <p id="sum"></p>
+  </div>
+  <aside>
+    <h2 id="name"></h2>
+    <svg id="plot" role="img"></svg>
+    <table id="values"></table>
+    <p class="pages"></p>
+  </aside>
+</main>
+
+<main id="hall" hidden>
+  <div class="floor"><svg id="plan" tabindex="0" role="img" aria-label="Plan of the hall. Drag the detector, or use the arrow keys, to change its angle."></svg></div>
+  <div class="side">
+    <div class="line"><label for="channel">Channel</label><select id="channel"></select></div>
+    <div class="line"><span id="slide-say"></span><input id="slide" type="range" min="0" max="1000" aria-label="Kinetic energy of the beam"></div>
+    <div class="line"><span>Detect</span><span class="seg" id="who" role="group" aria-label="Product the detector sees"></span><label for="angle">at</label><input id="angle" type="number" min="0" max="180" step="any"><span>degrees</span></div>
+    <p id="facts"></p>
+    <svg id="seen" role="img" aria-label="Energies seen by the detector"></svg>
+    <div class="line" id="set"><label for="res">Resolution <b id="res-v"></b></label><input id="res" type="range" min="0.1" max="10" step="0.1" value="2"><label for="len">Flight path <b id="len-v"></b></label><input id="len" type="range" min="0.5" max="30" step="0.5" value="5"></div>
+    <div class="scroll"><table id="peaks"></table></div>
+    <p class="pages"></p>
+  </div>
+</main>
+
+<dialog id="about" class="app-notes" closedby="any" aria-labelledby="about-h">
+<div class="top"><h2 id="about-h">About</h2><button type="button" command="close" commandfor="about">Close</button></div>
+  <h3>What to enter</h3>
+  <p>The beam and the target are nuclides or particles, such as <b>p</b>, <b>7Li</b>, <b>pi-</b>, <b>nuebar</b> or <b>K+</b>. Without a target the beam decays. The beam field also takes a reaction, such as <b>7Li(p,n)7Be</b> or <b>nue + 40Ar -> e- + 40K*4.384</b>.</p>
+  <p>Energies are kinetic, in MeV unless a unit is given. <b>1.2 GeV</b> works, and <b>1.2 GeV/c</b> gives the beam that momentum. An energy of the target sends it head-on against the beam.</p>
+  <h3>Open channels</h3>
+  <p>A bar begins at the threshold of a channel. The dark part is the beam energy above it. White lines on a bar are the levels of the heavier product, which are listed below the chosen channel. Drag the marker to change the beam energy, or the curves to change the angle.</p>
+  <p>The channels are those that conserve charge, baryon number and lepton numbers. Strangeness, charm and bottom are conserved unless a neutrino comes in. The list does not say how likely a channel is, and spin, parity and isospin can forbid some. Three products are two light ones with a nucleus, or two hadrons or leptons with a pion.</p>
+  <p>Decays of particles are the channels with a fraction from the PDG. Decays of nuclides are those of the ground state in NuDat.</p>
+  <h3>Detector hall</h3>
+  <p>The curve gives the energy of the chosen product by its angle, measured outward from the target. A small ellipse ahead of the target means that a product comes only forward, with two energies at one angle. The peaks have equal areas because cross sections are not included. With three products the shape is phase space alone.</p>
+  <h3>Data and method</h3>
+  <p>Nuclide masses and decays are from NuDat 3, levels from ENSDF, and particle masses and decays from the PDG 2026. The kinematics is relativistic. Neutrinos have no mass here. Nuclear masses are atomic masses less those of the electrons. The binding of the electrons is left out, as in the usual tables of Q values.</p>
+  <p>Wide particles such as ρ and Δ have their nominal mass, so their real threshold is not sharp. In electron capture the X-rays are not taken off the energy.</p>
+</dialog>
+<a class="playground-home foot" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
+
+<script type="module">
+import { ask, scripts } from '../static/app-data.js';
+const wait = document.querySelector('#wait');
+window.KIN_DATA = await ask('../api/kinematics/data', wait, 'the masses');
+wait.textContent = '';
+await scripts('core.js', 'app.js');
+</script>
+</body>
+</html>

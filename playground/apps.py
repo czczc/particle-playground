@@ -21,6 +21,7 @@ APPS = [
     ("reactor-antineutrinos", "Reactor Antineutrinos", "The reactor antineutrino spectrum by fission product, and what reaches a detector after oscillation.", "ENDF/B-VIII.1"),
     ("double-beta", "Double Beta Decay", "Double beta isotopes among the natural γ lines, their half-life limits, and the neutrino mass these reach.", "PDG 2026, NuDat 3, ENSDF"),
     ("detector-response", "Detector Response", "What a detector sees of a decay, a γ ray or a neutron, from inside and outside, and in what order.", "ENSDF, ENDF/B-VIII.1"),
+    ("kinematics", "Kinematics", "Thresholds, open channels, energies and angles of any reaction or decay.", "NuDat 3, ENSDF, PDG 2026"),
     ("s-process", "The s-process", "Slow neutron capture from iron to lead compared with solar abundances.", "ENDF/B-VIII.1"),
     ("shielding", "Shielding", "Send γ rays or neutrons through a wall and see what gets through.", "ENDF/B-VIII.1"),
     ("stopping-power", "Stopping Power", "Range and energy loss of charged particles in liquid argon and other materials.", "PDG 2026"),

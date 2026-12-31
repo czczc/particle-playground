@@ -2,7 +2,7 @@
 import re
 import sqlite3
 
-from . import apps, fmt, mixing, scheme
+from . import apps, fmt, kinematics, mixing, scheme
 from .data import EDITION
 
 KIND = {"G": "gauge or Higgs boson", "L": "lepton", "Q": "quark", "M": "meson", "B": "baryon"}
@@ -103,6 +103,7 @@ def particle(con: sqlite3.Connection, pdgid: str, root: str = "") -> dict:
             "Particle Pins": f"{apps.address('particle-pins', root)}#p={pdgid}" if mass else None,
             "PDG History": f"{apps.address('pdg-history', root)}#q={mass}" if mass else None,
             "Particle Garden": f"{apps.address('particle-flora', root)}#{mcid}" if mcid else None,
+            "Kinematics": f"{apps.address('kinematics', root)}#b={mcid}" if mcid in kinematics.decaying() else None,
             "pdgLive": f"https://pdglive.lbl.gov/view/{pdgid}",
             "Double Beta Decay": f"{apps.address('double-beta', root)}#v=mass" if pdgid in ("S001", "S002", "S036") else None,
             "NuGlass": apps.NUGLASS if pdgid in ("S001", "S002", "S036") else None,

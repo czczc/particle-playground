@@ -33,6 +33,7 @@ PLACES = [
     ("Argon-40", 22, 18, 62, 24.5, "right", ["detector-response", "stopping-power", "neutrino-cross-sections"]),
     ("Nickel-78", 50, 28, 67, 36.5, "right", ["nuclide-trends"]),
     ("Hydrogen", 0, 1, 25, 7.5, "right", ["hadron-cross-sections"]),
+    ("Lithium-7", 4, 3, 12.5, 27, "left", ["kinematics"]),
 ]
 WHOLE = "chart-of-nuclides"                                                      # the app that is the map itself
 ISLANDS = ["particle-pins", "particle-flora", "pdg-history", "pdg-playbill"]     # the apps on the particles
@@ -46,6 +47,7 @@ SIGNS = {
     "reactor-antineutrinos": "M6 21c2-6 2-9 1-14h10c-1 5-1 8 1 14zM9 3c1-1 2 1 3 0s2 1 3 0",
     "double-beta": "M12 15a3 3 0 100 6 3 3 0 000-6zM10 16L4 4M4 9V4l4 2M14 16l6-12M20 9V4l-4 2",
     "detector-response": "M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M9 14h.1M13 12h.1M15 16h.1",
+    "kinematics": "M2 12h9M11 12l9-7M11 12l7 7M16 5h4v4M18 15v4h-4",
     "s-process": "M3 20h5v-5h5v-5h5V4M15 6l3-3 3 3",
     "shielding": "M10 3v18M15 3v18M2 8h8M2 12h8M2 16h8M15 12h7",
     "stopping-power": "M2 12h3M7 12h2M11 12h1.5M14 12h1M16.5 12h.5M18 12h3M21 9v6",
