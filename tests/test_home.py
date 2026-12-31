@@ -89,7 +89,7 @@ def test_the_effective_masses_of_the_neutrinos():
 def test_the_footer_and_the_links_out():
     text = client.get("/nuclide/Cs-137").text
     footer = text[text.index("<footer"):]
-    assert "© 2026 Chao Zhang" in footer and footer.index("<details>") < footer.index("NuDat 3") < footer.index("</details>")
+    assert "© 2026 Particle Playground" in footer and footer.index("<details>") < footer.index("NuDat 3") < footer.index("</details>")
     apps, others = text[text.index('class="opens"'):text.index('class="elsewhere"')], text[text.index('class="elsewhere"'):text.index('class="data"')]
     assert "Decay Chains" in apps and "http" not in apps
     assert "NuDat levels and gammas" in others and others.count("<a ") == others.count('href="http') == 2
