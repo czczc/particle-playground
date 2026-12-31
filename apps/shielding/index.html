@@ -132,7 +132,7 @@
     <p><strong>Broad beam.</strong> A counter behind a real wall also sees scattered particles. These are simulated one at a time for a wall of infinite width hit at normal incidence. Results carry the statistical uncertainty shown.</p>
     <p><strong>Photons.</strong> Compton scattering follows Klein and Nishina. Photoelectric absorption ends the photon. Pair production gives two 511 keV photons. Coherent scattering, bremsstrahlung and fluorescence are not simulated.</p>
     <p><strong>γ-ray reading.</strong> The air kerma just behind the wall, relative to no wall. The scatter factor is this reading divided by the narrow-beam value.</p>
-    <p><strong>Neutrons.</strong> Simulated with the method of <a href="../neutron-in-matter/">A Neutron in Matter</a>. The reading is the number of neutrons leaving the far side per neutron sent. It is not a dose.</p>
+    <p><strong>Neutrons.</strong> A neutron flies a distance drawn from its free path, then scatters or is absorbed as the cross sections say. The reading is the number of neutrons leaving the far side per neutron sent. It is not a dose.</p>
     <p><strong>Capture γ rays.</strong> These start where a neutron is captured and use CapGam's thermal-capture lines at all neutron energies. The intensities are scaled to give the full energy released, because the listed lines cover only about a third of it in cadmium or gadolinium. The 478 keV photon from ¹⁰B(n,α) is included. The reading is the air kerma behind the wall in pGy per neutron/cm².</p>
     <p><strong>Source lines.</strong> γ rays, X-rays and annihilation photons from ENDF/B-VIII.1 decay data, above 10 keV and 0.1 per 100 decays. Daughters are not included, except that ¹³⁷Cs uses the lines of ¹³⁷ᵐBa. The fission spectrum is e<sup>−E/0.965</sup> sinh √(2.29 E) with E in MeV (Cranberg et al., <cite>Physical Review</cite> 103, 662, 1956).</p>
     </details>
@@ -145,7 +145,7 @@
       <li><strong>Photon build-up</strong> has not been compared with published build-up factors, which are for a point source inside the material.</li>
       <li><strong>Above a few MeV in heavy materials</strong> the reading is too low because bremsstrahlung is left out.</li>
       <li><strong>Below about 100 keV</strong> the results are less accurate because fluorescence, coherent scattering angles and electron binding are left out.</li>
-      <li><strong>Neutrons</strong> have the same limits as in A Neutron in Matter.</li>
+      <li><strong>Neutrons</strong> go up to 20 MeV. Atoms move as a free gas, except hydrogen in water and polyethylene. Resonances have their width at 293.6 K. Inelastic and (n,2n) energies are right on average only. Fission neutrons are not followed.</li>
       <li><strong>Capture γ rays.</strong> CapGam has no lines for 62 of the 288 natural nuclides here, including ²⁰⁶Pb, ²⁰⁷Pb and most isotopes of tin, mercury and xenon. The table counts captures without lines. γ rays from inelastic neutron scattering are not included, which matters for fast neutrons in iron and lead.</li>
       <li><strong>Very thick walls.</strong> If nothing gets through, the page gives an upper limit.</li>
     </ul>
@@ -154,7 +154,7 @@
 
     <details>
     <summary>Data sources</summary>
-    <p>Photon, neutron and decay data are from <a href="https://www.nndc.bnl.gov/endf-releases/?version=B-VIII.1">ENDF/B-VIII.1</a>. Neutron data are at 293.6 K as processed by Los Alamos (Lib81). Capture γ rays are from <a href="https://www.nndc.bnl.gov/capgam/">CapGam</a> (NNDC). Material densities are from the PDG and A Neutron in Matter. Air is dry air near sea level.</p>
+    <p>Photon, neutron and decay data are from <a href="https://www.nndc.bnl.gov/endf-releases/?version=B-VIII.1">ENDF/B-VIII.1</a>. Neutron data are at 293.6 K as processed by Los Alamos (Lib81). Capture γ rays are from <a href="https://www.nndc.bnl.gov/capgam/">CapGam</a> (NNDC). Material densities are from the PDG and handbooks. Air is dry air near sea level.</p>
     </details>
   
 </dialog>

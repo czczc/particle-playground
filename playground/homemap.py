@@ -30,7 +30,7 @@ PLACES = [
     ("Germanium-76", 44, 32, 42, 55.5, "left", ["double-beta"]),
     ("Uranium-238", 146, 92, 156, 89, "right", ["decay-chains"]),
     ("Iodine-137", 84, 53, 101, 57, "right", ["reactor-antineutrinos"]),
-    ("Argon-40", 22, 18, 62, 24.5, "right", ["neutron-in-matter", "stopping-power", "neutrino-cross-sections"]),
+    ("Argon-40", 22, 18, 62, 24.5, "right", ["detector-response", "stopping-power", "neutrino-cross-sections"]),
     ("Nickel-78", 50, 28, 67, 36.5, "right", ["nuclide-trends"]),
     ("Hydrogen", 0, 1, 25, 7.5, "right", ["hadron-cross-sections"]),
 ]
@@ -45,7 +45,7 @@ SIGNS = {
     "capture-skyline": "M3 21V11h5v10M8 21V4h6v17M14 21v-8h6v8M11 8v1M11 12v1",
     "reactor-antineutrinos": "M6 21c2-6 2-9 1-14h10c-1 5-1 8 1 14zM9 3c1-1 2 1 3 0s2 1 3 0",
     "double-beta": "M12 15a3 3 0 100 6 3 3 0 000-6zM10 16L4 4M4 9V4l4 2M14 16l6-12M20 9V4l-4 2",
-    "neutron-in-matter": "M3 5l7 3-3 6 9-2-2 7 7 2M3 5h.1",
+    "detector-response": "M4 6c0-4 16-4 16 0v12c0 4-16 4-16 0zM4 6c0 4 16 4 16 0M9 14h.1M13 12h.1M15 16h.1",
     "s-process": "M3 20h5v-5h5v-5h5V4M15 6l3-3 3 3",
     "shielding": "M10 3v18M15 3v18M2 8h8M2 12h8M2 16h8M15 12h7",
     "stopping-power": "M2 12h3M7 12h2M11 12h1.5M14 12h1M16.5 12h.5M18 12h3M21 9v6",

@@ -12,8 +12,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
 
-from . import appdata, capture, doublebeta, fmt, history, homemap, materials, mixing, nuclear, own, particles, scheme
-from .apps import APPS, HERE as APPS_DIR, address, search as search_apps
+from . import appdata, capture, doublebeta, fmt, history, homemap, materials, mixing, nuclear, own, particles, response, scheme
+from .apps import APPS, ENGINE, HERE as APPS_DIR, SUCCESSOR, address, search as search_apps
 from .data import APPDATA, NUCLEAR, PDG, connect
 
 HERE = Path(__file__).parent
@@ -434,6 +434,29 @@ def api_double_beta(con: sqlite3.Connection = Depends(app_db), pdg: sqlite3.Conn
     return Response(json.dumps(doublebeta.data(con, pdg), ensure_ascii=False, separators=(",", ":")), media_type="application/json")
 
 
+@app.get("/api/detector-response/decay/{name}")
+def api_response(name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> dict:
+    """Detector Response: the decays of a nuclide or isomer (`137Cs`, `Cs-137`, `99mTc`) and of its daughters that live
+    less than two hours, as the app walks them: ENSDF's level schemes with NuDat's branchings. `nodes`: per state
+    {name, z, a, hl (half-life in s), modes, left (the share of the decays that is not followed)}; the source is the
+    first. A mode: `mode`, `share` of all decays, `q` in keV to the daughter's ground state, `feed` [level, relative
+    intensity, share of β⁺, n of a unique n-th forbidden β], `levels` [keV, half-life in s, [[level reached, keV,
+    relative photon intensity, conversion coefficient], ...]], `to` {level: place among the nodes}."""
+    if found := response.chain(con, name):
+        return found
+    raise HTTPException(404, f"No nuclide {name!r}")
+
+
+@app.get("/api/detector-response/levels/{name}")
+def api_response_levels(name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> list:
+    """Detector Response: the levels a neutron can excite in a nuclide (`40Ar`), ENSDF's adopted ones: [keV, half-life
+    in s if over 0.1 ns, [[level reached, keV, relative photon intensity, conversion coefficient], ...]], and last the
+    neutron separation energy. Without a way down a level breaks up or lives over two hours."""
+    if (found := response.excited(con, name)) is not None:
+        return found
+    raise HTTPException(404, f"No nuclide {name!r}")
+
+
 @app.get("/api/neutron-in-matter/index")
 def api_neutron_index(con: sqlite3.Connection = Depends(app_db)) -> dict:
     """A Neutron in Matter: the elements it has cross sections for (ENDF/B-VIII.1 at 293.6 K, from Los Alamos's Lib81).
@@ -646,5 +669,12 @@ def favicon():
 # ---- the apps ----
 # Each is served from apps/<folder>/, so the apps' links to each other (../decay-chains/#137Cs) work.
 
+@app.get(f"/{ENGINE}", include_in_schema=False)
+@app.get(f"/{ENGINE}/", include_in_schema=False)
+def neutron_in_matter(request: Request):
+    return RedirectResponse(f"{address(SUCCESSOR, prefix(request))}#s=neutron+2.45")
+
+
+app.mount(f"/{ENGINE}", Files(directory=APPS_DIR / ENGINE), name=ENGINE)
 for folder, *_ in APPS:
     app.mount(f"/{folder}", Files(directory=APPS_DIR / folder, html=True), name=folder)

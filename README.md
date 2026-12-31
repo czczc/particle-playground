@@ -15,9 +15,9 @@ Each app is a folder under `apps/`, served at `/<folder>/`: its page as it was m
 What changed on moving here:
 
 - none has a data file of its own. Each asks the API for its whole set as it starts
-  (`static/app-data.js` is the few lines every such page begins with), and four ask for more as they go: Decay
-  Chains its γ and α lines, Neutron Captures its level schemes, PDG History its particles, A Neutron in Matter
-  its elements. So they need the site running, and do not work opened as files from disk;
+  (`static/app-data.js` is the few lines every such page begins with), and five ask for more as they go: Decay
+  Chains its γ and α lines, Neutron Captures its level schemes, PDG History its particles, Shielding and
+  Detector Response their elements and sources. So they need the site running, and do not work opened as files from disk;
 - what an app's own script (`apps/<folder>/tools/`) works out from the databases is stored as tables in
   `data/apps.sqlite`; what is the source data repacked (Neutron Captures' datasets, PDG History's entries) the API
   reads from the source database when asked;
@@ -43,7 +43,8 @@ uv run python -m playground.build apps decay-chains
 | `nuclide-trends` | nothing of its own | the chart's nuclides from its address of the API, with the chart's `core.js` for the formulas |
 | `reactor-antineutrinos` | `nuclear.sqlite`: ENDF/B-VIII.1 fission yields and decay data | its nuclides in `apps.sqlite` |
 | `double-beta` | the PDG file; the chart's Q values and Decay Chains' lines in `apps.sqlite` | nothing: the API works its data out on request (`playground/doublebeta.py`) |
-| `neutron-in-matter` | Los Alamos's tables of ENDF/B-VIII.1 at 293.6 K in `data/raw/lib81/` (`fetch lib81`); NIST's abundances from `nuclear.sqlite`; the chart's element names | its elements, nuclides and bound hydrogen in `apps.sqlite` |
+| `detector-response` | ENSDF's level schemes and NuDat's branchings in `nuclear.sqlite`; the cross sections of `neutron-in-matter` and `shielding`, the cascades of `capture-skyline` | nothing: the API works a source out on request (`playground/response.py`) |
+| `neutron-in-matter` (no page: the neutrons of Shielding and Detector Response) | Los Alamos's tables of ENDF/B-VIII.1 at 293.6 K in `data/raw/lib81/` (`fetch lib81`); NIST's abundances from `nuclear.sqlite`; the chart's element names | its elements, nuclides and bound hydrogen in `apps.sqlite` |
 | `s-process` | the same tables; NuDat as the chart has it in `apps.sqlite`; solar abundances and a table to compare with from two papers (`fetch arxiv`) | its nuclides in `apps.sqlite` |
 | `shielding` | the photo-atomic sublibrary of ENDF/B-VIII.1 (`fetch photoat`); CapGam's lines from `nuclear.sqlite`; its neutrons are `neutron-in-matter`'s, its sources' lines the decay data in `nuclear.sqlite` | each element's photon cross sections and its nuclides' capture γ rays in `apps.sqlite`; what gets through a wall is worked out in the page |
 | `stopping-power` | the PDG's *Atomic and Nuclear Properties of Materials*: its material file and muon tables (`fetch materials`); particle masses from the PDG's database | its materials and muon tables in `apps.sqlite`; the loss and range are worked out in the page |
@@ -76,13 +77,15 @@ their pages do (PDG History's reads `data/work/`, since it goes over every entry
 | `/element/Ar` | an element: its isotopes drawn by half-life, the natural ones with their thermal neutron cross sections, the radioisotopes that live a day or longer, and the materials that contain it. `argon` and `18` lead to the same page. |
 | `/material/argon_liquid` | a material of the PDG's Atomic and Nuclear Properties of Materials (356 of the file's 359, without three that check its own code): how far photons, neutrons, electrons, muons and protons go in it against their energy, its composition, radiation length, critical energy, Molière radius, and tables of photon attenuation and neutron free paths |
 | `/materials` | all 356 materials by kind with density, radiation length and minimum ionization, each kind folded under its most used ones, those the reader saved before them, and a box to leave only some |
-| `/material/own?made=H2O+90+%2B+NaCl+10&density=1.07&state=liquid&name=Brine` | the same page for a material of the reader's own (`playground/own.py`): the whole recipe is in the address, a mean excitation energy `i` in eV if they have one, up to 12 elements. Without a recipe, the form to make one and the list of those saved. Saving is `static/own.js`, in the reader's browser only; Stopping Power, A Neutron in Matter and Shielding list them |
+| `/material/own?made=H2O+90+%2B+NaCl+10&density=1.07&state=liquid&name=Brine` | the same page for a material of the reader's own (`playground/own.py`): the whole recipe is in the address, a mean excitation energy `i` in eV if they have one, up to 12 elements. Without a recipe, the form to make one and the list of those saved. Saving is `static/own.js`, in the reader's browser only; Stopping Power and Shielding list them |
 | `/search?q=` | a nuclide, an element, a material, a particle by its symbol or name (`K+`, `muon`), an app by its name or its line on the home page, or the energy in keV of a gamma ray or a β⁻ endpoint |
 | `/api/nuclide/{name}`, `/api/element/{name}`, `/api/material/{name}`, `/api/particle/{name}`, `/api/gammas?energy=&tolerance=`, `/api/betas?endpoint=&tolerance=`, `/api/search?q=` | the same as JSON; `/docs` describes them |
 | `/api/suggest?q=` | what a few typed characters could become (`cs`, `137`, `cs13`, `K`, `garden`, `1460.8`), each with a note and the page it leads to; the search box shows them as you type. With `kind=nuclide`, nuclides only, for an app's own box |
 | `/api/endf/decay/{name}`, `/api/endf/fission/{name}` | the full lists, in the files' own numbers: every spectrum and line of a nuclide's ENDF decay files; every yield of its fission |
 | `/api/lib81/{name}`, `/api/lib81/{name}/{mt}?state=` | a nuclide's neutron cross sections in ENDF/B-VIII.1 at 293.6 K (Los Alamos's Lib81), in the tables' own numbers, MeV and barns: its tables and the reactions each has, by ENDF reaction number; one reaction's curve, thinned to 1% |
-| `/api/neutron-in-matter/index`, `/api/neutron-in-matter/element/{symbol}`, `/api/neutron-in-matter/bound/{name}` | for A Neutron in Matter: its elements with their isotopes and abundances; one element's cross sections, elastic angles and outgoing-neutron summaries, packed; hydrogen bound in water or polyethylene |
+| `/api/detector-response/decay/{name}` | for Detector Response: the decays of a nuclide or isomer and of its daughters that live less than two hours, with the levels, γ rays and conversion coefficients they pass through |
+| `/api/detector-response/levels/{name}` | for Detector Response: the levels a neutron can excite in a nuclide, up to its neutron separation energy, with their γ rays |
+| `/api/neutron-in-matter/index`, `/api/neutron-in-matter/element/{symbol}`, `/api/neutron-in-matter/bound/{name}` | for the neutrons of Shielding and Detector Response: the elements with their isotopes and abundances; one element's cross sections, elastic angles and outgoing-neutron summaries, packed; hydrogen bound in water or polyethylene |
 | `/api/s-process/nuclides` | for The s-process: the nuclides from iron to polonium with Maxwellian-averaged capture cross sections at 14 thermal energies, half-lives, decays followed and solar abundances |
 | `/api/shielding/element/{symbol}`, `/api/shielding/capture/{symbol}` | for Shielding: one element's cross sections for photons of 1 keV to 20 MeV (coherent, incoherent, photoelectric, pair), thinned to 0.1%; the γ rays of thermal neutron capture in its nuclides, one CapGam dataset a target, with the energy the capture releases |
 | `/api/stopping-power/materials`, `/api/stopping-power/muons/{material}` | for Stopping Power: the particles, the 359 materials with their mean excitation energies and density-effect parameters, and the PDG's muon table of a material |
@@ -113,11 +116,11 @@ links are in the page (`playground/homemap.py` has where each stands), and work 
 `static/entry.js` draws the figure at the head of a nuclide's or a particle's page from what the page carries, chosen by
 `playground/scheme.py`: of a large decay the 9 busiest levels and 14 strongest γ rays among them, of a particle at most
 its 12 largest modes. The tables below hold what they held, and work without it.
-`static/app-header.css` is the header of the eight apps that have a plain one (Chart of Nuclides, Nuclide Trends, Decay Chains, Double Beta Decay, the two cross-section apps, Stopping Power, Shielding): the name at the left edge, what to look at beside it, tools and the way back to the site at the right end, 58 px high. The apps drawn as something else keep their own.
+`static/app-header.css` is the header of the nine apps that have a plain one (Detector Response, Chart of Nuclides, Nuclide Trends, Decay Chains, Double Beta Decay, the two cross-section apps, Stopping Power, Shielding): the name at the left edge, what to look at beside it, tools and the way back to the site at the right end, 58 px high. The apps drawn as something else keep their own.
 What an app says about itself, and its long tables, are dialogs of the class `app-notes` in the same file, opened from the header by `command` and `commandfor` without a script, so that the app fits one window from 1280 × 720 up.
 
 `static/matter.js` draws the figure of an element's and of a material's page. `playground/materials.py` finds them and
-puts the pages together from what Stopping Power, Shielding and A Neutron in Matter keep in `apps.sqlite`;
+puts the pages together from what Stopping Power, Shielding and the neutron engine keep in `apps.sqlite`;
 `playground/passage.py` has the physics. Radiation lengths are Tsai's formula, as the PDG calculates them; ranges are those of the
 Stopping Power app, written again in Python. A page is worked out when it is first asked for and kept in memory.
 `static/suggest.js` adds the suggestions to any search form marked `data-suggest`; without it the form still searches.
@@ -270,7 +273,7 @@ uv run pytest
 
 With `data/` built, the tests also compare every number in `nuclear.sqlite` with NuDat's file and
 count its ENSDF records against the archive. Without it those tests are skipped. With the apps' tables
-built and node installed, they run each app's checks as well, except A Neutron in Matter's, which takes
+built and node installed, they run each app's checks as well, except those of the neutron engine (`apps/neutron-in-matter/`), which take
 most of a minute: `node tools/check.mjs` in its folder runs it.
 
 ## Layout

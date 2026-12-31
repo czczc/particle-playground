@@ -367,7 +367,7 @@
       const wall = world.kind === 'wall';
       let edges = null;
       if (wall) { edges = [0]; for (const L of world.layers) edges.push(edges[edges.length - 1] + L.d); }
-      const stack = [{ p: [0, 0, 0], d: null, E: E0, t: 0, L: 0, parent: -1 }];
+      const stack = [{ p: world.at ? world.at.p.slice() : [0, 0, 0], d: world.at && world.at.d ? world.at.d.slice() : null, E: E0, t: 0, L: 0, parent: -1 }];
       const tracks = [], outs = [];
       while (stack.length) {
         const b = stack.shift();
@@ -385,6 +385,9 @@
           let fl = -Math.log(1 - R()) / S, hit = true;
           if (wall) {
             const db = s.d[0] > 0 ? (edges[L + 1] - p[0]) / s.d[0] : s.d[0] < 0 ? (edges[L] - p[0]) / s.d[0] : Infinity;
+            if (fl >= db) { fl = db; hit = false; }
+          } else if (world.reach) {                      // a tank of another shape: how far it is to its wall
+            const db = world.reach(p, s.d);
             if (fl >= db) { fl = db; hit = false; }
           } else if (world.box) {
             let db = Infinity;

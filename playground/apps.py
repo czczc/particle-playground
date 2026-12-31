@@ -20,7 +20,7 @@ APPS = [
     ("capture-skyline", "Neutron Captures", "Thermal-neutron capture γ rays drawn as a city at night.", "CapGam, ENSDF"),
     ("reactor-antineutrinos", "Reactor Antineutrinos", "The reactor antineutrino spectrum by fission product, and what reaches a detector after oscillation.", "ENDF/B-VIII.1"),
     ("double-beta", "Double Beta Decay", "Double beta isotopes among the natural γ lines, their half-life limits, and the neutrino mass these reach.", "PDG 2026, NuDat 3, ENSDF"),
-    ("neutron-in-matter", "A Neutron in Matter", "Release neutrons in any material and follow their paths.", "ENDF/B-VIII.1"),
+    ("detector-response", "Detector Response", "What a detector sees of a decay, a γ ray or a neutron, from inside and outside, and in what order.", "ENSDF, ENDF/B-VIII.1"),
     ("s-process", "The s-process", "Slow neutron capture from iron to lead compared with solar abundances.", "ENDF/B-VIII.1"),
     ("shielding", "Shielding", "Send γ rays or neutrons through a wall and see what gets through.", "ENDF/B-VIII.1"),
     ("stopping-power", "Stopping Power", "Range and energy loss of charged particles in liquid argon and other materials.", "PDG 2026"),
@@ -31,6 +31,10 @@ APPS = [
     ("pdg-history", "PDG History", "How values in the Review of Particle Physics changed over the editions.", "PDG 2026"),
     ("pdg-playbill", "Particle Experiments", "The experiments behind the Review of Particle Physics as a playbill.", "PDG 2026"),
 ]
+
+# The neutron engine of Shielding and Detector Response keeps the folder of the app it was made for. Detector Response
+# took that app's place, so its old address leads there.
+ENGINE, SUCCESSOR = "neutron-in-matter", "detector-response"
 
 
 def words(text: str) -> list[str]:

@@ -4,7 +4,7 @@ An app's data is checked here, in Python, against the database it was built from
 are JavaScript that runs in the browser, so their checks are JavaScript too (apps/<name>/tools/check.mjs):
 each is run here with node, and has to end without a failure. Where a page asks the site's API for data, so
 does its check: a site is started for them on a port of its own. A test is skipped where the apps' tables have
-not been built, and the JavaScript checks where node is not installed. A Neutron in Matter's check is a
+not been built, and the JavaScript checks where node is not installed. The neutron engine's check is a
 simulation that takes most of a minute, so it is left out here: `node tools/check.mjs` in its folder runs it.
 """
 import collections

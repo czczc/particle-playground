@@ -1,0 +1,76 @@
+/* Detector Response: pale instrument paper; coral for what a source inside gives, blue for γ rays and a source outside,
+   violet for what comes late. */
+:root {
+  color-scheme: light;
+  --ink: #17303b; --muted: #4c666f; --paper: #f3f8f7; --tank: #d5eceb; --rule: #c3d5d4; --in: #c43f19; --out: #1f6fb2;
+  --beta: #e4572e; --gamma: #1f6fb2; --alpha: #9a6a00; --recoil: #d9480f; --late: #6a45b8; --path: #7d929a;
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100dvh; display: flex; flex-direction: column; background: var(--paper); color: var(--ink); font: 15px/1.4 Figtree, "Helvetica Neue", Arial, sans-serif; }
+h1 { font-weight: 800; letter-spacing: -0.02em; }
+h2 { font-size: 17px; margin: 0; } h3 { font-size: 16px; margin: 0 0 2px; }
+small { font-weight: 400; font-size: 13px; color: var(--muted); }
+sup { font-size: 0.68em; line-height: 0; }
+[hidden] { display: none !important; }
+button, input, select { font: inherit; color: inherit; }
+button, input:not([type=range], [type=checkbox]), select { border: 1.5px solid var(--ink); border-radius: 0; background: #fff; min-height: 32px; padding: 2px 9px; font-weight: 600; }
+button { cursor: pointer; } button:hover { background: var(--tank); }
+:focus-visible { outline: 2.5px solid var(--in); outline-offset: 2px; }
+input[type=range], input[type=checkbox] { accent-color: var(--ink); }
+.seg { display: flex; } .seg button + button { border-left: 0; }
+.seg button[aria-pressed=true], #presets button[aria-pressed=true] { background: var(--ink); color: var(--paper); }
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 24px; border-bottom: 1px solid var(--rule); }
+.bar label { font-weight: 700; margin-right: 7px; white-space: nowrap; }
+.bar > span { display: flex; align-items: center; white-space: nowrap; }
+#source { position: relative; display: flex; align-items: center; } #q { width: 6.4rem; }
+#q-note { position: absolute; z-index: 5; top: calc(100% + 4px); left: 0; margin: 0; padding: 3px 9px; white-space: nowrap; background: #fff; border: 1.5px solid var(--in); color: var(--in); font-weight: 600; } #q-note:empty { display: none; }
+.suggest { position: absolute; z-index: 6; top: calc(100% + 3px); left: 0; width: 16rem; margin: 0; padding: 0; list-style: none; background: #fff; border: 1.5px solid var(--ink); }
+.suggest button { display: flex; justify-content: space-between; width: 100%; border: 0 !important; text-align: left; } .suggest span + span { font-weight: 400; font-size: 13px; }
+.visually-hidden { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#presets { display: flex; gap: 3px; } #presets button { padding: 2px 6px; border-width: 1px; font-size: 14px; }
+.size input { width: 4.4rem; } #sigma { width: 4.1rem; } #det { width: 10.2rem; } .size input { margin-inline: 0 5px; } .size input + input { margin-left: 5px; } #sigma { margin-right: 5px; }
+.gate input { width: 6rem; } #gate-out { width: 3.9rem; margin-left: 8px; font-weight: 700; }
+#wait { margin: 0; padding: 0 24px; font-weight: 600; } #wait:empty { display: none; }
+
+main { flex: 1; display: grid; grid-template-rows: minmax(0, 1.12fr) minmax(0, 1fr); min-height: 480px; }
+@media (min-width: 761px) { body { height: 100dvh; } }
+.tanks { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 17rem; grid-template-rows: minmax(0, 1fr); min-height: 0; border-bottom: 1px solid var(--rule); }
+figure { position: relative; margin: 0; min-width: 0; min-height: 0; border-right: 1px solid var(--rule); }
+figcaption { position: absolute; left: 24px; top: 9px; max-width: 9.5rem; font-weight: 700; font-size: 18px; pointer-events: none; }
+.wide { max-width: none; white-space: nowrap; } figcaption.in { color: var(--in); } figcaption.out { color: var(--out); } figcaption small { display: block; line-height: 1.35; }
+figure svg, .plot svg { display: block; width: 100%; height: 100%; }
+.ledger { padding: 11px 18px; overflow: auto; font-size: 14.5px; } .ledger table { width: 100%; border-collapse: collapse; margin-bottom: 11px; }
+.ledger td { padding: 3px 0; border-bottom: 1px solid var(--rule); } .ledger td + td { text-align: right; font-weight: 700; white-space: nowrap; } .ledger .sum td { border: 0; font-weight: 800; }
+.ledger i, .key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; } .ledger p { margin: 0 0 9px; color: var(--muted); font-size: 13px; }
+.ledger .argon { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; } .argon button { min-height: 27px; padding: 0 8px; border-width: 1px; font-size: 13px; color: var(--ink); } .argon button[aria-pressed=true] { color: var(--paper); }
+.ledger .next { float: right; min-height: 25px; margin-top: -3px; padding: 0 8px; font-size: 13px; } .fate { border-top: 1.5px solid var(--ink); padding-top: 3px; }
+.ledger td small { white-space: nowrap; font-size: 12.5px; }
+.in-h { color: var(--in); } .out-h { color: var(--out); } .late-h { color: var(--late); }
+.plot { display: flex; flex-direction: column; min-height: 0; padding: 7px 24px 6px; } .plot svg { flex: 1; min-height: 0; }
+.plot .top { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 20px; min-height: 26px; }
+.key { font-weight: 600; font-size: 14px; } .key i { width: 18px; height: 4px; border-radius: 0; vertical-align: middle; margin-left: 10px; } .k-in { background: var(--in); } .k-out { background: var(--out); }
+#read { margin-left: auto; font-variant-numeric: tabular-nums; } .check { font-weight: 600; font-size: 14px; display: flex; align-items: center; gap: 5px; }
+
+svg text { font: 500 13px Figtree, Arial, sans-serif; fill: var(--ink); } svg .b { font-weight: 700; font-size: 13.5px; }
+svg .halo { paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.grid { stroke: #cfdedd; } .axis { stroke: var(--ink); fill: none; stroke-width: 1.3; }
+.tank { fill: var(--tank); stroke: var(--ink); stroke-width: 2; }
+.ray { fill: none; stroke: var(--gamma); stroke-width: 1.2; stroke-dasharray: 2 4; opacity: 0.75; } .ray.air { stroke-dasharray: none; } .walk { fill: none; stroke: var(--path); stroke-width: 1; }
+.dot { stroke: #fff; stroke-width: 0.8; fill-opacity: 0.78; }
+.d-beta, .d-electron { fill: var(--beta); } .d-gamma { fill: var(--gamma); } .d-alpha { fill: var(--alpha); } .d-recoil { fill: var(--recoil); } .d-late { fill: var(--late); }
+i.d-beta, i.d-electron { background: var(--beta); } i.d-gamma { background: var(--gamma); } i.d-alpha { background: var(--alpha); } i.d-recoil { background: var(--recoil); } i.d-late { background: var(--late); }
+#spec { cursor: crosshair; } .c-in { fill: none; stroke: var(--in); stroke-width: 2; } .f-in { fill: var(--beta); fill-opacity: 0.2; } .c-out { fill: none; stroke: var(--out); stroke-width: 2; }
+.mark { stroke-dasharray: 5 4; stroke-width: 1.5; } .cross { stroke: var(--ink); }
+.bar-in { fill: var(--in); fill-opacity: 0.6; stroke: var(--paper); } .bar-late { fill: var(--late); fill-opacity: 0.6; stroke: var(--paper); } svg .in-h { fill: var(--in); } svg .late-h { fill: var(--late); }
+.together { fill: #fbdccd; } .gateline { stroke: var(--in); stroke-width: 2.5; } .knob { fill: var(--in); } .grab { cursor: ew-resize; touch-action: none; } .grab rect { fill: transparent; }
+
+.app-notes h2 { font-weight: 800; } .app-notes :is(p, li) { max-width: 47rem; margin: 0 0 8px; } .app-notes ul { margin: 0; padding-left: 18px; }
+.app-notes details { border-bottom: 1px solid var(--rule); } .app-notes summary { padding: 8px 0; font-weight: 700; font-size: 17px; cursor: pointer; }
+.app-notes a { color: var(--out); }
+@media (max-width: 1240px) { .bar { gap: 6px 12px; padding-inline: 16px; } .tanks { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 14rem; } }
+@media (max-height: 820px) and (min-width: 761px) { .ledger { padding-block: 7px 3px; font-size: 14px; line-height: 1.28; } .ledger td { padding: 1px 0; } .ledger table { margin-bottom: 5px; } .ledger p { margin-bottom: 5px; line-height: 1.3; } }
+@media (max-width: 760px) {
+  main { display: block; } .tanks { display: block; } figure { height: 330px; border: 0; border-bottom: 1px solid var(--rule); }
+  figcaption { left: 16px; } .plot { padding-inline: 16px; } .plot svg { flex: none; height: 330px; } #presets { flex-wrap: wrap; }
+}

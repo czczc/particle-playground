@@ -1,10 +1,10 @@
-# A Neutron in Matter
+# A Neutron in Matter: the neutron engine
 
 > In Particle Playground this app's data is built here: `uv run python -m playground.build apps neutron-in-matter`,
 > after `uv run python -m playground.build fetch lib81` has fetched Los Alamos's tables (22 GB read as they
 > arrive, 6 GB kept in `data/raw/lib81/`) and after the Chart of Nuclides is built, whose element names it takes.
 >
-> The app has no data files of its own here: the page asks the site for the list of elements as it starts
+> It has no data files of its own here: a page that uses it asks the site for the list of elements as it starts
 > (`/api/neutron-in-matter/index`), for an element when a medium needs it (`/api/neutron-in-matter/element/Ar`) and
 > for bound hydrogen (`/api/neutron-in-matter/bound/h2o`). `tools/bake.py` works them out and stores them as the
 > tables `neutron_in_matter_*` in the site's `data/apps.sqlite`. So this copy needs the site running and does
@@ -16,29 +16,13 @@
 > whose energy grid has 13,335 points where the first table had 13,339, and whose cross sections differ from it
 > by up to 0.11% (near 0.6 eV). The erratum's platinum tables have the cross sections of the first ones.
 
-Release neutrons in a material and see each one's whole life as a thread drawn to scale in a
-white room: where it flew, how its energy fell (the colour), where and on which nucleus it ended.
-A chart gives the free path between collisions at every energy from 0.01 meV to 20 MeV, with
-every flight the neutrons actually made laid over it. A wall label reads the result back:
-how far, how long, how many collisions, which nuclei captured them.
-
-Open `index.html`. It needs the network for three.js and the two typefaces; the data are local.
-
-## What can be set
-
-- **Medium**: fifteen ready ones, or any formula with a density (`H2O 99.9 + Gd 0.1` is parts by
-  mass; `[10]B4C` names an isotope; `D` is deuterium), a temperature, and how hydrogen is bound.
-- **Born at**: any energy up to 20 MeV; clicking the chart sets it.
-- **Space**: no walls, a tank of the medium (the neutron born at its centre), or a wall of up to
-  six layers that the neutron meets square on.
-- **Keep in grey** holds the present threads while the medium or the energy is changed, so two
-  cases sit in one room at one scale. The page opens on an empty room: nothing is released until asked.
-- Click a thread for its own story; the left and right arrows step through the threads.
-- The link in the address bar holds the medium, the energy and the space.
+This was an app of its own, with the neutrons' paths in a white room, until Detector Response replaced it (2026-12-30; the
+page is in the git history before that). What is left is what other apps use: the tables, and `core.js`, one neutron's
+life in a material. Shielding sends neutrons through walls with it, Detector Response follows them in a detector, and the
+materials' pages take their free paths from the tables. `/neutron-in-matter/` leads to Detector Response.
 
 ## Files
 
-- `index.html`, `style.css`, `app.js`: the page (three.js for the room, a 2D canvas for the chart).
 - `core.js`: everything that is not drawing: materials, cross-section lookup, the collision,
   one neutron's life, the tallies. Runs under node too.
 - `data/index.js`: the elements, their isotopes and abundances.
@@ -59,8 +43,7 @@ Open `index.html`. It needs the network for three.js and the two typefaces; the 
   `../capture-skyline/data.js`. NuDat's chart file was not used for this: it gives 8.84% for
   ¹²⁶Te (NIST: 18.84%) and no abundance for ¹⁴⁸Sm.
 - Concrete: NIST's "Concrete, Portland" (2.30 g/cm³). The other densities are handbook values
-  written in `core.js` and editable on the page; the stainless steel is a nominal 304.
-- The ARTIE measurement quoted in the About box: Phys. Rev. C 108, L011601 (arXiv:2212.05448).
+  written in `core.js`; the stainless steel is a nominal 304.
 
 ## Rebuilding the data
 
@@ -89,7 +72,7 @@ e^(−Σd).
 
 ## Limits
 
-- 20 MeV at most. No photons: capture γ rays are not followed (the capture page shows them).
+- 20 MeV at most. No photons: the apps add the γ rays of a capture or an inelastic collision.
 - Atoms are a free gas at the medium's temperature, except hydrogen in water and polyethylene,
   so the slowest neutrons in other liquids and in crystals are not right, and resonances keep
   their 293.6 K width at any temperature.
@@ -97,5 +80,4 @@ e^(−Σd).
   them is right on average, not event by event. Fission neutrons are not followed.
 - Average cross sections in the unresolved resonance range.
 - Near 57 keV the library makes argon clearer than ARTIE measured (a free path of 42 m against
-  about 14 m). The threads follow the library; the label says so whenever argon is the medium.
-- Not checked: Safari, Firefox (the menus open centred where anchor positioning is missing).
+  about 14 m). Detector Response can take ARTIE's cross section instead.

@@ -150,7 +150,7 @@ def test_the_pages():
     under = TestClient(app, root_path="/twister/particle-playground", follow_redirects=False)
     text = under.get("/material/argon_liquid").text
     assert "<h1" in text and "Liquid argon" in text and "32.84 MeV" in text and 'href="/twister/particle-playground/element/Ar"' in text
-    assert 'href="/twister/particle-playground/stopping-power/#m=argon_liquid"' in text and "/neutron-in-matter/#m=Ar%7C1.396%7C293.6%7C" in text
+    assert 'href="/twister/particle-playground/stopping-power/#m=argon_liquid"' in text and 'href="/twister/particle-playground/detector-response/#d=lar"' in text
     text = under.get("/element/Pb").text
     assert 'href="/twister/particle-playground/material/lead_Pb"' in text and 'href="/twister/particle-playground/nuclide/Pb-208"' in text
     for asked, to in [("/element/argon", "/element/Ar"), ("/element/18", "/element/Ar"), ("/element/cesium", "/element/Cs"), ("/material/LAr", "/material/argon_liquid")]:
@@ -222,7 +222,7 @@ def test_the_page_of_an_own_material():
     q = {"made": "H2O 90 + NaCl 10", "density": "1,07", "state": "liquid", "name": "Brine"}
     text = client.get("/material/own", params=q).text
     assert "<title>Brine" in text and 'content="noindex"' in text and "From the recipe" in text and "From the PDG" not in text
-    assert 'href="/stopping-power/#made=H2O+90+%2B+NaCl+10&amp;density=1.07&amp;state=liquid&amp;name=Brine"' in text and "/neutron-in-matter/#m=H2O%2090%20%2B%20NaCl%2010%7C1.07" in text
+    assert 'href="/stopping-power/#made=H2O+90+%2B+NaCl+10&amp;density=1.07&amp;state=liquid&amp;name=Brine"' in text and "detector-response" not in text
     assert "noindex" not in client.get("/material/water_liquid").text
 
 

@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Detector Response</title>
+<meta name="description" content="What a detector sees of a radioactive decay, a γ ray or a neutron. Sources inside and outside liquid argon, scintillator, xenon, NaI and germanium, with β and γ energy summed, delayed signals and resolution.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../static/home-link.css">
+<link rel="icon" href="../static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="../static/app-header.css">
+</head>
+<body>
+<header class="app-header">
+  <h1>Detector Response</h1>
+  <div id="views" class="seg" role="group" aria-label="View"><button type="button" data-v="sum" aria-pressed="true">Inside and outside</button><button type="button" data-v="pair" aria-pressed="false">First and second</button></div>
+  <button type="button" class="tool right" command="show-modal" commandfor="about">About</button>
+  <a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
+</header>
+
+<div class="bar">
+  <form id="source" data-suggest="../api/suggest?kind=nuclide&amp;limit=16">
+    <label for="q">Source</label>
+    <input id="q" autocomplete="off" spellcheck="false" enterkeyhint="go" aria-describedby="q-note">
+    <p id="q-note" role="status"></p>
+  </form>
+  <div id="presets" aria-label="Examples"></div>
+  <span><label for="det">Detector</label><select id="det"></select></span>
+  <span class="size"><label for="wide">Size</label><input id="wide" type="number" min="1" max="10000" step="any" aria-label="Diameter in cm"> × <input id="high" type="number" min="1" max="10000" step="any" aria-label="Height in cm"> cm</span>
+  <span><label for="sigma">σ at 1 MeV</label><input id="sigma" type="number" min="0.01" max="50" step="any"> %</span>
+  <span class="gate"><label for="gate">Gate</label><input id="gate" type="range" min="-9" max="3" step="0.1" value="-6"><output id="gate-out" for="gate"></output></span>
+</div>
+<p id="wait" role="status"></p>
+
+<main id="sum" hidden>
+  <section class="tanks" aria-label="One event inside and one outside">
+    <figure><figcaption class="in">Inside<small id="in-say"></small></figcaption><svg id="in" role="img"></svg></figure>
+    <figure><figcaption class="out">Outside<small id="out-say"></small></figcaption><svg id="out" role="img"></svg></figure>
+    <div class="ledger"><button type="button" class="next">Next event</button><div id="led-in"></div><div id="led-out"></div><div id="fate" class="fate" hidden></div><p class="argon" hidden>Argon cross section<span class="seg" role="group" aria-label="Argon cross section"><button type="button" value="endf">ENDF</button><button type="button" value="artie">ARTIE</button></span></p></div>
+  </section>
+  <section class="plot" aria-label="Energy seen">
+    <div class="top"><h2>Energy seen <small>per source event and MeV</small></h2><span class="key"><i class="k-in"></i>inside <i class="k-out"></i>outside</span><span id="read"></span><label class="check"><input type="checkbox" id="ylog" checked> log y</label></div>
+    <svg id="spec" role="img" aria-label="Energy seen in the detector with the source inside and outside"></svg>
+  </section>
+</main>
+
+<main id="pair" hidden>
+  <section class="tanks" aria-label="One event and the energies of all">
+    <figure><figcaption>One event<small id="one-say"></small></figcaption><svg id="one" role="img"></svg></figure>
+    <figure><figcaption class="wide">Energies of the pair</figcaption><svg id="cloud" role="img" aria-label="Energy of the second signal against that of the first"></svg></figure>
+    <div class="ledger"><button type="button" class="next">Next event</button><div id="led-pair"></div><div id="fate-pair" class="fate" hidden></div><p class="argon" hidden>Argon cross section<span class="seg" role="group" aria-label="Argon cross section"><button type="button" value="endf">ENDF</button><button type="button" value="artie">ARTIE</button></span></p></div>
+  </section>
+  <section class="plot" aria-label="Time between the two signals">
+    <div class="top"><h2>Time from the first signal to the second <small id="times-say"></small></h2></div>
+    <svg id="times" role="img"></svg>
+  </section>
+</main>
+
+<dialog id="about" class="app-notes" closedby="any" aria-labelledby="about-h">
+<div class="top"><h2 id="about-h">About</h2><button type="button" command="close" commandfor="about">Close</button></div>
+  <details open>
+  <summary>Reading the page</summary>
+  <p>The source is a nuclide, a γ ray or a neutron, such as <b>214Bi</b>, <b>gamma 2.6</b> or <b>neutron 2.45</b> with the energy in MeV. Inside, it is anywhere in the detector. Outside, it is <span id="apart"></span> cm from the side wall and only γ rays and neutrons get out of it.</p>
+  <p>Energy left within the gate after the first deposit is seen as one signal. What comes later is another signal, and the second is the largest of them. Daughters that live less than two hours decay as well.</p>
+  <p>For neutrons that start inside, the list gives the share captured there and by which nuclei. The medians are for the captured ones, with the distance from the start in a straight line. For a neutron in argon the cross section is ENDF's or the one ARTIE measured.</p>
+  <p>Drawings are side views to scale. Drag the line in the lower plot or use the slider to change the gate.</p>
+  </details>
+  <details>
+  <summary>Light</summary>
+  <p>Energies are those of an electron that gives the same light, or the same charge in germanium. Argon and xenon are without an electric field. The list beside an event has the true energy of α particles and recoils first, then what is seen of it.</p>
+  <ul>
+    <li><b>α particles in scintillator.</b> 0.56 MeV at 5.49 MeV and 0.92 MeV at 7.69 MeV, measured in LAB (<a href="https://arxiv.org/abs/1510.00458">von Krosigk et al.</a>).</li>
+    <li><b>α particles in argon.</b> 0.71 of their energy (Doke et al., as used by <a href="https://arxiv.org/abs/2406.18597">DEAP-3600</a>). In xenon 1.21 (Doke et al. 2002). In NaI 0.467 + 0.0257 E (<a href="https://arxiv.org/abs/0804.2738">DAMA/LIBRA</a>).</li>
+    <li><b>Protons in scintillator.</b> The formula of Cecil, Anderson and Madey for NE-213.</li>
+    <li><b>Other recoils.</b> A quarter in argon, Lindhard's formula in xenon, germanium and NaI, and none for carbon in scintillator.</li>
+  </ul>
+  </details>
+  <details>
+  <summary>Method</summary>
+  <p><b>Decays</b> follow the level schemes of ENSDF with the branchings of NuDat. A β has the allowed shape, or the unique forbidden shape where ENSDF says so. A conversion electron is taken with its X-rays. X-rays after electron capture are left out.</p>
+  <p><b>Photons</b> scatter, are absorbed or make pairs as in Shielding. An electron goes straight for half its range (Katz and Penfold) and can leave through the wall. Bremsstrahlung is left out.</p>
+  <p><b>Neutrons</b> fly a distance drawn from their free path, then scatter or are absorbed as the cross sections say, and can be captured at any energy. Atoms move as a free gas at the temperature of the detector. In argon most captures come before a neutron is thermal, because it loses only 5% of its energy in a collision. Argon lets neutrons near 57 keV travel tens of metres, so few are captured in a small tank. The γ rays of a capture follow its level scheme. Gadolinium's scheme is incomplete, so its lines are drawn at random until the energy is used up. In an inelastic collision the nucleus recoils and goes to one of its levels in ENSDF, which gives the γ rays.</p>
+  </details>
+  <details>
+  <summary>Argon near 57 keV</summary>
+  <p>The total cross section of argon has a deep minimum there. ENDF gives 0.011 b and a free path of 42 m in the liquid. <a href="https://arxiv.org/abs/2212.05448">ARTIE</a> measured 0.034 b at 54.9 keV, which is 14 m. Its statistical error is 0.009 b and the systematic one +0.018 and −0.011 b.</p>
+  <p>The ARTIE choice takes the measured points from 22 to 70 keV, read from figure 4 of the paper, and ENDF elsewhere. They include the energy resolution of the experiment, which fills the minimum in part. ENDF smeared the same way has its minimum near 0.02 b in that figure.</p>
+  <p>Of 2.45 MeV neutrons from the centre of a 20 m tank, 8% are captured with ENDF and 10% with ARTIE. In 60 m it is 32% and 54%.</p>
+  </details>
+  <details>
+  <summary>Accuracy</summary>
+  <ul>
+    <li>The mean β and γ energies agree with ENDF/B-VIII.1. In ²⁰⁸Tl they are 0.61 and 3.37 MeV here and 0.60 and 3.38 MeV there.</li>
+    <li>A neutron is captured after 206 µs on average in LAB, and after 31 µs with 0.1% gadolinium.</li>
+    <li>Decays without a level scheme in ENSDF, neutrons after a β decay and fission are not simulated.</li>
+    <li>Surfaces, light collection and the vessel are left out, so a real detector has more low-energy events.</li>
+  </ul>
+  </details>
+  <details>
+  <summary>Data sources</summary>
+  <p>ENSDF, NuDat 3 and CapGam (National Nuclear Data Center, Brookhaven). Cross sections are from ENDF/B-VIII.1, for neutrons at 293.6 K as processed by Los Alamos (<a href="https://nucleardata.lanl.gov/ace/lib81">Lib81</a>).</p>
+  </details>
+</dialog>
+<a class="playground-home foot" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>
+
+<script type="module">
+import { ask, scripts } from '../static/app-data.js';
+const wait = document.querySelector('#wait');
+window.NIM_INDEX = await ask('../api/neutron-in-matter/index', wait, 'the list of elements');
+wait.textContent = '';
+await scripts('../neutron-in-matter/core.js', '../shielding/core.js', 'core.js', 'app.js');
+</script>
+<script src="../static/suggest.js" defer></script>
+</body>
+</html>

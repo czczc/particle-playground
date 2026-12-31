@@ -1,6 +1,6 @@
 """The pages of the elements and of the materials: finding them, and what each page shows. The materials are those of the
 PDG's Atomic and Nuclear Properties of Materials, as the Stopping Power app has them; the photon cross sections are
-Shielding's, the neutron ones A Neutron in Matter's."""
+Shielding's, the neutron ones those of its neutron engine."""
 import json
 import math
 import re
@@ -43,6 +43,7 @@ UNLISTED = {"bubble_chamber_H_liquid", "water_as_calc_from_steam_to_check_code",
 DEUTERIUM = {"deuterium_gas", "deuterium_liquid", "deuterium_dioxide_liquid"}      # their hydrogen is 2H
 HEAVY = 2.014101778                                                                  # its atomic mass, u
 BOUND = {"water_liquid": "h2o", "polyethylene": "poly"}                              # hydrogen's thermal scattering is known as bound in these
+DETECTORS = {"argon_liquid": "lar", "xenon_liquid_Xe": "lxe", "sodium_iodide_NaI": "nai", "germanium_Ge": "ge"}      # as Detector Response calls them
 MUON, PROTON = 105.6583755, 938.27208943                                             # MeV
 
 
@@ -398,17 +399,12 @@ def worked(m: dict) -> dict:
 
 def links(m: dict, root: str = "") -> dict:
     """The apps a material can be opened in."""
+    power = apps.address("stopping-power", root)
     if r := m.get("recipe"):
-        out = {"Stopping Power": f"{apps.address('stopping-power', root)}#{own.query(r)}"}
-        if "neutron" in m["curves"]:
-            out["A Neutron in Matter"] = f"{apps.address('neutron-in-matter', root)}#m={quote('|'.join([r['made'], r['density'], '293.6', '']))}"
-        return out
-    row = materials()[m["name"]]
-    out = {"Stopping Power": f"{apps.address('stopping-power', root)}#m={quote(m['name'])}"}
-    if "neutron" in m["curves"]:
-        made = "D2O" if m["name"] == "deuterium_dioxide_liquid" else "D" if m["name"] in DEUTERIUM else \
-            m["parts"][0]["symbol"] if row["z"] else " + ".join(f"{p['symbol']} {float(p['mass'].replace(',', '')):g}" for p in m["parts"])
-        out["A Neutron in Matter"] = f"{apps.address('neutron-in-matter', root)}#m={quote('|'.join([made, f'{row['density']:g}', '293.6', BOUND.get(m['name'], '')]))}"
+        return {"Stopping Power": f"{power}#{own.query(r)}"}
+    out = {"Stopping Power": f"{power}#m={quote(m['name'])}"}
+    if m["name"] in DETECTORS:
+        out["Detector Response"] = f"{apps.address('detector-response', root)}#d={DETECTORS[m['name']]}"
     return out
 
 

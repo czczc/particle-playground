@@ -4,7 +4,7 @@ address, and the reader's browser remembers the ones they save (static/own.js).
 
 A recipe is a formula, or formulas with their shares of the mass joined by a plus: "CsI", "H2O 90 + NaCl 10". The
 Stopping Power app reads the same (apps/stopping-power/core.js, `formula` and `custom`, whose rules these are), and so
-do A Neutron in Matter and Shielding."""
+does Shielding."""
 import math
 import re
 from functools import lru_cache

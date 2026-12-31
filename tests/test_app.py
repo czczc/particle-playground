@@ -222,7 +222,7 @@ def test_apps_are_served_here():
     assert client.get("/no-such-app/").status_code == 404
 
 
-@pytest.mark.parametrize("folder", ["chart-of-nuclides", "nuclide-trends", "double-beta"])
+@pytest.mark.parametrize("folder", ["chart-of-nuclides", "nuclide-trends", "double-beta", "detector-response"])
 def test_a_page_has_what_its_script_asks_for(folder):
     """These pages are drawn by their scripts: every element the script looks up by its id is on the page."""
     from playground.apps import HERE
@@ -627,7 +627,12 @@ def test_a_neutron_in_matter_asks_for_its_elements():
     poly = client.get("/api/neutron-in-matter/bound/poly").json()
     assert (poly["ne"], poly["nc"]) == (109, 20) and set(poly) == set(water) | {"Ee", "se", "nc", "emu"}
     assert client.get("/api/neutron-in-matter/element/Tc").status_code == 404 and client.get("/api/neutron-in-matter/bound/d2o").status_code == 404
-    assert 'href="/neutron-in-matter/"' in client.get("/").text
+    # its page is gone: the old address, with or without the slash, leads to the app that took its place
+    under = TestClient(app, root_path="/twister/particle-playground", follow_redirects=False)
+    for old in ("/neutron-in-matter/", "/neutron-in-matter"):
+        assert under.get(old).headers["location"] == "/twister/particle-playground/detector-response/#s=neutron+2.45"
+    assert client.get("/neutron-in-matter/core.js").status_code == client.get("/detector-response/").status_code == 200
+    assert "neutron-in-matter" not in client.get("/").text and client.get("/neutron-in-matter/app.js").status_code == 404
 
 
 @apps_built
@@ -812,7 +817,7 @@ def test_search_finds_the_apps():
     assert ask("s-process") == [("app", "The s-process", "/s-process/")]
     assert not [x for q in ("K", "pi", "cs", "argon", "the") for x in ask(q) if x[0] == "app"]
     found = lambda q: [(x["title"], x["named"]) for x in client.get("/api/search", params={"q": q}).json()["apps"]]
-    assert found("neutron")[:2] == [("Neutron Captures", True), ("A Neutron in Matter", True)] and found("isotones") == [("Nuclide Trends", False)]
+    assert found("neutron")[:2] == [("Neutron Captures", True), ("Detector Response", False)] and ("A Neutron in Matter", True) not in found("neutron in matter") and found("isotones") == [("Nuclide Trends", False)]
     # an app of that name stands at the top of the page, one that only mentions it at the end
     top, end = client.get("/search?q=particle").text, client.get("/search?q=argon").text
     assert 'id="s-apps"' in top and 0 < end.index('id="s-materials"') < end.index('id="s-apps"')
@@ -875,16 +880,41 @@ def test_double_beta_decay_has_the_reviews_measurements_and_the_natural_lines():
 
 def test_the_plain_headers_are_one():
     """The apps with a plain header have the shared one, the name first and the way back to the site last."""
-    for folder in ("chart-of-nuclides", "nuclide-trends", "decay-chains", "double-beta", "neutrino-cross-sections", "hadron-cross-sections", "stopping-power", "shielding"):
+    for folder in ("chart-of-nuclides", "nuclide-trends", "decay-chains", "double-beta", "neutrino-cross-sections", "hadron-cross-sections", "stopping-power", "shielding", "detector-response"):
         page = client.get(f"/{folder}/").text
         header = re.search(r'<header class="app-header.*?</header>', page, re.S)[0]
         assert re.match(r"<header[^>]*>\s*<h1>", header) and header.rstrip().endswith('<a class="playground-home inline" href="../"><i class="saw" aria-hidden="true"></i>Particle Playground</a>\n</header>'), folder
         assert page.index("style.css") < page.index("app-header.css") and page.count("playground-home foot") == 1, folder
 
 
+@built
+def test_detector_response_gets_a_source_with_its_short_lived_daughters():
+    ask = lambda name: client.get(f"/api/detector-response/decay/{name}")
+    nodes = lambda name: ask(name).json()["nodes"]
+    cs, = nodes("Cs-137")
+    mode, = cs["modes"]
+    assert (cs["name"], cs["z"], mode["mode"], mode["share"], mode["to"]) == ("137Cs", 55, "B-", 1, {}) and mode["q"] == pytest.approx(1175.63)
+    energy, half_life, gammas = mode["levels"][2]
+    assert energy == 661.659 and half_life == pytest.approx(153.12) and [g[0] for g in gammas] == [0] and gammas[0][3] == pytest.approx(0.112, abs=0.003)
+    assert [f[3] for f in sorted(mode["feed"], key=lambda f: -f[1])][0] == 1                                    # unique first forbidden
+    assert [n["name"] for n in nodes("214Bi")] == ["214Bi", "214Po", "210Tl"] and nodes("214bi")[0]["modes"][0]["to"] == {"0": 1}
+    assert [n["name"] for n in nodes("212Pb")] == ["212Pb", "212Bi", "212Po", "208Tl"] and "234mPa" in [n["name"] for n in nodes("234Th")]
+    assert nodes("99mTc")[0]["modes"][-1]["mode"] == "IT" and nodes("252Cf")[0]["left"] == pytest.approx(0.031, abs=0.001) and nodes("Pb-208")[0]["modes"] == []
+    assert ask("Xx-1").status_code == ask("137").status_code == 404
+    levels = lambda name: client.get(f"/api/detector-response/levels/{name}")
+    ar = levels("40Ar").json()
+    assert [round(lv[0]) for lv in ar[:3]] == [0, 1461, 2121] and ar[1][2] == [[0, 1460.82, 100, 0]] and ar[2][2][0][0] == 1 and ar[-1] == [pytest.approx(9869.02, abs=0.1), None, []]
+    assert all(g[0] < k for k, (_, _, ways) in enumerate(ar) for g in ways) and levels("1H").json() == [[0, None, []]] and levels("Xx-1").status_code == 404
+    assert [lv[2] for lv in levels("129Xe").json() if round(lv[0]) == 236] == [[]]                             # lives nine days
+    for name in ("222Rn", "60Co", "40K", "208Tl", "22Na"):
+        for node in nodes(name):
+            for m in node["modes"]:
+                assert all(g[0] < k and g[1] > 0 and g[2] > 0 for k, (_, _, ways) in enumerate(m["levels"]) for g in ways), name    # the way is down
+
+
 def test_the_notes_of_an_app_are_in_a_dialog():
     """What an app says about itself opens from its header, so that the app itself fits the window."""
-    for folder, dialogs in {"shielding": ["about"], "stopping-power": ["values", "about"], "neutrino-cross-sections": ["about"], "hadron-cross-sections": ["points", "about"]}.items():
+    for folder, dialogs in {"detector-response": ["about"], "shielding": ["about"], "stopping-power": ["values", "about"], "neutrino-cross-sections": ["about"], "hadron-cross-sections": ["points", "about"]}.items():
         page = client.get(f"/{folder}/").text
         header = re.search(r'<header class="app-header.*?</header>', page, re.S)[0]
         assert re.findall(r'command="show-modal" commandfor="(\w+)"', header) == dialogs, folder
