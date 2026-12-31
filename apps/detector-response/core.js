@@ -221,42 +221,101 @@
       if (left > 0.001) ray(left);
       return true;
     }
-    /* An inelastic collision. The library averages the energies of the neutrons that come out, so what is left for the
-       nucleus lies around its levels; it is put in the nearest one the neutron can reach, and falls by ENSDF's γ rays.
-       One without a way down breaks up, and the pieces are not followed. */
-    const levels = new Map();
+    /* A collision that knocks a neutron out. Which one it is follows the library's cross sections: a level (MT 51 to 90), the
+       levels it does not separate (MT 91), a neutron with charged particles, or two and more neutrons. For a level the
+       energies of the neutron and the nucleus follow from the angle; the others take theirs from the library's averages in the
+       neutron engine, drawn again until the energy is enough. The nucleus falls by ENSDF's γ rays. */
+    const levels = new Map(), ways = new Map();              // "40Ar" -> its levels; how its collisions share out
+    const nameOf = iso => `${iso.a}${iso.sym}`;
     async function needLevels(iso) {
-      const key = `${iso.a}${iso.sym}`;
-      if (!levels.has(key)) levels.set(key, (await load('levels/' + key)).map(([e, hl, g]) => ({ e: e / 1e3, hl, g, sum: g.reduce((s, x) => s + x[2] * (1 + x[3]), 0) })));
+      const key = nameOf(iso);
+      if (levels.has(key)) return;
+      const [lv, d] = await Promise.all([load('levels/' + key), iso.nn ? load('reactions/' + key).catch(() => null) : null]);
+      const list = lv.map(([e, hl, g]) => ({ e: e / 1e3, hl, g: g || [], open: !g, sum: (g || []).reduce((s, x) => s + x[2] * (1 + x[3]), 0) }));
+      if (d) {
+        const near = e => list.reduce((b, l, k) => k && l.e > 0 && Math.abs(l.e - e) < Math.abs(list[b].e - e) ? k : b, 1);
+        ways.set(key, { le: d.e.map(Math.log), kinds: [...d.levels.map(([e, s]) => ({ k: near(e / 1e3), s })), { rest: d.start / 1e3, s: d.rest }, { one: true, s: d.one }, { many: true, s: d.many }].filter(w => w.k === undefined || list.length > 1) });
+      }
+      levels.set(key, list);
     }
-    function excited(iso, e, most) {                         // the level nearest to e, of those up to `most` MeV; -1 if it has none, or none so high
-      const lv = levels.get(`${iso.a}${iso.sym}`);
-      let best = -1;
-      if (lv.length > 2 && e > lv[lv.length - 2].e + 0.5 && e < lv[lv.length - 1].e) return -1;
-      for (let k = 1; k < lv.length; k++) if ((best < 0 || lv[k].e <= most && Math.abs(lv[k].e - e) < Math.abs(lv[best].e - e))) best = k;
-      return best;
+    /* A neutron of E that gives the nucleus the level e: its energy and cosine, MeV. In the centre of mass its direction leans
+       forward (or back) as far as the library's averages near its energy do, by an exponential in the cosine. */
+    function leave(g, E, e, A, R) {
+      const B = A + 1, cm = x => Math.max(1e-9, (x * A / B - e) * A / B), r = NIM.row(g.e, 1e6 * E, R), X = Math.max(g.e[r] / 1e6, e * B / A + 1e-6);
+      const mid = cm(X) + X / (B * B), wide = 2 * Math.sqrt(cm(X) * X) / B;
+      let n = 0, mean = 0;
+      for (let b = 0; b < 16; b++) if (g.r[r * 17 + b + 1] / 5e4 * X >= mid - wide && g.r[r * 17 + b] / 5e4 * X <= mid + wide) { mean += g.mu[r * 16 + b] / 127; n++; }
+      const lean = n && cm(X) * B * B > 4 * X ? Math.min(0.95, Math.max(-0.95, mean / n - 2 / 3 * Math.sqrt(X / cm(X)) / B)) : 0, q = lean * (3 - lean * lean) / (1 - lean * lean);
+      const u = R(), m = Math.abs(q) < 1e-3 ? 2 * u - 1 : Math.max(-1, 1 + Math.log(u + (1 - u) * Math.exp(-2 * q)) / q);
+      const Fc = cm(E), F = Fc + E / (B * B) + 2 * m * Math.sqrt(Fc * E) / B;
+      return [F, Math.min(1, Math.max(-1, (m * Math.sqrt(Fc) + Math.sqrt(E) / B) / Math.sqrt(F)))];
     }
-    // what a nucleus takes when a neutron of energy E leaves it with F, from the momenta; k: the vertex
-    function kick(tr, k, E, F, awr) {
-      const way = (a, b) => { const v = [tr.x[b] - tr.x[a], tr.y[b] - tr.y[a], tr.z[b] - tr.z[a]], l = Math.hypot(...v) || 1; return v.map(q => q / l); };
-      const a = way(k - 1, k), b = way(k, k + 1);
-      return (E + F - 2 * Math.sqrt(E * F) * (a[0] * b[0] + a[1] * b[1] + a[2] * b[2])) / awr;
+    const kick = (E, F, c, A) => (E + F - 2 * Math.sqrt(E * F) * c) / A;      // what the nucleus takes
+    /* For the neutron engine: fills outs with the neutrons and q with the rest: q.recoil, MeV, and q.level or q.left (MeV above
+       the ground state). Returns how many neutrons come out. */
+    function collide(q, R, outs) {
+      const { iso } = q, A = iso.awr, E = q.E / 1e6, w = ways.get(nameOf(iso)), lv = levels.get(nameOf(iso)), g = iso.nn, loose = lv && lv.length > 1 ? lv[lv.length - 1].e : Infinity;
+      const one = (F, c) => { outs[0] = [Math.max(NIM.EMIN, 1e6 * F), c]; return 1; };
+      if (!w) return NIM.knock(iso, q.E, R, outs);
+      const x = Math.log(E), n = w.le.length;
+      let j = 0;
+      while (j < n - 2 && w.le[j + 1] <= x) j++;
+      const t = Math.min(1, Math.max(0, (x - w.le[j]) / (w.le[j + 1] - w.le[j]))), top = E * A / (A + 1);
+      const part = w.kinds.map(k => (k.k !== undefined ? lv[k.k].e : k.rest !== undefined ? k.rest : 0) < top ? k.s[j] + t * (k.s[j + 1] - k.s[j]) : 0), all = part.reduce((s, v) => s + v, 0);
+      if (!all) return NIM.knock(iso, q.E, R, outs);
+      let u = R() * all, i = 0;
+      while (i < part.length - 1 && (u -= part[i]) >= 0) i++;
+      const k = w.kinds[i], from = () => { const [F, c] = NIM.draw(g, NIM.row(g.e, q.E, R), q.E, R); return [F / 1e6, c]; };
+      if (k.many) {
+        const m = 2 + (E > 25 ? 1 : 0);
+        let left = Math.max(0.01, top - loose);
+        for (let a = 0; a < m; a++) { let F, c; for (let tries = 0; tries < 30; tries++) { [F, c] = from(); if (F < left) break; } F = Math.min(F, 0.5 * left); outs[a] = [Math.max(NIM.EMIN, 1e6 * F), c]; left -= F; }
+        return m;
+      }
+      if (k.one) { const [F, c] = from(); return one(F, c); }
+      if (k.k !== undefined) {
+        const [F, c] = leave(g, E, lv[k.k].e, A, R);
+        q.level = k.k; q.recoil = kick(E, F, c, A);
+        return one(F, c);
+      }
+      const most = Math.min(top, loose) - 1e-3;
+      for (let tries = 0; ; tries++) {
+        const [F, c] = from(), r = kick(E, F, c, A), e = E - F - r;
+        if (e >= k.rest && e <= most) { q.left = e; q.recoil = r; return one(F, c); }
+        if (tries > 40) { q.left = Math.max(Math.min(k.rest, most), Math.min(most, e)); const [G, d] = leave(g, E, q.left, A, R); q.recoil = kick(E, G, d, A); return one(G, d); }
+      }
+    }
+    // Down from e MeV, or from level k. From an energy between the known levels, or a level without known γ rays, one photon
+    // goes to a lower level, drawn by the cube of its energy, but not to the 0+ ground state of an even nucleus: what a neutron
+    // leaves has more spin than one photon would take.
+    function calm(iso, k, e, t, R, ray, here) {
+      const lv = levels.get(nameOf(iso)), low = lv.length > 2 && iso.z % 2 === 0 && iso.a % 2 === 0 ? 1 : 0;
+      if (k === undefined) {                                 // among levels that break up it does too
+        const near = lv.reduce((b, l) => Math.abs(l.e - e) < Math.abs(b.e - e) ? l : b);
+        if (near !== lv[lv.length - 1] && !near.open && !near.g.length) return;
+      }
+      for (;;) {
+        if (k === undefined || lv[k].open) {
+          if (k !== undefined) e = lv[k].e;
+          const from = lv[1].e < e - 1e-6 ? low : 0;
+          let all = 0;
+          for (let i = from; i < lv.length && lv[i].e < e; i++) all += (e - lv[i].e) ** 3;
+          let u = R() * all, j = from;
+          while (j < lv.length - 1 && lv[j + 1].e < e && (u -= (e - lv[j].e) ** 3) >= 0) j++;
+          ray(e - lv[j].e, t); k = j;
+        } else { [k, t] = fall(lv, k, t, R, ray, here); if (!lv[k].open) return; }
+      }
     }
     function neutron(g, E, p, d, t0, R, out, lines) {
-      const tracks = NIM.life({ kind: 'tank', mat: g.mat, at: { p, d }, reach: (q, v) => reach(g, q, v) }, 1e6 * E, R, true);
-      tracks.forEach((tr, i) => {
-        const alone = !tracks.some(x => x.parent === i);
+      const tracks = NIM.life({ kind: 'tank', mat: g.mat, at: { p, d }, reach: (q, v) => reach(g, q, v), knock: collide }, 1e6 * E, R, true);
+      tracks.forEach(tr => {
+        const hit = (iso, q, t, r) => { if (r > 1e-4) out.push({ p: q, e: recoil(g.id, iso, r), w: 'recoil', t, raw: r, iso }); };
         for (let k = 1; k < tr.x.length; k++) {
-          if (tr.who[k] < 0) continue;
-          const iso = g.mat.parts[tr.who[k] >> 3].iso, c = tr.who[k] % 8, q = [tr.x[k], tr.y[k], tr.z[k]], t = t0 + tr.t[k], lost = (tr.e[k - 1] - tr.e[k]) / 1e6;
-          const hit = r => { if (r > 1e-4) out.push({ p: q, e: recoil(g.id, iso, r), w: 'recoil', t, raw: r, iso }); };
-          if (c === 0) hit(lost);
-          else if (c === 4 && alone && tr.e[k] > 0 && lost > 0) {
-            const E = tr.e[k - 1] / 1e6, r = kick(tr, k, E, tr.e[k] / 1e6, iso.awr), n = excited(iso, lost - r, E * iso.awr / (iso.awr + 1));
-            hit(r);
-            if (n < 0) { if (lost - r > EMIN) photon(g, lost - r, q, isotropic(R), t, R, out, lines); }
-            else fall(levels.get(`${iso.a}${iso.sym}`), n, t, R, (e, s) => photon(g, e, q, isotropic(R), s, R, out, lines), (e, s) => out.push({ p: q, e, w: 'electron', t: s }));
-          }
+          if (tr.who[k] >= 0 && tr.who[k] % 8 === 0) hit(g.mat.parts[tr.who[k] >> 3].iso, [tr.x[k], tr.y[k], tr.z[k]], t0 + tr.t[k], (tr.e[k - 1] - tr.e[k]) / 1e6);
+        }
+        for (const q of tr.knocks) if (q.recoil !== undefined) {
+          hit(q.iso, q.p, t0 + q.t, q.recoil);
+          calm(q.iso, q.level, q.left, t0 + q.t, R, (e, s) => photon(g, e, q.p, isotropic(R), s, R, out, lines), (e, s) => out.push({ p: q.p, e, w: 'electron', t: s }));
         }
         if (lines) lines.push({ p: tr.x.map((x, k) => [x, tr.y[k], tr.z[k]]), w: 'neutron' });
         const m = tr.x.length - 1, at = [tr.x[m], tr.y[m], tr.z[m]], t = t0 + tr.tEnd;
@@ -377,7 +436,7 @@
       return { kind: 'decay', name: answer.nodes[0].name, nodes: answer.nodes };
     }
 
-    return { DETECTORS, ALPHA, LEAST, apart, ME, NIM, SHIELD, reach, enter, beside, isotropic, range, electron, photon, beta, betaShape, decay, fall, capture, neutron, history, signals, pair, spread, blurred, most, detector, source, schemes, recoil, proton, lindhard, excited, levels, mulberry: NIM.mulberry };
+    return { DETECTORS, ALPHA, LEAST, apart, ME, NIM, SHIELD, reach, enter, beside, isotropic, range, electron, photon, beta, betaShape, decay, fall, capture, neutron, history, signals, pair, spread, blurred, most, detector, source, schemes, recoil, proton, lindhard, needLevels, collide, calm, levels, ways, mulberry: NIM.mulberry };
   }
 
   if (typeof module !== 'undefined' && module.exports) module.exports = make;

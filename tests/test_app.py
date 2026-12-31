@@ -916,8 +916,14 @@ def test_detector_response_gets_a_source_with_its_short_lived_daughters():
     levels = lambda name: client.get(f"/api/detector-response/levels/{name}")
     ar = levels("40Ar").json()
     assert [round(lv[0]) for lv in ar[:3]] == [0, 1461, 2121] and ar[1][2] == [[0, 1460.82, 100, 0]] and ar[2][2][0][0] == 1 and ar[-1] == [pytest.approx(9869.02, abs=0.1), None, []]
-    assert all(g[0] < k for k, (_, _, ways) in enumerate(ar) for g in ways) and levels("1H").json() == [[0, None, []]] and levels("Xx-1").status_code == 404
+    assert all(g[0] < k for k, (_, _, ways) in enumerate(ar) for g in ways or []) and levels("1H").json() == [[0, None, []]] and levels("Xx-1").status_code == 404
     assert [lv[2] for lv in levels("129Xe").json() if round(lv[0]) == 236] == [[]]                             # lives nine days
+    carbon = {round(lv[0]): lv[2] for lv in levels("12C").json()}
+    assert carbon[4440] and carbon[7654] == [] and None in [lv[2] for lv in ar]                                # three α; no γ ray known
+    ways = client.get("/api/detector-response/reactions/40Ar").json()
+    at = min(range(len(ways["e"])), key=lambda i: abs(ways["e"][i] - 14.1))
+    assert [round(lv[0]) for lv in ways["levels"][:3]] == [1461, 2121, 2524] and ways["start"] == 4428 and all(len(lv[1]) == len(ways["e"]) for lv in ways["levels"])
+    assert 0.4 < ways["rest"][at] < 0.7 and 0.4 < ways["many"][at] < 0.8 and ways["levels"][0][1][0] >= 0 and client.get("/api/detector-response/reactions/1H").status_code == 404
     for name in ("222Rn", "60Co", "40K", "208Tl", "22Na"):
         for node in nodes(name):
             for m in node["modes"]:

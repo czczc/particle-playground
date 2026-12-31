@@ -32,7 +32,8 @@ and per decay mode the levels, feedings, γ rays and conversion coefficients of 
 where there are several). An isomer of a daughter is a state of its own if it has more than 1% of other decays than to the
 ground state (²³⁴ᵐPa); otherwise its level keeps its half-life in the cascade (¹³⁷ᵐBa). Modes without a dataset, delayed
 neutrons and fission are not followed; `left` is their share.
-`/api/detector-response/levels/{name}` gives a nuclide's adopted levels in ENSDF up to its neutron separation energy.
+`/api/detector-response/levels/{name}` gives a nuclide's adopted levels in ENSDF up to its neutron separation energy,
+and `/api/detector-response/reactions/{name}` how its collisions that leave a neutron share out in ENDF/B-VIII.1.
 
 ## The simulation
 
@@ -47,12 +48,15 @@ neutrons and fission are not followed; `left` is their share.
 - **Neutrons.** With the engine in `../neutron-in-matter/` (its limits are in the README there). A capture follows ENSDF's level scheme where its primaries carry 90% of the
   captures; elsewhere (gadolinium, germanium, iodine) CapGam's lines are drawn until the neutron's separation energy is
   used up.
-- **Inelastic collisions.** The nucleus takes a recoil by the neutron's momenta before and after, which is quenched like
-  any other, and is left in the ENSDF level nearest to the energy that remains, from which it falls by its γ rays. The
-  library averages the outgoing neutrons over 16 energies, so the neutron's own energy can be off by 0.2 MeV. A level that
-  breaks up gives nothing more; the pieces and further neutrons of such collisions are not counted as light.
-  Against the library's level cross sections the lines are right under about 5 MeV in light and medium nuclei. Above, too few
-  pass through the first levels: at 14.1 MeV ⁴⁰Ar gives its 1461 keV line in 13% of these collisions, the library in about 40%.
+- **Inelastic collisions.** Which level the nucleus goes to is drawn by the library's cross sections of its levels (MT 51 to
+  90). The angle, isotropic in the centre of mass but for the lean of the library's averages, then gives the energies of the
+  neutron and of the recoil, which is quenched like any other. For levels the library does not separate (MT 91) the
+  neutron's energy is drawn from its averages and the nucleus gets the rest. It falls by ENSDF's γ rays. From an energy
+  between the known levels, or a level without known γ rays, one photon goes to a lower level by the cube of its energy, and
+  not to the 0⁺ ground state of an even nucleus. Levels up to oxygen above the first proton or α threshold break up; the
+  pieces are not counted as light, nor are the γ rays and charged particles of (n,2n), (n,np) and the like.
+- An earlier version put the nucleus in the level nearest to the energy the averages left. That gave 40Ar's 1461 keV line in
+  13% of the collisions at 14.1 MeV and let too many neutrons fall under argon's window at 57 keV.
 - **Light.** In MeV of an electron with the same light. α: LAB from von Krosigk et al. (arXiv:1510.00458, table I and
   ¹⁴⁷Sm), argon 0.710 (Doke et al. in arXiv:2406.18597), xenon 21.6/17.9 (Doke et al. 2002), NaI 0.467 + 0.0257 E
   (arXiv:0804.2738). Protons: Cecil et al. 1979 for NE-213. Argon recoils 0.25 (Gastler et al. 2012), xenon, germanium,
@@ -66,6 +70,10 @@ neutrons and fission are not followed; `left` is their share.
   difference is 0.4 keV for electrons and −6 keV for photons; for a tenth of them the photons are more than 87 keV low,
   where ENSDF's scheme is incomplete or X-rays count. The checks hold nine common ones to 3%.
 - NaI of 3 × 3 inches, 10 cm from a point source: 57% of the 662 keV counts and 26% of the 2615 keV ones are in the peak.
+- The γ rays of single inelastic collisions with the library's photon production, which is not used: the 1461 keV line of ⁴⁰Ar
+  in 86% and 81% of them at 5 and 14.1 MeV (library 83% and 84%), 4439 keV of ¹²C in 49% at 14.1 MeV (50%), 847 keV of ⁵⁶Fe
+  in 91% at 5 MeV (88%). The energy of the γ rays is within 5% for ⁴⁰Ar, ¹²C and ²⁸Si from 2.45 to 14.1 MeV and within 12% for
+  germanium and ⁵⁶Fe. In ¹²⁷I and ¹⁵⁷Gd it is up to 20% low above 5 MeV.
 - Capture in LAB after 206 to 213 µs on average, with 0.1% gadolinium after 31 µs.
 
 ## Limits
@@ -88,5 +96,5 @@ Captured, of 2.45 MeV neutrons from the middle, in a tank as wide as high:
 
 | | 2 m | 10 m | 20 m | 60 m |
 | --- | --- | --- | --- | --- |
-| ENDF | 0.4% | 3% | 8% | 32% |
-| ARTIE | 0.4% | 4% | 10% | 54% |
+| ENDF | 0.3% | 3% | 5% | 27% |
+| ARTIE | 0.3% | 4% | 7% | 52% |

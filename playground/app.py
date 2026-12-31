@@ -451,10 +451,21 @@ def api_response(name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> di
 def api_response_levels(name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> list:
     """Detector Response: the levels a neutron can excite in a nuclide (`40Ar`), ENSDF's adopted ones: [keV, half-life
     in s if over 0.1 ns, [[level reached, keV, relative photon intensity, conversion coefficient], ...]], and last the
-    neutron separation energy. Without a way down a level breaks up or lives over two hours."""
+    neutron separation energy. Without a way down a level breaks up or lives over two hours; null: no γ ray is known."""
     if (found := response.excited(con, name)) is not None:
         return found
     raise HTTPException(404, f"No nuclide {name!r}")
+
+
+@app.get("/api/detector-response/reactions/{name}")
+def api_response_reactions(name: str, con: sqlite3.Connection = Depends(nuclear_db)) -> dict:
+    """Detector Response: how a nuclide's (`40Ar`) collisions that leave a neutron share out in ENDF/B-VIII.1. `e`: neutron
+    energies in MeV; at each, in barns: `levels` [keV of the level, cross sections], `rest` inelastic scattering to
+    levels from `start` keV on that the library does not separate, `one` a neutron with charged particles, `many`
+    two neutrons or more."""
+    if found := response.reactions(con, name):
+        return found
+    raise HTTPException(404, f"No such reactions of {name!r}")
 
 
 @app.get("/api/neutron-in-matter/index")

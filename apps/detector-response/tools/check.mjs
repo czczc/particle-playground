@@ -57,16 +57,23 @@ ok(Math.abs(X.ALPHA.ls(7.69) - 0.92) < 1e-9 && Math.abs(X.ALPHA.lar(5.305) - 3.7
   const ar = await sums('lar', 2.45);                    // 40Ar: 1.4608 and 2.1209 MeV; its recoil is not in them
   ok(ar.near(1.4608) > 0.75 && ar.near(2.1209) > 0.02 && ar.near(1.4608) + ar.near(2.1209) > 0.85, `argon, inelastic: ${(100 * ar.near(1.4608)).toFixed(0)}% at 1.461 MeV and ${(100 * ar.near(2.1209)).toFixed(0)}% at 2.121`);
   ok(Math.abs(ar.q - 0.25) < 1e-9 && ar.raw < 0.99, `...its recoils of ${ar.raw.toFixed(2)} MeV a neutron are seen as a quarter`);
-  const iso = (await det('lar')).mat.parts.find(p => p.iso.a === 40).iso, lv = X.levels.get('40Ar'), n = X.excited(iso, 11.8, 13.7);
-  ok(lv[n].sum === 0 && Math.abs(lv[n].e - 9.869) < 0.01 && lv[X.excited(iso, 1.65, 2.39)].e < 1.47 && lv[X.excited(iso, 2.45, 2.39)].e < 2.13, '...left with 11.8 MeV it breaks up, and no level is above what the neutron can give');
+  // single collisions against the library (its photon production of MT 51 to 91; not used by the engine), and their balance
+  const calls = async (f, name, E) => { const iso = (await X.SHIELD.compile({ f, rho: 1, T: 293.6 })).parts[0].iso, outs = [], e = []; await X.needLevels(iso);
+    let n = 0, energy = 0, off = 0, cos = 0; const lv = X.levels.get(name);
+    for (let i = 0; i < 20000; i++) { const q = { iso, E: 1e6 * E }; X.collide(q, R, outs); if (q.recoil === undefined) continue; n++; cos += outs[0][1];
+      off = Math.max(off, Math.abs(E - outs[0][0] / 1e6 - q.recoil - (q.level === undefined ? q.left : lv[q.level].e))); const add = x => { e.push(x); energy += x; }; X.calm(iso, q.level, q.left, 0, R, add, add); }
+    return { energy: energy / n, off, cos: cos / n, line: x => e.filter(v => Math.abs(v - x) < 0.003).length / n }; };
+  for (const [f, name, E, at, want, energy] of [['[40]Ar', '40Ar', 5, 1.4608, 0.83, 3.17], ['[40]Ar', '40Ar', 14.1, 1.4608, 0.84, 6.61], ['[12]C', '12C', 14.1, 4.4389, 0.50, 2.21], ['[28]Si', '28Si', 8, 1.779, 0.91, 3.64], ['[56]Fe', '56Fe', 5, 0.8468, 0.88, 3.30]]) {
+    const c = await calls(f, name, E);
+    ok(Math.abs(c.line(at) - want) < 0.06 && Math.abs(c.energy / energy - 1) < 0.06 && c.off < 1e-9 && Math.abs(c.cos) < 0.35, `${name} at ${E} MeV: its line of ${Math.round(1e3 * at)} keV in ${(100 * c.line(at)).toFixed(0)}% of the inelastic collisions (library ${(100 * want).toFixed(0)}%), ${c.energy.toFixed(2)} MeV of γ rays (${energy}); the energies add up`); }
   const s = X.signals([{ t: 0, e: 0, w: 'recoil', raw: 0.3 }, { t: 1e-9, e: 0.2, w: 'recoil', raw: 1 }, { t: 2e-9, e: 0, w: 'recoil', raw: 0.1 }, { t: 1, e: 0, w: 'recoil', raw: 5 }], 1e-6);
   ok(s.length === 1 && s[0].e === 0.2 && Math.abs(s[0].raw.recoil - 1.4) < 1e-12 && s[0].t === 1e-9, 'recoils without light count in the true energy and start no signal'); }
 { const at = async artie => { const g = await det('lar', { d: 6000, h: 6000, artie }), path = E => 0.01 / X.NIM.macro(g.mat, E); let n = 0;
-    for (let i = 0; i < 2000; i++) { const [a] = X.NIM.life({ kind: 'tank', mat: g.mat, at: { p: [0, 0, 0] }, reach: (p, d) => X.reach(g, p, d) }, 2.45e6, R, false); if (a.fate.kind === 'end' && a.fate.rx === 1) n++; }
+    for (let i = 0; i < 2000; i++) { const [a] = X.NIM.life({ kind: 'tank', mat: g.mat, at: { p: [0, 0, 0] }, reach: (p, d) => X.reach(g, p, d), knock: X.collide }, 2.45e6, R, false); if (a.fate.kind === 'end' && a.fate.rx === 1) n++; }
     return { low: path(54873), window: path(57170), below: path(18e3), above: path(75e3), n: n / 20 }; };
   const a = await at(false), b = await at(true);          // ARTIE: 0.0339 b at 54.9 keV, 14 m; 0.0389 b at 57.2 keV
   ok(Math.abs(b.low - 14.0) < 0.15 && Math.abs(b.window - 12.2) < 0.2 && a.window > 35 && a.below === b.below && a.above === b.above, `argon at 57 keV: ${a.window.toFixed(0)} m in the library, ${b.window.toFixed(1)} m as ARTIE measured, the same outside 22 to 70 keV`);
-  ok(a.n > 28 && a.n < 36 && b.n > 50 && b.n < 58, `...and in 60 m from the middle ${a.n.toFixed(0)}% and ${b.n.toFixed(0)}% are captured`); }
+  ok(a.n > 23 && a.n < 31 && b.n > 47 && b.n < 57, `...and in 60 m from the middle ${a.n.toFixed(0)}% and ${b.n.toFixed(0)}% are captured`); }
 { const d = [{ t: 3e-6, e: 1, w: 'gamma' }, { t: 0, e: 0.5, w: 'beta' }, { t: 0.5e-6, e: 0.25, w: 'gamma' }], n = g => X.signals(d, g).map(s => s.e).join();
   ok(n(1e-6) === '0.75,1' && n(1e-5) === '1.75' && n(1e-7) === '0.5,0.25,1', 'the gate decides what is seen as one'); }
 console.log(bad ? `${bad} FAILED` : 'all checks passed'); process.exit(bad ? 1 : 0);

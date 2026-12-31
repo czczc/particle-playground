@@ -82,13 +82,13 @@
   <summary>Method</summary>
   <p><b>Decays</b> follow the level schemes of ENSDF with the branchings of NuDat. A β has the allowed shape, or the unique forbidden shape where ENSDF says so. A conversion electron is taken with its X-rays. X-rays after electron capture are left out.</p>
   <p><b>Photons</b> scatter, are absorbed or make pairs as in Shielding. An electron goes straight for half its range (Katz and Penfold) and can leave through the wall. Bremsstrahlung is left out.</p>
-  <p><b>Neutrons</b> fly a distance drawn from their free path, then scatter or are absorbed as the cross sections say, and can be captured at any energy. Atoms move as a free gas at the temperature of the detector. In argon most captures come before a neutron is thermal, because it loses only 5% of its energy in a collision. Argon lets neutrons near 57 keV travel tens of metres, so few are captured in a small tank. The γ rays of a capture follow its level scheme. Gadolinium's scheme is incomplete, so its lines are drawn at random until the energy is used up. In an inelastic collision the nucleus recoils and goes to one of its levels in ENSDF, which gives the γ rays.</p>
+  <p><b>Neutrons</b> fly a distance drawn from their free path, then scatter or are absorbed as the cross sections say, and can be captured at any energy. Atoms move as a free gas at the temperature of the detector. In argon most captures come before a neutron is thermal, because it loses only 5% of its energy in a collision. Argon lets neutrons near 57 keV travel tens of metres, so few are captured in a small tank. The γ rays of a capture follow its level scheme. Gadolinium's scheme is incomplete, so its lines are drawn at random until the energy is used up. In an inelastic collision the level is drawn by ENDF's cross sections. The neutron and the recoil share the rest of the energy, and the γ rays follow ENSDF.</p>
   </details>
   <details>
   <summary>Argon near 57 keV</summary>
   <p>The total cross section of argon has a deep minimum there. ENDF gives 0.011 b and a free path of 42 m in the liquid. <a href="https://arxiv.org/abs/2212.05448">ARTIE</a> measured 0.034 b at 54.9 keV, which is 14 m. Its statistical error is 0.009 b and the systematic one +0.018 and −0.011 b.</p>
   <p>The ARTIE choice takes the measured points from 22 to 70 keV, read from figure 4 of the paper, and ENDF elsewhere. They include the energy resolution of the experiment, which fills the minimum in part. ENDF smeared the same way has its minimum near 0.02 b in that figure.</p>
-  <p>Of 2.45 MeV neutrons from the centre of a 20 m tank, 8% are captured with ENDF and 10% with ARTIE. In 60 m it is 32% and 54%.</p>
+  <p>Of 2.45 MeV neutrons from the centre of a 20 m tank, 5% are captured with ENDF and 7% with ARTIE. In 60 m it is 27% and 52%.</p>
   </details>
   <details>
   <summary>Accuracy</summary>

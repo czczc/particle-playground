@@ -338,8 +338,11 @@
       d[0] = ux / w; d[1] = uy / w; d[2] = uz / w;
     }
     // the lumped "other neutron-out" channel: returns how many neutrons leave; fills outs with [E, cosine]
-    function knock(iso, E, R, outs) {
-      const g = iso.nn, e = g.e;
+    const draw = (g, i, E, R) => {             // one neutron of row i
+      const k = Math.min(15, Math.floor(R() * 16)), o = i * 17 + k;
+      return [Math.max(EMIN, E * inBin(g.r[o], g.r[o + 1], g.rm[i * 16 + k], R) / 50000), g.mu[i * 16 + k] / 127];
+    };
+    function row(e, E, R) {
       let i = 0;
       if (E > e[0]) {
         let lo = 0, hi = e.length - 1;
@@ -347,13 +350,14 @@
         i = lo;
         if (E >= e[hi]) i = hi; else if (R() < Math.log(E / e[lo]) / Math.log(e[hi] / e[lo])) i = hi;
       }
+      return i;
+    }
+    function knock(iso, E, R, outs) {
+      const g = iso.nn, e = g.e, i = row(e, E, R);
       const j = Math.min(i + 1, e.length - 1);
       const y = j === i || E <= e[i] ? g.y[i] : g.y[i] + (g.y[j] - g.y[i]) * Math.min(1, (E - e[i]) / (e[j] - e[i]));
       const n = Math.floor(y) + (R() < y - Math.floor(y) ? 1 : 0);
-      for (let q = 0; q < n; q++) {
-        const k = Math.min(15, Math.floor(R() * 16)), o = i * 17 + k;
-        outs[q] = [Math.max(EMIN, E * inBin(g.r[o], g.r[o + 1], g.rm[i * 16 + k], R) / 50000), g.mu[i * 16 + k] / 127];
-      }
+      for (let q = 0; q < n; q++) outs[q] = draw(g, i, E, R);
       return n;
     }
 
@@ -362,7 +366,7 @@
     //        { kind: 'wall', layers: [{ mat, d }] }            (cm; the neutron arrives at x = 0 heading +x)
     // Returns the tracks: the neutron itself, then any neutrons it knocked out.
     //   track: { x, y, z, e, t (arrays, one entry per vertex; e is the energy on leaving it), who: [part index * 8 + rx],
-    //            knocks: [{ iso, E (eV), p, L (layer) }], its collisions in the channel "other neutron-out", kept always,
+    //            knocks: [{ iso, E (eV), p, t, L (layer) }], its collisions in the channel "other neutron-out", kept always,
     //            layer: [layer at each vertex], fate: { kind, iso, rx, layer }, n (collisions), path (cm), parent }
     function life(world, E0, R, keep) {
       const wall = world.kind === 'wall';
@@ -415,8 +419,9 @@
             const iso = P[k].iso;
             if (c === 0) elastic(iso, s, mat, R);
             else if (c === 4) {
-              tr.knocks.push({ iso, E: s.E, p: p.slice(), L });      // for the γ rays it gives
-              const m = knock(iso, s.E, R, outs);
+              const q = { iso, E: s.E, p: p.slice(), t, L };      // for the γ rays it gives
+              tr.knocks.push(q);
+              const m = world.knock ? world.knock(q, R, outs) : knock(iso, s.E, R, outs);
               if (!m) fate = { kind: 'end', iso, rx: 2, layer: L, knocked: true };
               else {
                 for (let q = 1; q < m; q++) { const d2 = s.d.slice(); turn(d2, outs[q][1], 2 * Math.PI * R()); stack.push({ p: p.slice(), d: d2, E: outs[q][0], t, L, parent: tracks.length }); }
@@ -495,7 +500,7 @@
 
     return {
       IDX, PRESETS, SOURCES, RX, EMIN, EMAX, KB, KT0, T0, V1, CAP,
-      parse, compile, macro, micro, shares, profile, life, Tally, clean, mulberry, quantile, mean,
+      parse, compile, macro, micro, shares, profile, life, knock, row, draw, Tally, clean, mulberry, quantile, mean,
       elements, sup, fmtE, fmtLen, fmtTime, fmtPct, sig, parseEnergy, gasFactor,
     };
   }
