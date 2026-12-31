@@ -44,6 +44,21 @@ def test_the_flight_to_the_island_and_back():
     assert client.get("/static/flight.js").status_code == client.get("/static/flight.css").status_code == 200
 
 
+@built
+def test_the_video_is_offered_where_it_is(tmp_path, monkeypatch):
+    """The entry stands on the home page only if both files are there; a player can ask for a part of one."""
+    import playground.app as site
+    monkeypatch.setattr(site, "MEDIA", tmp_path)
+    assert "Watch the video" not in client.get("/").text
+    for shape in ("wide", "tall"):
+        (tmp_path / f"tour-{shape}.mp4").write_bytes(bytes(range(100)))
+    text = client.get("/").text
+    assert 'href="/media/tour-wide.mp4" data-tall="/media/tour-tall.mp4"' in text and '<dialog id="tour"' in text
+    part = client.get("/media/tour-tall.mp4", headers={"Range": "bytes=10-19"})
+    assert (part.status_code, part.content, part.headers["content-type"]) == (206, bytes(range(10, 20)), "video/mp4")
+    assert client.get("/media/nothing.mp4").status_code == client.get("/media/..%2Fapps.sqlite").status_code == 404
+
+
 @apps_built
 def test_the_heights_are_masses_above_the_most_bound_isobar():
     d = client.get("/api/home/map").json()

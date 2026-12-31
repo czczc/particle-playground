@@ -30,15 +30,16 @@ canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; disp
 #over { pointer-events: none; }
 #hint { position: absolute; inset: 14px auto auto 24px; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; pointer-events: none; }
 #hint p { margin: 0; } #hint .chips { pointer-events: auto; }
-#zoom { position: absolute; inset: auto auto 16px 24px; }
-:is(#hint, #zoom, #card) { transition: opacity 0.3s; }
-:is(.leaving, .arriving, .aloft) :is(#hint, #zoom, #card, #tip) { opacity: 0; pointer-events: none; } .aloft #view { pointer-events: none; }        /* in the flight */
+#back { position: absolute; inset: 76px auto auto 24px; }        /* about where the home page has Fly over in 3D */
+#zoom { position: absolute; inset: auto 16px 16px auto; }
+:is(#hint, #back, #zoom, #card) { transition: opacity 0.3s; }
+:is(.leaving, .arriving, .aloft) :is(#hint, #back, #zoom, #card, #tip) { opacity: 0; pointer-events: none; } .aloft #view { pointer-events: none; }        /* in the flight */
 #in, #out { min-inline-size: 38px; font-size: 19px; }
 #tip { position: absolute; z-index: 4; inset: 0 auto auto 0; pointer-events: none; padding: 5px 10px; border-radius: 5px; background: var(--deep); color: #fff; font-size: 14px; line-height: 1.35; max-inline-size: 17rem; }
 #tip b { font-size: 17px; }
 #wait { position: absolute; inset: 45% 24px auto; margin: 0; text-align: center; } #wait:empty { display: none; }
 
-#card { position: absolute; z-index: 3; inset: 16px 16px auto auto; inline-size: 352px; max-block-size: calc(100% - 32px); display: flex; padding: 14px 16px; background: #fff; border: 2px solid var(--coast); border-radius: 8px; }
+#card { position: absolute; z-index: 3; inset: 16px 16px auto auto; inline-size: 352px; max-block-size: calc(100% - 82px); display: flex; padding: 14px 16px; background: #fff; border: 2px solid var(--coast); border-radius: 8px; }
 #card > div { flex: 1; min-inline-size: 0; min-block-size: 0; display: flex; flex-direction: column; }
 #card h2 { margin: 0; font-size: 32px; line-height: 1.15; font-weight: 800; } #c-fission h2 { font-size: 23px; margin-block-start: 12px; } #c-slice h2 { font-size: 24px; }
 #card p { margin: 4px 0 0; } .soft { color: var(--muted); font-size: 14px; } #card p:empty { display: none; }
@@ -66,7 +67,7 @@ canvas { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; disp
   .app-header h1 { order: 1; } .app-header .tool { order: 2; } .app-header #finder { order: 3; flex: 1 0 100%; } .app-header > .seg { order: 4; } .app-header > .seg > button { flex: 1 1 auto; }
   #q { flex: 1; min-inline-size: 0; min-block-size: 40px; font-size: 16px; }
   #hint { inset: auto 10px 12px; justify-content: center; } main:has(#card:not([hidden])) #hint { display: none; }
-  #zoom { inset: 10px 10px auto auto; gap: 5px; }
+  #back { inset: 10px auto auto 10px; } #zoom { inset: 10px 10px auto auto; gap: 5px; }
   #card { inset: auto 8px 8px 8px; inline-size: auto; max-block-size: 46%; padding: 10px 12px; } #card h2 { font-size: 25px; } #c-fission h2 { font-size: 20px; margin-block-start: 8px; } .steps { margin-block-start: 6px; } .links { margin-block-start: 8px; }
   #fuels > button { padding-inline: 8px; }
 }

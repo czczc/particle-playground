@@ -204,6 +204,25 @@ scale();
 relief();
 islands();
 
+// ---- the video about the site: upright in an upright window ----
+
+const tour = $('a.tour'), theatre = $('#tour');
+if (tour) {
+  const film = theatre.querySelector('video');
+  tour.addEventListener('click', (e) => {
+    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    hide();
+    const tall = innerHeight > innerWidth;
+    theatre.classList.toggle('tall', tall);
+    film.src = tall ? tour.dataset.tall : tour.href;
+    theatre.showModal();
+    film.play().catch(() => {});                                              // then the reader presses play
+  });
+  theatre.addEventListener('close', () => { film.pause(); film.removeAttribute('src'); film.load(); });
+  if (!('closedBy' in HTMLDialogElement.prototype)) theatre.addEventListener('click', (e) => { if (e.target === theatre) theatre.close(); });        // the dialog has no padding, so this is its backdrop
+}
+
 // ---- up to Nuclide Island, which opens over this land as it lies here ----
 
 const fly = $('.fly'), { FLIGHT } = window;

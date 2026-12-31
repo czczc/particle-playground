@@ -67,9 +67,18 @@
     <li><i class="slow"></i>s-process</li>
     <li><i class="chain"></i><span>{{ "238U"|nuclide }} chain</span></li>
     <li><i class="humps"></i><span>5% or more of {{ "235U"|nuclide }} fissions</span></li>
-    <li class="more"><a href="#apps">What each app does</a></li>
+    {%- if tour %}
+    <li class="more"><a class="tour" href="{{ root }}/media/tour-wide.mp4" data-tall="{{ root }}/media/tour-tall.mp4">{{ sign("tour") }}Watch the video</a></li>
+    {%- endif %}
   </ul>
 </section>
+
+{%- if tour %}
+<dialog id="tour" closedby="any" aria-labelledby="tour-h">
+  <form method="dialog"><h2 id="tour-h">Particle Playground</h2><button>Close</button></form>
+  <video controls playsinline preload="none"></video>
+</dialog>
+{%- endif %}
 
 <section class="things" aria-labelledby="apps">
   <h2 id="apps">Apps and pages</h2>

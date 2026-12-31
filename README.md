@@ -72,6 +72,11 @@ are JavaScript (`apps/<folder>/tools/check.mjs`), run by pytest with node. Thirt
 their pages do (PDG History's reads `data/work/`, since it goes over every entry): pytest starts a site for them; run by hand they ask
 `http://127.0.0.1:8000`, or the address in `PLAYGROUND`.
 
+## The video
+
+`data/media/tour-wide.mp4` and `tour-tall.mp4` (720p, not in git) are the video about the site. The home page has "Watch the video" where both files are there, and
+plays the upright one in an upright window; without them it leaves the entry out. They are served at `/media/`.
+
 ## Pages and API
 
 | Address | What |

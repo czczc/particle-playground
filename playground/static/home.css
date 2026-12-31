@@ -76,6 +76,19 @@
 .legend .stable::before { inline-size: 9px; block-size: 9px; border: 0; background: var(--stable); }
 .legend .humps::before { inline-size: 11px; block-size: 11px; border: 2px solid var(--humps); }
 .legend .more { margin-inline-start: auto; font-weight: 600; }
+.legend .tour { display: flex; align-items: center; gap: 0.5rem; color: var(--ink); text-decoration: none; }
+.legend .tour .sign { inline-size: 23px; block-size: 23px; }
+.legend .tour:hover { text-decoration: underline; text-decoration-thickness: 2px; } .legend .tour:hover .sign { background: var(--mark); }
+
+/* ---- the video about the site, over the map ---- */
+#tour { --wide: 16 / 9; inline-size: min(94vw, 80rem, (90dvh - 4rem) * var(--wide)); max-inline-size: none; max-block-size: none; padding: 0; border: 2px solid var(--coast); border-radius: 8px; background: var(--paper); color: var(--ink); overflow: hidden; overscroll-behavior: contain; }
+#tour.tall { --wide: 9 / 16; }
+#tour::backdrop { background: rgb(11 53 71 / 0.55); overflow: hidden; overscroll-behavior: contain; }
+#tour form { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-block-size: 3.25rem; padding: 0 0.6rem 0 1rem; }
+#tour h2 { font: 800 1.12rem/1.2 var(--text); margin: 0; }
+#tour button { min-block-size: 2.4rem; padding-inline: 0.9rem; font: 600 0.94rem var(--text); color: inherit; background: var(--paper); border: 1.5px solid var(--deep); border-radius: 5px; cursor: pointer; }
+#tour button:hover { background: var(--shallows); }
+#tour video { display: block; inline-size: 100%; aspect-ratio: var(--wide); background: var(--sea); }
 
 /* ---- the list below, and the footer ---- */
 .things { padding: clamp(1.5rem, 3vw, 2.75rem) var(--gutter); }
@@ -99,7 +112,7 @@
   .map { container-type: inline-size; overflow: visible; }
   .intro { position: static; inline-size: auto; padding: 0.25rem var(--gutter) 0; }
   .intro p { font-size: 0.94rem; }
-  .intro .go:not(.fly), .place, .leads, .islands nav, .legend .more { display: none; }
+  .intro .go:not(.fly), .place, .leads, .islands nav { display: none; }
   .land { position: relative; inset: auto; block-size: clamp(200px, min(66.5vw, 100dvh - 460px), 600px); }
   .spot { inline-size: 9px; block-size: 9px; border-width: 2px; }
   .all { display: grid; grid-template-columns: repeat(auto-fill, minmax(9.7rem, 1fr)); column-gap: 0.75rem; padding: 0.4rem var(--gutter) 0.5rem; }

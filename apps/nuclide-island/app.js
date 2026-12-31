@@ -15,7 +15,7 @@ let high = full;
 const roof = (u) => [u.n - X0 + 0.5, u.z - Y0 + 0.5, full[cell(u)]];
 const view = $('#view'), over = $('#over'), pen = over.getContext('2d'), land = window.LAND(view, { W: GW, H: GH, high: full, cols });
 $('#wait').textContent = land ? '' : 'This page needs WebGL 2, which this browser does not have or has switched off.';
-if (!land) { $('#hint').hidden = $('#zoom').hidden = true; return; }
+if (!land) { $('#hint').hidden = $('#back').hidden = $('#zoom').hidden = true; return; }
 
 // ---- the camera: around a point of the ground; yaw 0 looks along Z, the tilt is from the horizon ----
 let W = 1, H = 1, cam = { x: 102, y: 67, d: 230, yaw: 0, tilt: 0.95, s: 1, g: 1 };              // s, g: see the flight
@@ -48,7 +48,7 @@ function frame(points, c, near) {                                             //
   return q;
 }
 function room() {
-  const m = 34, top = 62; if ($('#card').hidden) return [m, top, W - m, H - (W > 720 ? 66 : 84)];
+  const m = 34, top = 62; if ($('#card').hidden) return [m, top, W - m, H - (W > 720 ? m : 84)];
   const c = $('#card').getBoundingClientRect(), v = view.getBoundingClientRect(); return W > 720 ? [m, top, c.left - v.left - m, H - m - 30] : [m, top, W - m, c.top - v.top - 20];
 }
 const around = (u, d = 1.5) => { const [x, y, h] = roof(u); return [[x - d, y - d, h], [x + d, y + d, h]]; };
