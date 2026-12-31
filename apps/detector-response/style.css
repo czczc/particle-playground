@@ -40,11 +40,12 @@ figure { position: relative; margin: 0; min-width: 0; min-height: 0; border-righ
 figcaption { position: absolute; left: 24px; top: 9px; max-width: 9.5rem; font-weight: 700; font-size: 18px; pointer-events: none; }
 .wide { max-width: none; white-space: nowrap; } figcaption.in { color: var(--in); } figcaption.out { color: var(--out); } figcaption small { display: block; line-height: 1.35; }
 figure svg, .plot svg { display: block; width: 100%; height: 100%; }
-.ledger { padding: 11px 18px; overflow: auto; font-size: 14.5px; } .ledger table { width: 100%; border-collapse: collapse; margin-bottom: 11px; }
+.ledger { display: flex; flex-direction: column; padding: 11px 18px; overflow: auto; font-size: 14.5px; } .ledger table { width: 100%; border-collapse: collapse; margin-bottom: 11px; }
 .ledger td { padding: 3px 0; border-bottom: 1px solid var(--rule); } .ledger td + td { text-align: right; font-weight: 700; white-space: nowrap; } .ledger .sum td { border: 0; font-weight: 800; }
 .ledger i, .key i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; } .ledger p { margin: 0 0 9px; color: var(--muted); font-size: 13px; }
 .ledger .argon { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 9px; } .argon button { min-height: 27px; padding: 0 8px; border-width: 1px; font-size: 13px; color: var(--ink); } .argon button[aria-pressed=true] { color: var(--paper); }
 .ledger .next { float: right; min-height: 25px; margin-top: -3px; padding: 0 8px; font-size: 13px; } .fate { border-top: 1.5px solid var(--ink); padding-top: 3px; }
+.ledger .pages { margin: auto 0 0; padding-top: 6px; } .pages a { margin-left: 7px; color: var(--out); font-size: 14.5px; font-weight: 700; text-underline-offset: 3px; }
 .ledger td small { white-space: nowrap; font-size: 12.5px; }
 .in-h { color: var(--in); } .out-h { color: var(--out); } .late-h { color: var(--late); }
 .plot { display: flex; flex-direction: column; min-height: 0; padding: 7px 24px 6px; } .plot svg { flex: 1; min-height: 0; }

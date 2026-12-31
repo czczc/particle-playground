@@ -119,6 +119,11 @@
     for (const p of $$('.argon')) p.hidden = S.src.kind !== 'neutron' || S.spec.id !== 'lar';
     for (const b of $$('.argon button')) b.setAttribute('aria-pressed', (b.value === 'artie') === !!S.spec.artie);
   }
+  // to the pages of the source and of the daughters that decay in the detector; an isomer is on its nuclide's page
+  function pages() {
+    const at = new Map((S.src.nodes || []).map(n => { const [, a, sym] = /^(\d+)(?:m\d?)?([A-Z][a-z]?)$/.exec(n.name); return [`${sym}-${a}`, a + sym]; }));
+    for (const p of $$('.pages')) { p.hidden = !at.size; p.innerHTML = `Nuclide page${at.size > 1 ? 's' : ''} ${[...at].map(([slug, name]) => `<a href="../nuclide/${slug}">${pretty(name)}</a>`).join(' ')}`; }
+  }
   let axes = null;
   function drawSpectrum() {
     const H = S.hist; if (!H || S.view !== 'sum') return;
@@ -241,7 +246,7 @@
     for (const b of $$('#views button')) b.setAttribute('aria-pressed', b.dataset.v === S.view);
     for (const b of $$('#presets button')) b.setAttribute('aria-pressed', b.dataset.n === S.src.name);
     $('#q').value = S.src.name; document.title = `${pretty(S.src.name)} in ${X.DETECTORS.find(d => d.id === S.spec.id).name.toLowerCase().replace('nai', 'NaI')}`;
-    ++run; say(); argon(); address(); $('#fate').hidden = $('#fate-pair').hidden = true;
+    ++run; say(); argon(); pages(); address(); $('#fate').hidden = $('#fate-pair').hidden = true;
     if (S.view === 'sum') { S.hist = null; events(); count(); } else { S.all = null; onePair(); pairs(); }
   }
   let asked = 0;
@@ -270,7 +275,7 @@
     S.view = q.get('v') === 'pair' ? 'pair' : 'sum';
     if (!await build({ ...d, d: num('wide', d.d, 1, 10000), h: num('high', d.h, 1, 10000), sigma: num('sigma', d.sigma, 0.01, 50), artie: d.id === 'lar' && q.get('xs') === 'artie' })) return;
     fields(); gate(num('gate', -6, -9, 3));
-    if (!await choose(q.get('s') || '208Tl') && !S.src) await choose('208Tl');
+    if (!await choose(q.get('s') || '214Bi') && !S.src) await choose('214Bi');
   }
 
   $('#det').append(...X.DETECTORS.map(d => new Option(d.name, d.id)));
