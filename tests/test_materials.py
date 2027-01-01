@@ -3,6 +3,9 @@ import json
 import re
 import shutil
 import subprocess
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
@@ -231,6 +234,36 @@ def test_a_name_stays_text():
     text = client.get("/material/own", params={"made": "CsI", "density": "4.51", "name": name}).text
     kept = re.search(r"data-own='([^']*)'", text)[1]
     assert json.loads(kept)["name"] == name and "<script>alert" not in text and "&#34;&#39; onclick" in text
+
+
+def test_new_recipes_take_turns(monkeypatch):
+    """One is worked out at a time, a few wait, the rest are told to try again; one in the cache needs no turn."""
+    new = lambda k: {"made": f"Sn {k} + Pb {100 - k}", "density": "8.4"}
+    known = new(41)
+    assert client.get("/material/own", params=known).status_code == 200
+    at_once, most, go = [], [], threading.Event()
+
+    def worked(m):
+        at_once.append(m), most.append(len(at_once))
+        go.wait(10), at_once.pop()
+        return {}
+
+    monkeypatch.setattr(materials, "worked", worked)
+    ask = lambda k: materials.own_material(*new(k).values(), "solid", "", "")
+    with ThreadPoolExecutor(4) as pool:
+        waiting = [pool.submit(ask, k) for k in range(42, 46)]
+        try:
+            while materials.ROOM._value:
+                time.sleep(0.01)
+            busy = client.get("/material/own", params=new(46))
+            assert busy.status_code == 503 and busy.headers["retry-after"] == "5" and 'role="alert"' in busy.text and 'value="Sn 46 + Pb 54"' in busy.text
+            assert client.get("/material/own", params=known).status_code == 200
+        finally:
+            go.set()
+        assert [w.result()["recipe"]["made"] for w in waiting] == [new(k)["made"] for k in range(42, 46)] and most == [1] * 4
+    monkeypatch.undo()
+    materials.own_material.cache_clear()                                    # the four above were not worked out in full
+    assert client.get("/material/own", params=new(46)).status_code == 200
 
 
 def test_a_rich_recipe_does_not_hold_the_server():

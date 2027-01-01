@@ -1,3 +1,4 @@
+import asyncio
 import hashlib
 import json
 import re
@@ -8,6 +9,7 @@ from urllib.parse import quote
 
 from fastapi import Depends, FastAPI, HTTPException, Query, Request
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse, Response
+from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from markupsafe import Markup, escape
@@ -50,15 +52,43 @@ def validator() -> str:
     return hashlib.sha256("|".join([CODE, *files]).encode()).hexdigest()[:20]
 
 
+# What an app asks for as it opens is the same for every reader. Each of these lists is made once and kept until the
+# validator changes, one at a time: made for several readers at once, row by row out of the database, they hold each other
+# up, and four took twister 8 s where one takes 0.2 s.
+
+KEPT: dict[str, tuple[str, bytes, str]] = {}          # path -> the validator it was made under, the answer, its type
+MAKING = asyncio.Lock()
+
+
+@lru_cache
+def lists() -> frozenset[str]:
+    """The addresses of the API that ask for nothing."""
+    return frozenset(r.path for r in app.routes if isinstance(r, APIRoute) and r.path.startswith("/api/") and "{" not in r.path and not r.dependant.query_params)
+
+
+async def kept(path: str, tag: str, make) -> Response:
+    """The answer at one of lists(), from memory; `make` has it made where there is none yet."""
+    if KEPT.get(path, ("",))[0] != tag:
+        async with MAKING:
+            if KEPT.get(path, ("",))[0] != tag:           # not made by another reader's request in the meantime
+                made = await make()
+                if made.status_code != 200:
+                    return made
+                KEPT[path] = tag, b"".join([part async for part in made.body_iterator]), made.headers["content-type"]
+    _, body, kind = KEPT[path]
+    return Response(body, headers={"Content-Type": kind})
+
+
 @app.middleware("http")
 async def not_modified(request: Request, call_next):
-    if request.method != "GET" or not request.scope["path"].removeprefix(prefix(request)).startswith("/api/"):
+    path = request.scope["path"].removeprefix(prefix(request))
+    if request.method != "GET" or not path.startswith("/api/"):
         return await call_next(request)
     tag = validator()
     headers = {"ETag": f'W/"{tag}"', "Cache-Control": "no-cache"}
     if tag in request.headers.get("if-none-match", ""):       # also as a proxy that compresses hands it back: "…-gzip"
         return Response(status_code=304, headers=headers)
-    response = await call_next(request)
+    response = await kept(path, tag, lambda: call_next(request)) if path in lists() else await call_next(request)
     if response.status_code == 200:
         response.headers.update(headers)
     return response
@@ -182,14 +212,17 @@ def api_nuclide(request: Request, name: str, con: sqlite3.Connection = Depends(n
     return nuclear.nuclide(con, the_nuclide(name, con), prefix(request))
 
 
+WIDEST = 50          # keV, the widest tolerance: over the whole spectrum a search for γ rays takes the server a second
+
+
 @app.get("/api/gammas")
-def api_gammas(energy: float, tolerance: float = 1.0, con: sqlite3.Connection = Depends(nuclear_db)) -> list[dict]:
+def api_gammas(energy: float, tolerance: float = Query(1.0, ge=0, le=WIDEST), con: sqlite3.Connection = Depends(nuclear_db)) -> list[dict]:
     """Gamma rays from radioactive decay within the tolerance of an energy, both in keV, strongest first."""
     return nuclear.gammas(con, energy, tolerance)
 
 
 @app.get("/api/betas")
-def api_betas(endpoint: float, tolerance: float = 5.0, con: sqlite3.Connection = Depends(nuclear_db)) -> list[dict]:
+def api_betas(endpoint: float, tolerance: float = Query(5.0, ge=0, le=WIDEST), con: sqlite3.Connection = Depends(nuclear_db)) -> list[dict]:
     """Beta-minus branches (ENDF/B-VIII.1) with an endpoint within the tolerance of an energy, both in keV, strongest first."""
     return nuclear.betas(con, endpoint, tolerance)
 
@@ -711,6 +744,10 @@ def own_material(request: Request, made: str = "", density: str = "", state: str
         x = materials.own_material(made, density, state, i, name)
     except own.Unreadable as e:
         return page(request, "own.html", 400, recipe=asked, wrong=str(e))
+    except own.Busy as e:
+        busy = page(request, "own.html", 503, recipe=asked, wrong=str(e))
+        busy.headers["Retry-After"] = "5"
+        return busy
     return page(request, "material.html", x=x | {"name": x["title"], "links": materials.links(x, prefix(request))}, recipe=x["recipe"])
 
 

@@ -25,6 +25,10 @@ class Unreadable(ValueError):
     """What is wrong with a recipe, said to the reader."""
 
 
+class Busy(Exception):
+    """Too many new recipes at once (materials.own_material), said to the reader."""
+
+
 @lru_cache
 def atoms() -> dict[str, tuple[int, float, float]]:
     """Symbol -> Z, atomic weight, mean excitation energy (eV)."""

@@ -87,9 +87,9 @@ plays the upright one in an upright window; without them it leaves the entry out
 | `/element/Ar` | an element: its isotopes drawn by half-life, the natural ones with their thermal neutron cross sections, the radioisotopes that live a day or longer, and the materials that contain it. `argon` and `18` lead to the same page. |
 | `/material/argon_liquid` | a material of the PDG's Atomic and Nuclear Properties of Materials (356 of the file's 359, without three that check its own code) or one of six liquids of detectors (`LIQUIDS` in `playground/materials.py`, worked out from their recipes): how far photons, neutrons, electrons, muons and protons go in it against their energy, its composition, radiation length, critical energy, Molière radius, and tables of photon attenuation and neutron free paths |
 | `/materials` | all 362 materials by kind with density, radiation length and minimum ionization, each kind folded under its most used ones, those the reader saved before them, and a box to leave only some |
-| `/material/own?made=Sn+63+%2B+Pb+37&density=8.4&state=solid&name=Solder` | the same page for a material of the reader's own (`playground/own.py`): the whole recipe is in the address, a mean excitation energy `i` in eV if they have one, up to 12 elements. Without a recipe, the form to make one and the list of those saved. Saving is `static/own.js`, in the reader's browser only; Stopping Power and Shielding list them |
+| `/material/own?made=Sn+63+%2B+Pb+37&density=8.4&state=solid&name=Solder` | the same page for a material of the reader's own (`playground/own.py`): the whole recipe is in the address, a mean excitation energy `i` in eV if they have one, up to 12 elements. New recipes are worked out one at a time, and with too many waiting the page says to try again. Without a recipe, the form to make one and the list of those saved. Saving is `static/own.js`, in the reader's browser only; Stopping Power and Shielding list them |
 | `/search?q=` | a nuclide, an element, a material, a particle by its symbol or name (`K+`, `muon`), an app or a view in one by its name or its line (`playground/apps.py`), or the energy in keV of a gamma ray or a β⁻ endpoint |
-| `/api/nuclide/{name}`, `/api/element/{name}`, `/api/material/{name}`, `/api/particle/{name}`, `/api/gammas?energy=&tolerance=`, `/api/betas?endpoint=&tolerance=`, `/api/search?q=` | the same as JSON; `/docs` describes them |
+| `/api/nuclide/{name}`, `/api/element/{name}`, `/api/material/{name}`, `/api/particle/{name}`, `/api/gammas?energy=&tolerance=`, `/api/betas?endpoint=&tolerance=`, `/api/search?q=` | the same as JSON; `/docs` describes them. A tolerance is at most 50 keV |
 | `/api/suggest?q=` | what a few typed characters could become (`cs`, `137`, `cs13`, `K`, `garden`, `1460.8`), each with a note and the page it leads to; the search box shows them as you type. With `kind=nuclide`, nuclides only, for an app's own box |
 | `/api/endf/decay/{name}`, `/api/endf/fission/{name}` | the full lists, in the files' own numbers: every spectrum and line of a nuclide's ENDF decay files; every yield of its fission |
 | `/api/lib81/{name}`, `/api/lib81/{name}/{mt}?state=` | a nuclide's neutron cross sections in ENDF/B-VIII.1 at 293.6 K (Los Alamos's Lib81), in the tables' own numbers, MeV and barns: its tables and the reactions each has, by ENDF reaction number; one reaction's curve, thinned to 1% |
@@ -120,6 +120,8 @@ plays the upright one in an upright window; without them it leaves the entry out
 Every answer under `/api/` carries a validator (`ETag`) made of the three databases' and the backend code's sizes
 and times of writing, and `Cache-Control: no-cache`: a browser keeps the answer, asks before using it again, and is
 told `304` with no body, and no query run, unless a database was rebuilt or the code updated.
+The lists an app asks for as it opens are the same for every reader, so each worker makes one once and keeps it in
+memory (8.5 MB for all 20) until that validator changes.
 The scripts and styles, the site's and the apps', are checked the same way, each by its own `ETag`, so an update never
 leaves a browser with a new page and an old script.
 

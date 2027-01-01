@@ -6,6 +6,7 @@ import math
 import re
 import sqlite3
 from functools import lru_cache
+from threading import Lock, Semaphore
 from urllib.parse import quote
 
 from . import apps, fmt, own, passage
@@ -363,11 +364,23 @@ def material(name: str) -> dict:
     return worked(m) | ({"made": own.query(m["recipe"]), "source": LIQUIDS[name][3]} if name in LIQUIDS else {})
 
 
+# A new recipe takes half a second or more of calculation, and the other pages wait for it. So one is worked out at a
+# time, a few wait for their turn, and the rest are sent away. One in the cache needs no turn.
+TURN, ROOM = Lock(), Semaphore(4)
+
+
 @lru_cache(maxsize=64)
 def own_material(made: str, density: str, state: str, i: str, name: str) -> dict:
-    """What the page of a reader's own material shows, and its `recipe`; own.Unreadable where it cannot be read."""
+    """What the page of a reader's own material shows, and its `recipe`; own.Unreadable where it cannot be read, own.Busy
+    where too many others wait."""
     m = own.compose(made, density, state, i, name)
-    return worked(m) | {"recipe": m["recipe"]}
+    if not ROOM.acquire(blocking=False):
+        raise own.Busy("The server is busy with other recipes. Try again in a few seconds.")
+    try:
+        with TURN:
+            return worked(m) | {"recipe": m["recipe"]}
+    finally:
+        ROOM.release()
 
 
 def worked(m: dict) -> dict:

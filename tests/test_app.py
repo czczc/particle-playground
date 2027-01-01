@@ -2,6 +2,7 @@ import json
 import re
 import shutil
 import subprocess
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import pytest
@@ -107,6 +108,9 @@ def test_beta_endpoint_search():
     assert first == {"endpoint": "8095 ± 6", "per_100": "95 ± 10", "kind": "allowed or non-unique forbidden",
                      "parent": {"slug": "Rb-92", "name": "92Rb"}, "state": "ground state", "half_life": "4.492 ± 0.02 s"}
     assert client.get("/api/betas", params={"endpoint": 8095, "tolerance": 0.5}).json()[1]["parent"]["slug"] == "Sn-133"
+    for path, at in (("/api/betas", "endpoint"), ("/api/gammas", "energy")):        # a wider one would hold the server
+        answers = [client.get(path, params={at: 1000, "tolerance": t}).status_code for t in (0, 50, 50.1, 1e9, -1, "inf", "nan")]
+        assert answers == [200, 200, 422, 422, 422, 422, 422], path
     found = client.get("/api/search", params={"q": "1175.63 keV"}).json()
     cs = next(b for b in found["betas"] if b["parent"]["slug"] == "Cs-137")       # its branch to the ground state of 137Ba
     assert (cs["endpoint"], cs["per_100"], cs["half_life"]) == ("1175.63 ± 0.17", "5.3 ± 0.2", "30.08 ± 0.09 y")
@@ -399,6 +403,27 @@ def test_api_answers_carry_a_validator_and_an_unchanged_one_is_not_sent_again(mo
         again = client.get(path, headers={"If-None-Match": first.headers["etag"]})
         assert first.headers["etag"].startswith('"') and (first.status_code, again.status_code) == (200, 304), path
         assert first.headers["cache-control"] == again.headers["cache-control"] == "no-cache", path
+
+
+@apps_built
+def test_an_apps_list_is_made_once_for_all_readers(monkeypatch):
+    import playground.app
+    site, path = playground.app, "/api/capture-skyline/datasets"
+    made, skyline = [], site.capture.skyline
+    monkeypatch.setattr(site.capture, "skyline", lambda con: made.append(1) or skyline(con))
+    monkeypatch.setattr(site, "KEPT", {})
+
+    with TestClient(app) as one, ThreadPoolExecutor(6) as pool:                 # six readers of one server at once
+        answers = [*pool.map(lambda _: one.get(path), range(6)), one.get(path, params={"anything": 1})]
+    assert len(made) == 1 and {a.status_code for a in answers} == {200} and len({a.content for a in answers}) == 1
+    con = connect(NUCLEAR)
+    assert answers[0].json() == json.loads(json.dumps(skyline(con)))
+    con.close()
+    assert answers[0].headers["content-type"] == "application/json" and answers[0].headers["etag"] == answers[-1].headers["etag"]
+    monkeypatch.setattr(site, "CODE", "changed")                                # a rebuilt database or updated code: made anew
+    assert client.get(path).headers["etag"] != answers[0].headers["etag"] and len(made) == 2
+    # only what is the same for every reader
+    assert {path, "/api/home/map"} < site.lists() and not site.lists() & {"/api/gammas", "/api/search", "/api/suggest", "/api/decay-chains/lines/near", "/api/nuclide/{name}"}
 
 
 @apps_built
