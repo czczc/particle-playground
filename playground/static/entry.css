@@ -120,6 +120,16 @@
 .hits span { font-size: 0.9rem; color: var(--muted); }
 .hits a:hover span { color: inherit; }
 
+/* ---- a particle's momentum and energy ---- */
+.in-flight[hidden] { display: none; }
+.in-flight input[type="range"] { display: block; inline-size: 100%; max-inline-size: 60rem; margin: 0.4rem 0 0.9rem; accent-color: var(--deep); }
+.five { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.6rem, 1fr)); gap: 0.7rem 0.9rem; max-inline-size: 60rem; }
+.five label { font-weight: 600; font-size: 0.94rem; }
+.five input { display: block; inline-size: 100%; margin-block-start: 0.2rem; font: inherit; font-weight: 400; font-size: 1rem; font-variant-numeric: tabular-nums; min-block-size: 2.6rem; padding-inline: 0.6rem; color: var(--ink); background: #fff; border: 1.5px solid var(--deep); border-radius: 0; }
+.five input[aria-invalid] { border-color: #a4262c; }
+.in-flight .wrong { margin: 0.4rem 0 0; color: #a4262c; font-weight: 600; } .in-flight .wrong:empty { display: none; }
+.in-flight .pairs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); column-gap: 2rem; margin-block-start: 0.8rem; max-inline-size: 60rem; }
+
 /* ---- a material of the reader's own ---- */
 .own { max-inline-size: 44rem; }
 .own label { display: block; font-weight: 600; margin-block: 0.8rem 0.25rem; }

@@ -1,5 +1,8 @@
 import json
 import re
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -1054,3 +1057,38 @@ def test_raised_digits_come_with_all_pages():
         assert client.get(f"/static/{font}").content[:4] == b"wOF2"
     assert "SIL OPEN FONT LICENSE" in client.get("/static/raised-LICENSE.txt").text
     assert all("home-link.css" in page.read_text() for page in APPS.glob("*/index.html"))
+
+
+@built
+def test_what_a_particle_in_flight_is_worked_out_from():
+    motion = lambda p: client.get(f"/api/particle/{p}").json()["motion"]
+    mu, kl, z = motion("S004"), motion("S013"), motion("S044")
+    assert (mu["mass"], mu["by"]) == (105.6583755, "life") and abs(mu["life"] * 299792458 - 658.64) < 0.02            # cτ of the muon, m
+    assert abs(kl["life"] * 299792458 - 15.34) < 0.03 and abs(kl["mass"] - 497.611) < 1e-3 and kl["mass_of"] == "K0"   # the Review's 15.34 m
+    assert z["by"] == "width" and abs(z["life"] / 2.6376e-25 - 1) < 1e-3
+    assert motion("S016")["life"] is None and motion("S000") is motion("S001") is motion("Q004") is None and motion("Q007")
+    page = client.get("/particle/S013").text
+    assert 'href="#in-flight"' in page and "Calculated from the mass of K<sup>0</sup> and the mean life." in page and "data-far" in page
+    assert "data-far" not in client.get("/particle/S016").text and "in-flight" not in client.get("/particle/S000").text
+
+
+@pytest.mark.skipif(shutil.which("node") is None, reason="node is not installed")
+def test_the_numbers_of_a_particle_in_flight():
+    """static/in-flight.js against fifty digits of Python's own, from a thousandth of the mass to a million times it."""
+    from decimal import Decimal as D, getcontext
+    getcontext().prec = 50
+    script = """import { at, from, read, energy, inUnits } from './playground/static/in-flight.js';
+        const out = []; for (const [m, x] of JSON.parse(process.argv[1])) { const s = at(x, m, 2.6033e-8); out.push([s, Object.fromEntries(Object.keys(from).map((k) => [k, from[k](s[k], m)]))]); }
+        console.log(JSON.stringify({ out, read: [read('3 GeV', 'MeV'), read('3', 'GeV'), read('1,5e3 kev', 'GeV'), read('0.8', null)], not: [read('fast', 'GeV'), from.E(100, 139.57), from.beta(1), from.gamma(0.5)].map(Number.isNaN), energy: [energy(139.57), energy(1e3), energy(2.5e7)], time: inUnits(1.746e-21, [[1, 's'], [1e-15, 'fs']], 4) }));"""
+    cases = [(m, x) for m in (0.51099895, 139.57039, 125130.0) for x in (1e-3, 0.05, 1.0, 7.1, 1e3, 1e6)]
+    run = subprocess.run(["node", "--input-type=module", "-e", script, json.dumps(cases)], cwd=Path(__file__).parent.parent, capture_output=True, text=True, check=True)
+    got = json.loads(run.stdout)
+    near = lambda a, b, tol=1e-12: abs(D(a) / b - 1) < D(tol)
+    for (m, x), (s, back) in zip(cases, got["out"]):
+        m, x = D(m), D(x)
+        g = (1 + x * x).sqrt()
+        assert near(s["p"], m * x) and near(s["E"], m * g) and near(s["T"], m * (g - 1)) and near(s["gamma"], g) and near(s["beta"], x / g), (m, x)
+        assert near(s["far"], x * D(299792458) * D(2.6033e-8)) and near(s["lab"], g * D(2.6033e-8))
+        assert all(near(back[k], x, 1e-9) for k in ("p", "T")), (m, x, back)
+        assert near(back["E"], x, 1e-6) and near(back["gamma"], x, 1e-6) and near(back["beta"], x, 1e-3), (m, x, back)       # these forget x where it is very small or very large
+    assert got["read"] == [3000, 3000, 1.5, 0.8] and all(got["not"]) and got["energy"] == ["139.57 MeV", "1 GeV", "25 TeV"] and got["time"] == "1.746 × 10⁻²¹ s"

@@ -13,6 +13,7 @@
   </dl>
 {% endblock %}
 {% block contents %}
+    {%- if x.motion %}<li data-in-flight hidden><a href="#in-flight">Momentum and energy</a></li>{% endif %}
     {%- if x.decays %}<li><a href="#decays">Decay modes</a> <span>{{ x.decays|length }}</span></li>{% endif %}
     {%- if x.mixing %}<li><a href="#mixing">{{ x.mixing.kind|capitalize }} mixing</a></li>{% endif %}
     {%- if x.properties %}<li><a href="#properties">Summary Table values</a> <span>{{ x.properties|length }}</span></li>{% endif %}
@@ -29,6 +30,30 @@
 }</script>
 {% endif %}
 {% if x.decays %}<script type="module" src="{{ root }}/static/entry.js"></script>{% endif %}
+
+{% if x.motion %}{% set f = x.motion %}
+<section class="in-flight" aria-labelledby="in-flight" data-mass="{{ f.mass }}"{% if f.life %} data-life="{{ f.life }}"{% endif %} hidden>
+  <h2 id="in-flight">Momentum and energy</h2>
+  <input type="range" min="-3" max="6" step="0.01" aria-label="Momentum, on a logarithmic scale">
+  <div class="five">
+    <label>Momentum <input name="p" autocomplete="off" spellcheck="false"></label>
+    <label>Kinetic energy <input name="T" autocomplete="off" spellcheck="false"></label>
+    <label>Total energy <input name="E" autocomplete="off" spellcheck="false"></label>
+    <label>γ <input name="gamma" inputmode="decimal" autocomplete="off"></label>
+    <label>v/c <input name="beta" inputmode="decimal" autocomplete="off"></label>
+  </div>
+  <p class="wrong" role="status"></p>
+  {% if f.life %}
+  <dl class="pairs">
+    <div><dt>Mean decay length, βγ<i>c</i>τ</dt><dd data-far></dd></div>
+    <div><dt>Mean life in flight, γτ</dt><dd data-lab></dd></div>
+    <div><dt>At rest, <i>c</i>τ</dt><dd data-ctau></dd></div>
+  </dl>
+  {% endif %}
+  <p class="source">Change any of the five. A number without a unit keeps the one shown. Calculated from the mass{% if f.mass_of %} of {{ f.mass_of|pdgname }}{% endif %}{% if f.by == "life" %} and the mean life{% elif f.by == "width" %} and τ = ħ/Γ{% endif %}.</p>
+</section>
+<script type="module" src="{{ root }}/static/in-flight.js"></script>
+{% endif %}
 
 {% if x.decays %}
 <section aria-labelledby="decays">

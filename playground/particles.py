@@ -67,20 +67,44 @@ def fraction(r: sqlite3.Row) -> dict:
     return {"fraction": r["value"] if known else None, "limit": r["limit_type"] == "U", "range": ends}
 
 
+HBAR = 6.582119569e-22                 # MeV s
+MEV = {"eV": 1e-6, "keV": 1e-3, "MeV": 1.0, "GeV": 1e3}
+MASS_OF = {"S012": "S011", "S013": "S011"}          # K0S and K0L have no mass of their own in the Review: the K0's
+
+
+def motion(rows: list[sqlite3.Row], pdgid: str, kind: str) -> dict | None:
+    """What a particle's momentum, energy and decay length are worked out from: `mass` (MeV) and `life` (s), its mean life
+    or ħ over its width (`by` says which), None without either. None for one without a measured mass, and for the quarks
+    that are never free."""
+    if kind == "Q" and pdgid != "Q007":
+        return None
+    first = lambda t, units: next((r["value"] * units[r["unit_text"]] for r in rows if r["data_type"] == t and r["in_summary_table"] and r["value"]
+                                   and r["limit_type"] in (None, "R") and r["unit_text"] in units), None)
+    mass, life, width = first("M", MEV), first("T", {"s": 1.0}), first("G", MEV)
+    if mass is None:
+        return None
+    return {"mass": mass, "life": life or (HBAR / width if width else None), "by": "life" if life else "width" if width else None, "mass_of": None}
+
+
 def particle(con: sqlite3.Connection, pdgid: str, root: str = "") -> dict:
     entry = con.execute("SELECT * FROM pdgid WHERE pdgid = ?", (pdgid,)).fetchone()
     states = con.execute("SELECT * FROM pdgparticle WHERE pdgid = ? ORDER BY id", (pdgid,)).fetchall()
     first = states[0] if states else None
     # the 2026 value of each quantity under this entry: the Summary Table's where there is one
-    rows = con.execute(
+    values = lambda of: con.execute(
         TREE + """SELECT i.pdgid, i.description, i.data_type, d.display_value_text, d.display_power_of_ten,
                          d.display_in_percent, d.unit_text, d.in_summary_table, d.value, d.limit_type
                   FROM tree JOIN pdgid i ON i.id = tree.id
                   LEFT JOIN pdgdata d ON d.id = (SELECT id FROM pdgdata WHERE pdgid_id = i.id AND +edition = ?     -- +: use the index on pdgid_id
                                                  ORDER BY in_summary_table DESC, sort LIMIT 1)
                   WHERE i.data_type != 'PART' ORDER BY i.sort""",
-        (pdgid, EDITION),
+        (of, EDITION),
     ).fetchall()
+    rows = values(pdgid)
+    moving = motion(rows, pdgid, entry["flags"])
+    if moving is None and (other := MASS_OF.get(pdgid)):
+        moving = motion([*(r for r in values(other) if r["data_type"] == "M"), *(r for r in rows if r["data_type"] == "T")], pdgid, entry["flags"])
+        moving["mass_of"] = fmt.pdg_name(con.execute("SELECT description FROM pdgid WHERE pdgid = ?", (other,)).fetchone()[0])
     properties, decays = [], []
     for r in rows:
         item = {"pdgid": r["pdgid"], "description": fmt.pdg_name(r["description"]),
@@ -98,7 +122,7 @@ def particle(con: sqlite3.Connection, pdgid: str, root: str = "") -> dict:
         "pdgid": pdgid, "name": fmt.pdg_name(entry["description"]), "kind": KIND.get(entry["flags"], ""),
         "states": [{"name": s["name"], "mcid": s["mcid"], "charge": s["charge"]} for s in states],
         "quantum_numbers": {k: first["quantum_" + k.lower()] for k in "IGJPC" if first and first["quantum_" + k.lower()]},
-        "properties": properties, "decays": decays, "drawn": scheme.modes(decays), "n_measurements": measurements, "mixing": mixing.of(con, pdgid),
+        "properties": properties, "decays": decays, "drawn": scheme.modes(decays), "n_measurements": measurements, "motion": moving, "mixing": mixing.of(con, pdgid),
         "links": {
             "Particle Pins": f"{apps.address('particle-pins', root)}#p={pdgid}" if mass else None,
             "PDG History": f"{apps.address('pdg-history', root)}#q={mass}" if mass else None,
