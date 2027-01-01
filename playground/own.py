@@ -2,7 +2,7 @@
 its page is worked out the same way (materials.worked). Nothing of it is kept here: the whole recipe is in the page's
 address, and the reader's browser remembers the ones they save (static/own.js).
 
-A recipe is a formula, or formulas with their shares of the mass joined by a plus: "CsI", "H2O 90 + NaCl 10". The
+A recipe is a formula, or formulas with their shares of the mass joined by a plus: "CsI", "Sn 63 + Pb 37". The
 Stopping Power app reads the same (apps/stopping-power/core.js, `formula` and `custom`, whose rules these are), and so
 does Shielding."""
 import math
@@ -69,19 +69,19 @@ def formula(text: str) -> dict[str, float]:
 
 
 def recipe(made: str) -> list[tuple[str, float]]:
-    """"H2O 90 + NaCl 10" as [("H2O", 90), ("NaCl", 10)]. A line's end parts formulas too."""
+    """"Sn 63 + Pb 37" as [("Sn", 63), ("Pb", 37)]. A line's end parts formulas too."""
     if len(made) > LONGEST:
         raise Unreadable(f"A recipe can have {LONGEST} characters.")
     out = []
     for part in filter(None, (p.strip() for p in re.split(r"[+\n]", made))):
         m = re.fullmatch(r"(\S+)(?:\s+(\d+(?:\.\d+)?|\.\d+)\s*%?)?", part)
         if not m or m[2] and not float(m[2]) > 0:
-            raise Unreadable(f"“{part}” cannot be read. Write a formula, or parts by mass such as H2O 90 + NaCl 10.")
+            raise Unreadable(f"“{part}” cannot be read. Write a formula, or parts by mass such as Sn 63 + Pb 37.")
         out.append((m[1], float(m[2]) if m[2] else None))
     if not out:
         raise Unreadable("Give a formula such as H2O.")
     if len(out) > 1 and any(s is None for _, s in out):
-        raise Unreadable("Give each formula its share of the mass, such as H2O 90 + NaCl 10.")
+        raise Unreadable("Give each formula its share of the mass, such as Sn 63 + Pb 37.")
     return [(f, s or 1.0) for f, s in out]
 
 

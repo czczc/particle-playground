@@ -112,7 +112,7 @@
       return got;
     }
 
-    // A material of one's own. lines: "H2O 90 + NaCl 10" (formulas and their shares of the mass, a plus or a line's end
+    // A material of one's own. lines: "Sn 63 + Pb 37" (formulas and their shares of the mass, a plus or a line's end
     // between them; one alone needs no share). i: the mean excitation energy in eV, or nothing for the rule of GMS Appendix A.
     function custom({ name, lines, density, state, i }) {
       const rows = lines.split(/[\n+]/).map(s => s.trim().replace(/\s*%$/, '')).filter(Boolean).map(s => s.split(/\s+/));

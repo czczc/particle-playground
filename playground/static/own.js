@@ -1,5 +1,5 @@
 // The materials a reader has saved, kept in their own browser (localStorage) and nowhere else. A material is its recipe:
-//   { name, made: "H2O 90 + NaCl 10", density: "1.07", state: "solid" | "liquid" | "gas", i: "" }
+//   { name, made: "Sn 63 + Pb 37", density: "8.4", state: "solid" | "liquid" | "gas", i: "" }
 // i is a mean excitation energy in eV, or nothing. The page of one is /material/own?made=…&density=… (own.py).
 const KEY = 'particle-playground-own-materials', MOST = 100;
 const FIELDS = ['made', 'density', 'state', 'i', 'name'];
