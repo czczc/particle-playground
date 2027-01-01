@@ -15,6 +15,13 @@
 <link rel="expect" href="#wait" blocking="render">
 <script src="../static/flight.js" data-page="island"></script>
 <link rel="icon" href="../static/icon.svg" type="image/svg+xml">
+<!-- what the script at the end asks for, one after another, all on its way at once -->
+<link rel="modulepreload" href="../static/app-data.js">
+<link rel="preload" href="../api/decay-chains/nuclides" as="fetch" crossorigin>
+<link rel="preload" href="../decay-chains/core.js" as="script">
+<link rel="preload" href="core.js" as="script">
+<link rel="preload" href="land.js" as="script">
+<link rel="preload" href="app.js" as="script">
 </head>
 <body>
 <header class="app-header">
