@@ -149,7 +149,7 @@ function islands() {
   isles.innerHTML = `<rect class="stable" x="${left}" y="0" width="${w - left}" height="${band}"/><text x="${left - 6}" y="${band / 2 + 4.5}" text-anchor="end">stable</text>`
     + [[1, '1 s'], [1e-10, '10⁻¹⁰ s'], [1e-20, '10⁻²⁰ s']].map(([t, s]) => `<path d="M${left} ${y(t)}H${w}" stroke="var(--ink)" stroke-width="0.5" opacity="0.35"/><text x="${left - 6}" y="${y(t) + 4.5}" text-anchor="end">${s}</text>`).join('')
     + [[1e-3, '1 meV'], [1, '1 eV'], [1e3, '1 keV'], [1e6, '1 MeV'], [1e9, '1 GeV'], [1e12, '1 TeV']].map(([ev, s]) => `<path d="M${x(ev)} ${h - 20}v4" stroke="var(--ink)"/><text x="${x(ev)}" y="${h - 3}" text-anchor="middle">${s}</text>`).join('')
-    + `<path d="M${x(D.nu.limit)} 0V${band + 14}" stroke="var(--ink)" stroke-dasharray="3 2"/><text x="${x(D.nu.limit) + 9}" y="${band + 14}">m &lt; ${D.nu.limit} eV</text>`
+    + `<path d="M${x(D.nu.limit)} 0V${band + 14}" stroke="var(--ink)" stroke-dasharray="3 2"/>`
     + discs(7, '--sea') + discs(4, '--coast') + discs(3, '--slope') + discs(4, '--coast', named) + discs(3, '--slope', named)
     + [...spots.filter((p) => !NAMED[p.id]), ...named].map((p) => `<a href="${root}/particle/${p.id}" tabindex="-1"><circle cx="${p.x}" cy="${p.y}" r="5" fill="transparent"><title>${text(p.name)}, ${mass(p.m)}</title></circle></a>`).join('')
     + named.map(({ id, x, y }) => {
